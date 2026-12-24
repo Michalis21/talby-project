@@ -473,7 +473,8 @@ internal static class TalbyDesktopHost {
         while(clock.ElapsedMilliseconds<limit&&steps.Count<13){
             Thread.Sleep(8);
             if((GetAsyncKeyState(27)&0x8000)!=0){ended="escape";break;}
-            bool right=(GetAsyncKeyState(2)&0x8000)!=0,down=right||(GetAsyncKeyState(1)&0x8000)!=0;
+            // The low bit says "pressed since the last look", so a quick tap between two looks still counts.
+            bool right=(GetAsyncKeyState(2)&0x8001)!=0,down=(GetAsyncKeyState(1)&0x8001)!=0||right;
             if(down&&!was){
                 Point at;if(!GetCursorPos(out at))continue;
                 IntPtr top=GetAncestor(WindowFromPoint(at),2);uint pid;GetWindowThreadProcessId(top,out pid);
