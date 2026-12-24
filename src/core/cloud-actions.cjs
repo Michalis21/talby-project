@@ -69,6 +69,11 @@ const unseen=(items,known)=>{const had=new Set(known);return new Set(namesOf(ite
 const OPENER=/^(?:(?:main )?menu|more(?: options| actions)?|see more|view|settings|settings and more|preferences|options|tools|profile|user settings|account|my status)$/i;
 const openersOf=items=>items.map(labelOf).filter(n=>OPENER.test(n)).slice(0,4);
 
+// “Make a folder called Holiday” and “rename this to Summer” end in a name box, which a small model opens and then leaves
+// empty. The name is in the request, so Talby writes it itself (CAT-A530).
+const NAMEBOX=/^(?:(?:new )?(?:folder|file|playlist|document) )?name$/i;
+const namedIn=goal=>(String(goal).match(/(?:\b(?:called|named)|^(?:please )?rename\b.+?\bto)\s+["“]?([^"”\n]{1,60}?)["”]?(?:\s+here)?[.!]?$/i)||[])[1]||'';
+
 // A press or double-click names a control of the list.
 const onControl=step=>step.do==='click'||step.do==='double'||step.do==='right';
 // The model's words become steps only after this. Anything unknown, out of range or malformed is refused as a whole.
@@ -277,6 +282,17 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const out=await drain();if(out)return out;
     if(run.finished){
       if(await proven())return end('done','',{expect:run.expect});
+      const value=namedIn(goal);
+      if(value&&!game&&!run.typed&&!run.named){
+        screen=await look();const box=screen.window&&!refusal(screen.window)&&screen.items.find(i=>NAMEBOX.test(i.name.trim()));
+        if(box){
+          const ok=screen.items.find(i=>/^(?:save|ok|create|rename)$/i.test(i.name.trim())),press=i=>({do:'click',want:{ref:i.ref,name:i.name,kind:i.kind}});
+          run.named=true;run.planned=null;run.expect=value;run.queue=[press(box),{do:'key',combo:'ctrl+a'},{do:'type',text:value},ok?press(ok):{do:'key',combo:'enter'}];
+          const out=await drain();if(out)return out;
+          // The name box still being there means it was not accepted, whatever words are on the screen.
+          if(await proven()&&!screen.items.some(i=>NAMEBOX.test(i.name.trim())))return end('done','',{expect:run.expect});
+        }
+      }
       // A small model often says "finished" after only opening the way. If something new is on the screen, it is asked once more.
       if(!game&&(local||!run.checked)&&run.requests-from.requests<most.requests){
         screen=await look();
