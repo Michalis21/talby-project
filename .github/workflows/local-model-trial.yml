@@ -10,17 +10,13 @@ jobs:
   trial:
     name: Try ${{ matrix.repo }}
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
         repo:
           - unsloth/Qwen3-4B-Instruct-2507-GGUF
-          - unsloth/Qwen3.5-4B-GGUF
-          - unsloth/Qwen3.5-9B-GGUF
-          - unsloth/gemma-4-E4B-it-GGUF
-          - bartowski/granite-4.2-8b-GGUF
-          - unsloth/Ministral-3-8B-Instruct-2512-GGUF
+          - unsloth/gpt-oss-20b-GGUF
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

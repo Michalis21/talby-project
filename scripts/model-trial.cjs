@@ -13,12 +13,12 @@ async function main(){
   const model=path.join(dir,'trial.gguf');
   await pipeline(Readable.fromWeb((await fetch(`https://huggingface.co/${repo}/resolve/${info.sha}/${file.rfilename}`)).body),fs.createWriteStream(model));
   const size=fs.statSync(model).size;
-  const server=spawn(find(dir,'llama-server.exe'),['--model',model,'--alias','talby-local','--host','127.0.0.1','--port','8080','--ctx-size','8192','--parallel','1','--no-webui','--offline','--reasoning-budget','0'],{stdio:['ignore','ignore','pipe']});
+  const server=spawn(find(dir,'llama-server.exe'),['--model',model,'--alias','talby-local','--host','127.0.0.1','--port','8080','--ctx-size','8192','--parallel','1','--no-webui','--offline',...(/gpt-oss/i.test(repo)?['--jinja','--chat-template-kwargs','{"reasoning_effort":"low"}']:['--reasoning-budget','0'])],{stdio:['ignore','ignore','pipe']});
   let log='';server.stderr.on('data',d=>{log=(log+d).slice(-3000);});
   try{
     let up=false;for(let i=0;i<180&&!up&&server.exitCode===null;i++){up=await fetch('http://127.0.0.1:8080/health').then(r=>r.ok,()=>false);if(!up)await new Promise(r=>setTimeout(r,2000));}
     if(!up)throw new Error(`${repo} did not start: ${log}`);
-    const run=spawn(process.execPath,[path.join(__dirname,'free-ai-bench.cjs'),'--models','talby-local','--wide','--out','trial.json'],{stdio:'inherit',env:{...process.env,BENCH_URL:'http://127.0.0.1:8080/v1'}});
+    const run=spawn(process.execPath,[path.join(__dirname,'free-ai-bench.cjs'),'--models','talby-local','--wide','--hard','--out','trial.json'],{stdio:'inherit',env:{...process.env,BENCH_URL:'http://127.0.0.1:8080/v1',BENCH_TIMEOUT:'600000'}});
     await new Promise((done,fail)=>run.on('exit',code=>code?fail(new Error('bench failed')):done()));
     const peak=Number(execFileSync('powershell',['-NoProfile','-Command',`(Get-Process -Id ${server.pid}).PeakWorkingSet64`]).toString().trim());
     const rows=JSON.parse(fs.readFileSync('trial.json','utf8')).planning['talby-local'],times=rows.flatMap(r=>r.ms).sort((a,b)=>a-b),gb=n=>(n/1e9).toFixed(2)+' GB';

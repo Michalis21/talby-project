@@ -295,7 +295,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
     // Never a dead end (CAT-A268): the refusal names the closest things Talby can do right now.
     // A web search always works, so it is always one of the options.
     const close=[...nearestCommands(clean),...(clean.length>=4&&clean.length<=80?['Search the web for '+clean.replace(/[.!?]+$/,'')]:[])].slice(0,3);
-    return blocked('unsupported-action','That action is not connected to a Talby tool yet.'+(close.length?' Closest things I can do: '+close.map(c=>'“'+c+'”').join(' or ')+'.':' Open Explore commands for the actions available on this PC.'));
+    return blocked('unsupported-action','That action is not connected to a Talby tool yet. Or say watch me, do it once, and I’ll do it next time.'+(close.length?' Closest things I can do: '+close.map(c=>'“'+c+'”').join(' or ')+'.':' Open Explore commands for the actions available on this PC.'));
   }
   return intent;
 }
