@@ -194,7 +194,7 @@ class FreeCloud extends EventEmitter{
     this.emit('update',this.snapshot());
     return this.snapshot();
   }
-  revoked(){this.key=null;this.error='OpenRouter no longer accepts this connection. Boost Metis again.';this.saveKey(null).catch(()=>{});this.emit('update',this.snapshot());return this.snapshot();}
+  revoked(){this.key=null;this.error='OpenRouter no longer accepts this connection. Connect again in Account & plan.';this.saveKey(null).catch(()=>{});this.emit('update',this.snapshot());return this.snapshot();}
 
   // Answers one question with the best available free model that keeps no prompts.
   // Throws a FreeCloudError; failures before any words are shown are safe to retry elsewhere.

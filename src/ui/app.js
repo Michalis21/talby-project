@@ -1013,25 +1013,26 @@ async function renderUsage(){
   });
 }
 // On-device engine: the built-in model or an Ollama model already running on this PC.
-// Optional boost for Metis: the person's own free key, held by an outside service that is named. Folded, since Talby is complete without it (CAT-A465, A528).
+// Nobody is sent to an outside AI service (Mike, 24 Dec, CAT-A528). Only someone who already connected one still sees it, to manage or remove it.
 function freePanel(){
   const f=state.intelligence?.freeCloud||{state:'disconnected'};
+  if(f.state==='disconnected')return '';
   const time=f.resetsAt?TalbyClock.text(f.resetsAt):'';
   const privacy='Only hard, general questions are sent. Anything personal, your files, the clipboard and every action stay on this PC. Your key is stored encrypted on this PC, and only free models that keep no prompts are used.';
   let body,actions;
   if(f.state==='connecting'){body='Finish connecting in your browser. Talby is waiting…';actions='<button type="button" class="secondary-button" id="free-cancel">Cancel</button>';}
   else if(f.state==='disconnected'||f.state==='reconnect'){
-    body=(f.state==='reconnect'&&f.message?escapeHTML(f.message)+' ':'')+'Metis already works on this PC. For harder tasks, one tap gives it your own free key from OpenRouter, an outside service. No card needed.';
-    actions='<button type="button" class="secondary-button" id="free-connect" data-needs-internet>Boost Metis</button>';
+    body=(f.state==='reconnect'&&f.message?escapeHTML(f.message)+' ':'')+'Talby works without this.';
+    actions='<button type="button" class="secondary-button" id="free-connect" data-needs-internet>Connect again</button>';
   }else{
     const left=Number.isFinite(f.remaining)&&Number.isFinite(f.limit)&&f.limit>0?Math.max(0,Math.min(100,Math.round(100*f.remaining/f.limit))):null;
     body=f.state==='used-up'?`Today’s free allowance is used up${time?', it renews around '+escapeHTML(time):''}. Talby answers on this PC until then.`
       :f.state==='offline'?'No connection to free AI right now. Talby answers on this PC.'
-      :`Metis is boosted through your OpenRouter key. ${f.exact?'':'About '}<strong>${f.remaining}</strong> of ${f.limit} free cloud answers left today.${f.model?' Using '+escapeHTML(f.model)+' first.':''}`;
+      :`Connected. ${f.exact?'':'About '}<strong>${f.remaining}</strong> of ${f.limit} free cloud answers left today.${f.model?' Using '+escapeHTML(f.model)+' first.':''}`;
     body+=left===null?'':`<span class="free-meter" aria-hidden="true"><i data-w="${left}"></i></span>`;
     actions='<button type="button" class="secondary-button" id="free-disconnect">Disconnect</button>';
   }
-  return `<details class="engine-panel free-panel intelligence-more" id="free-panel"${f.state==='disconnected'?'':' open'}><summary id="free-title">Boost Metis (optional)</summary><p class="dialog-copy free-status" aria-live="polite">${body}</p><p class="dialog-copy">${privacy}</p>${actions}<p id="free-error" class="inline-error" role="alert"></p></details>`;
+  return `<details class="engine-panel free-panel intelligence-more" id="free-panel"${f.state==='disconnected'?'':' open'}><summary id="free-title">Your connected AI service</summary><p class="dialog-copy free-status" aria-live="polite">${body}</p><p class="dialog-copy">${privacy}</p>${actions}<p id="free-error" class="inline-error" role="alert"></p></details>`;
 }
 function bindFree(){
   const box=$('free-panel');if(!box||typeof window.talby.freeAI!=='function')return;
