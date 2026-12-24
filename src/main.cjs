@@ -371,7 +371,10 @@ const controlGuide=require('./core/control-guide.cjs');
 // What each app keeps inside what, learned from presses that worked (CAT-A519). Names only, on this PC.
 const appMap=require('./core/app-map.cjs'),pressTrail=appMap.trail();
 const blockedWindow=w=>Boolean(w)&&require('./core/screen-memory.cjs').blocked({app:w.app,title:w.title||''});
-const keepMap=list=>{if(!privateActive()&&JSON.stringify(list)!==JSON.stringify(appMap.clean(db.settings.appMap)))persistField('settings',{...db.settings,appMap:list});};
+const fullMap=()=>db.settings.shareMoves===false?appMap.clean(db.settings.appMap):[...appMap.clean(db.settings.appMap),...require('./core/share-client.cjs').places(db.settings.sharedRecipes)];
+const keepMap=list=>{if(privateActive()||JSON.stringify(list)===JSON.stringify(appMap.clean(db.settings.appMap)))return;
+  const had=new Set(appMap.clean(db.settings.appMap).map(e=>JSON.stringify(e))),fresh=list.filter(e=>!had.has(JSON.stringify(e)));
+  persistField('settings',{...db.settings,appMap:list});shareLearnedPlaces(fresh);};
 const {limitSentences}=require('./core/document-ask.cjs');
 const {MeetingSession,parseMeetingCommand,notesIntent,transcriptText,CONSENT:MEETING_CONSENT,minutes:meetingMinutes}=require('./core/meeting-notes.cjs');
 // Meeting notes stay off in released builds until the owner has approved the consent wording
@@ -704,7 +707,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const taken=!['ai','blocked','clarify'].includes(interpretRequest(ca.name,{messages:[]}).type),named=taken?null:moves.name(db.settings.learnedMoves,ca.name);
       if(named)persistField('settings',{...db.settings,learnedMoves:named.list});
       intent={type:'help',topic:'note-answer',message:taken?`“${ca.name}” already means something to me. Try another name.`:named?`Okay. “${ca.name}” now means “${named.goal}”${named.app?` in ${named.app}`:''}. Just say it.`:'I haven’t learned a task to name yet. Do one on your screen first, then name it.'};}
-    else if(ca?.op==='share-on'||ca?.op==='share-off'){const on=ca.op==='share-on';persistField('settings',{...db.settings,shareMoves:on,...(on&&!db.settings.shareDevice?{shareDevice:require('./core/share-client.cjs').newDevice()}:{})});if(on)syncShared();
+    else if(ca?.op==='send'||ca?.op==='receive'||ca?.op==='keep')intent={type:'help',topic:'note-answer',message:await taskFile(ca)};
+    else if(ca?.op==='share-on'||ca?.op==='share-off'){const on=ca.op==='share-on';persistField('settings',{...db.settings,shareMoves:on,...(on?{shareTold:true}:{}),...(on&&!db.settings.shareDevice?{shareDevice:require('./core/share-client.cjs').newDevice()}:{})});if(on)syncShared();
       intent={type:'help',topic:'note-answer',message:on?'Sharing is on. When a task has worked twice, its button names and your request, with any new word left blank, are sent locked. Nobody can read them until three different places learned the same one. Tasks others shared are shown to you before they run. Say “stop sharing” at any time.':'Sharing is off. Nothing more is sent or fetched.'};}
     else if(ca){const kept=require('./core/learned-moves.cjs').cleanMoves(db.settings.learnedMoves).length;cloudPause=null;
       if(ca.op==='forget')persistField('settings',{...db.settings,learnedMoves:[],appMap:[]});else persistField('settings',{...db.settings,cloudActions:ca.op==='on',...(ca.op==='off'?{cloudWords:false,cloudPictures:false}:{})});
@@ -1308,13 +1312,13 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   let first=await look(),known=first.window&&!waiting&&!ca.isGame(goal)?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;
   // Learned by other PCs (CAT-A522): shown and agreed to before its first run here.
   let borrowed=false;
-  if(!known&&!waiting?.run&&first.window&&!ca.isGame(goal)&&db.settings.shareMoves===true){
+  if(!known&&!waiting?.run&&first.window&&!ca.isGame(goal)&&db.settings.shareMoves!==false){
     if(Date.now()-sharedAt>require('./core/share-client.cjs').DAY)syncShared();
     const found=require('./core/share-client.cjs').recall(db.settings.sharedRecipes,goal,first.window.app);
     if(found&&waiting?.kind==='shared'&&wentAhead){known=found;borrowed=true;}
     else if(found){const no=ca.refusal(first.window);if(no)return {message:no,evidence:{state:'unchanged',method:'local-state'}};
       await issueApproval(text,{window:first.window});cloudPause={kind:'shared',request:text,goal,at:Date.now()};
-      return {message:`Other PCs learned this one:\n\n${found.moves.map((x,i)=>`${i+1}. ${x.name?`Click “${x.name}”`:x.do==='type'?`Type “${x.text}”`:x.do==='key'?`Press ${x.combo}`:x.do==='scroll'?`Scroll ${x.direction}`:'Wait'}`).join('\n')}\n\nSay “Go ahead” and I’ll do it here.`,evidence:{state:'unchanged',method:'local-state'}};}
+      return {message:`Other PCs learned this one:\n\n${require('./core/task-file.cjs').steps(found.moves)}\n\nSay “Go ahead” and I’ll do it here.`,evidence:{state:'unchanged',method:'local-state'}};}
   }
   // A task you named runs from anywhere, because Talby brings its app forward first (CAT-A514).
   if(mine&&!known&&!waiting&&mine.app){
@@ -1342,7 +1346,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   // While showing, the person's own mouse is the point, so it never counts as taking over.
   pausableWorkflow=showing?null:{id:taskId,requested:false};syncHandsOff();let result;
   try{
-    result=await ca.runCloudAction({goal,look,signal,known,map:db.settings.appMap,resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
+    result=await ca.runCloudAction({goal,look,signal,known,map:fullMap(),resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
       paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
       show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
         // With spoken replies on, a spoken request hears each step too, softly after a whisper (CAT-A509).
@@ -1384,13 +1388,20 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     const before=db.settings.learnedMoves||[],after=result.state==='done'?moves.learn(before,{goal,result:borrowed?{...result,learned:false}:result}):result.run.broke?moves.miss(before,goal,first.window.app):before;
     if(JSON.stringify(after)!==JSON.stringify(before))persistField('settings',{...db.settings,learnedMoves:after});
   }
-  if(result.state==='done'&&result.learned&&!borrowed&&known)shareLearned(known.key);
+  let notice='';
+  if(result.state==='done'&&result.learned&&!borrowed&&known){
+    const entry=(db.settings.learnedMoves||[]).find(e=>e.key===known.key);
+    // The first time something could be shared, it is said and nothing is sent yet.
+    if(sharing()&&db.settings.shareTold!==true&&entry&&require('./core/shared-moves.cjs').shareable(entry)){persistField('settings',{...db.settings,shareTold:true});
+      notice='\n\n_Talby’s shared library is on: from now on, tasks like this help other PCs. Only button names and your request, with any new word blank, are sent, locked until three places learn the same one. Say “stop sharing” to turn it off._';}
+    else shareLearned(known.key);
+  }
   // Said once, when something new has been learned (CAT-A514).
   const grew=moves.cleanMoves(db.settings.learnedMoves).length,learnedNow=result.state==='done'&&!result.learned&&!known&&moves.recall(db.settings.learnedMoves,goal,result.run.app);
   const lesson=learnedNow?`\n\n_I’ve learned this one: next time I’ll do it myself, with no AI. ${grew===1?'That’s the first thing I’ve learned.':`That’s ${grew} things learned.`}_`:'';
   const state=result.state==='done'?'verified':result.steps?'handoff':'unchanged';
   // For the free count: cloud AI was asked, or Talby did remembered steps by itself.
-  return {used:result.requests&&!onDevice?'cloud':result.steps?'pc':null,message:ca.report(result,{remaining:freeCloud?.snapshot().remaining})+lesson,evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
+  return {used:result.requests&&!onDevice?'cloud':result.steps?'pc':null,message:ca.report(result,{remaining:freeCloud?.snapshot().remaining})+lesson+notice,evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
 }
 async function executeLocal(intent,signal,beforeDispatch,prepared,index=0){
     const scope=memoryScope(),taskId=activeTaskId;
@@ -1796,9 +1807,9 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       const byName=()=>desktopBridge.clickFront(intent.name,{pick:intent.pick,want:intent.want,part:intent.part,talbyPid:process.pid,signal});
       // Not on screen, but known to be inside something: that is opened first, then it is clicked (CAT-A519).
       const inside=async()=>{
-        if(intent.part||intent.want||intent.how||!appMap.knows(db.settings.appMap,intent.name))return null;
+        if(intent.part||intent.want||intent.how||!appMap.knows(fullMap(),intent.name))return null;
         let {window,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});const app=window?.app||'',opened=[];
-        for(const name of appMap.route(db.settings.appMap,app,intent.name)){
+        for(const name of appMap.route(fullMap(),app,intent.name)){
           const opener=items.find(i=>appMap.opens(i)&&i.name.trim().toLowerCase()===name.trim().toLowerCase());if(!opener)continue;
           checkPermission?.();signal.throwIfAborted();await desktopBridge.clickRef(opener.ref,window.handle,{signal});opened.push(opener.name);
           await new Promise(r=>setTimeout(r,250));({window,items}=await desktopBridge.listFront({talbyPid:process.pid,popups:true,signal}));
@@ -3049,8 +3060,9 @@ async function pointByPicture(text,goal,window,signal){
   await issueApproval(text,{window});cloudPause={kind:'spot',request:text,goal,window,spot,at:Date.now()};
   return {used:'cloud',...nothing(`I’ve marked where I think it is${spot.label?`: “${spot.label}”`:''}. Say “Go ahead” and I’ll press it.`)};
 }
-// The shared library (CAT-A522): nothing happens unless the person turned sharing on, and never in private or Local only.
-const sharing=()=>!smokeMode&&db.settings.shareMoves===true&&!privateActive()&&!['local','manual'].includes(normalizeMode(db.settings.routeMode));
+// The shared library (CAT-A522): on unless the person says “stop sharing” or turns cloud actions off, never in private or Local only.
+// Nothing of theirs is sent before they have been told once.
+const sharing=()=>!smokeMode&&db.settings.shareMoves!==false&&db.settings.cloudActions!==false&&!privateActive()&&!['local','manual'].includes(normalizeMode(db.settings.routeMode));
 let sharedSyncing=false,sharedAt=0;
 function syncShared(){
   if(!sharing()||sharedSyncing)return;sharedSyncing=true;sharedAt=Date.now();
@@ -3061,8 +3073,45 @@ function syncShared(){
 function shareLearned(key){
   const client=require('./core/share-client.cjs');if(Date.now()-sharedAt>client.DAY)syncShared();
   const entry=(db.settings.learnedMoves||[]).find(e=>e.key===key);if(!sharing()||!entry)return;
+  if(!db.settings.shareDevice)persistField('settings',{...db.settings,shareDevice:client.newDevice()});
   client.contribute({entry,device:db.settings.shareDevice,sent:db.settings.shareSent||[],own:[require('node:os').userInfo().username]})
     .then(sent=>{if(sent!==db.settings.shareSent&&sharing())persistField('settings',{...db.settings,shareSent:sent});}).catch(()=>{});
+}
+// A learned task as a small file for a friend (CAT-A523): kept only after they have seen its steps.
+let offeredTask=null;
+async function taskFile({op,name}){
+  const files=require('./core/task-file.cjs'),moves=require('./core/learned-moves.cjs'),list=moves.cleanMoves(db.settings.learnedMoves),folder=app.getPath('downloads');
+  if(op==='keep'){
+    const got=offeredTask&&Date.now()-offeredTask.at<=180000?offeredTask.task:null;offeredTask=null;
+    if(!got)return 'There’s no task waiting. Say “add my friend’s task” first.';
+    persistField('settings',{...db.settings,learnedMoves:moves.cleanMoves([...list.filter(e=>e.key!==got.entry.key&&(!got.name||e.alias!==got.name)),got.entry])});
+    return `Kept. ${got.name?`Say “${got.name}” with that app in front.`:'Ask for it with that app in front.'}`;
+  }
+  if(op==='send'){
+    const found=name?moves.named(list,name):null,entry=name?found&&list.find(e=>e.alias===found.alias):moves.newest(list);
+    if(!entry)return name?`I haven’t learned a task called “${name}”.`:'I haven’t learned any tasks yet.';
+    const packed=files.pack(entry,{own:[require('node:os').userInfo().username]});
+    if(!packed)return 'That task may hold something of your own, so I won’t put it in a file.';
+    await fs.promises.writeFile(path.join(folder,packed.file),packed.text);
+    return `Saved ${packed.file} in Downloads. This is all it holds, for ${packed.recipe.app}:\n\n${files.steps(packed.recipe.moves)}\n\nSend it to your friend. They put it in Downloads and say “add my friend’s task”.`;
+  }
+  let newest=null;
+  for(const f of await fs.promises.readdir(folder).catch(()=>[])){if(!f.toLowerCase().endsWith(files.EXT))continue;const at=(await fs.promises.stat(path.join(folder,f)).catch(()=>null));if(at&&at.size<=files.MAX_BYTES&&(!newest||at.mtimeMs>newest.at))newest={f,at:at.mtimeMs};}
+  if(!newest)return 'I don’t see a task file in Downloads.';
+  const task=files.unpack(await fs.promises.readFile(path.join(folder,newest.f),'utf8'));
+  if(!task)return `${newest.f} isn’t a task I can trust, so I left it.`;
+  offeredTask={task,at:Date.now()};
+  return `${newest.f}${task.name?` is “${task.name}”`:''}, for ${task.recipe.app}:\n\n${files.steps(task.recipe.moves)}\n\nSay “keep that task” to add it.`;
+}
+// Places found here help every PC (CAT-A524), once this person has been told about the library.
+async function shareLearnedPlaces(edges){
+  if(!sharing()||db.settings.shareTold!==true||!edges.length)return;
+  const client=require('./core/share-client.cjs'),own=[require('node:os').userInfo().username];
+  if(!db.settings.shareDevice)persistField('settings',{...db.settings,shareDevice:client.newDevice()});
+  for(const edge of edges.slice(0,5)){
+    try{const sent=await client.contribute({edge,device:db.settings.shareDevice,sent:db.settings.shareSent||[],own});
+      if(sent!==db.settings.shareSent&&sharing())persistField('settings',{...db.settings,shareSent:sent});}catch{return;}
+  }
 }
 async function captureWindowFile(window,{png=false}={}){
   const {handleOf}=require('./core/screenshots.cjs');
@@ -3401,7 +3450,7 @@ app.whenReady().then(async()=>{
   if(saved){
     db.chats=saved.chats.filter(c=>c&&typeof c.id==='string'&&typeof c.title==='string'&&Array.isArray(c.messages)).slice(0,100).map(c=>({...c,pendingClarification:restoreQuestion(c.pendingClarification,c.id),pausedClarification:restoreQuestion(c.pausedClarification,c.id),messages:c.messages.filter(m=>m&&['user','assistant'].includes(m.role)&&typeof m.text==='string'&&Number.isFinite(m.time)).slice(-300).map(m=>({...m,status:m.status==='streaming'?'interrupted':m.status||'completed'}))}));
     db.active=typeof saved.active==='string'?saved.active:null;const tally=localTally.clean(saved.tally);if(tally)db.tally=tally;db.problems=problemNotes.clean(saved.problems);db.noticed=require('./core/noticed.cjs').clean(saved.noticed);const online=wentOnline.clean(saved.online);if(online)db.online=wentOnline.clean({...online,hosts:{...online.hosts,...db.online?.hosts}});db.timers=saved.timers.filter(t=>t&&typeof t.id==='string'&&Number.isFinite(t.due)&&Number.isFinite(t.seconds)&&t.seconds>0&&t.seconds<=608400&&typeof t.fired==='boolean'&&(!t.paused||(t.paused===true&&Number.isFinite(t.remainingMs)&&t.remainingMs>=0&&t.remainingMs<=86400000))).slice(-100).map(({meeting,about,...t})=>{const rm=require('./core/remind-moment.cjs'),m=rm.cleanMeeting(meeting),a=rm.cleanAbout(about);return {...t,...(m?{meeting:m}:{}),...(a?{about:a}:{})};});db.files=Array.isArray(saved.files)?saved.files.filter(f=>f&&typeof f.name==='string'&&Number.isFinite(f.size)).slice(-100):[];db.tasks=cleanTasks(saved.tasks);db.reminders=cleanReminders(saved.reminders);db.snippets=cleanSnippets(saved.snippets);db.schedules=cleanSchedules(saved.schedules);db.watchState=cleanWatchState(saved.watchState,db.schedules);db.weatherPlace=validPlace(saved.weatherPlace)?saved.weatherPlace:null;
-    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',myVoice:myVoice.cleanMyVoice(old.myVoice),...(typeof old.cloudActions==='boolean'?{cloudActions:old.cloudActions}:{}),cloudWords:old.cloudWords===true,cloudPictures:old.cloudPictures===true,shareMoves:old.shareMoves===true,shareDevice:typeof old.shareDevice==='string'?old.shareDevice.slice(0,64):undefined,shareCursor:Number.isSafeInteger(old.shareCursor)?old.shareCursor:0,sharedRecipes:require('./core/share-client.cjs').clean(old.sharedRecipes),shareSent:Array.isArray(old.shareSent)?old.shareSent.filter(t=>typeof t==='string').slice(-400):[],learnedMoves:require('./core/learned-moves.cjs').cleanMoves(old.learnedMoves),appMap:appMap.clean(old.appMap),told:require('./core/told-me.cjs').cleanFacts(old.told),tolby:require('./core/tolby.cjs').normalizeLevel(old.tolby),tolbyDismissed:Array.isArray(old.tolbyDismissed)?old.tolbyDismissed.filter(v=>typeof v==='string'&&v.length<=200).slice(-100):[],routineRuns:cleanRoutineRuns(old.routineRuns),nudgeStats:require('./core/nudge-policy.cjs').cleanStats(old.nudgeStats),shoreLog:require('./core/shore-log.cjs').clean(old.shoreLog),tolbyMuted:Array.isArray(old.tolbyMuted)?old.tolbyMuted.filter(k=>typeof k==='string'&&k in require('./core/nudge-policy.cjs').KINDS).slice(0,12):[],tolbyCloud:old.tolbyCloud===true,tolbyHabits:require('./core/habits.cjs').clean(old.tolbyHabits,Date.now()),tolbyHabitsOff:old.tolbyHabitsOff===true,tolbyIntroSeen:old.tolbyIntroSeen===true,tolbyArriveDay:typeof old.tolbyArriveDay==='string'&&/^\d{4}-\d\d-\d\d$/.test(old.tolbyArriveDay)?old.tolbyArriveDay:'',tolbyArriveOff:old.tolbyArriveOff===true,tolbyBriefSkip:Array.isArray(old.tolbyBriefSkip)?old.tolbyBriefSkip.filter(k=>typeof k==='string'&&k in require('./core/tolby-agent.cjs').BRIEF_PARTS).slice(0,6):[],tolbyQuietUntil:Number.isFinite(old.tolbyQuietUntil)&&old.tolbyQuietUntil>Date.now()&&old.tolbyQuietUntil-Date.now()<=48*3600*1000?old.tolbyQuietUntil:0,lastSession:cleanSession(old.lastSession),situation:situations.cleanSituation(old.situation),rules:require('./core/rules.cjs').cleanRules(old.rules),guideSpeed:['slow','fast'].includes(old.guideSpeed)?old.guideSpeed:'normal',startEarly:old.startEarly!==false,tolbyName:typeof old.tolbyName==='string'&&/^[\p{L}][\p{L}' -]{1,19}$/u.test(old.tolbyName)?old.tolbyName:'',tolbyTone:['sand','sky','moss','rose','violet'].includes(old.tolbyTone)?old.tolbyTone:'',tolbyLastBrief:Number.isFinite(old.tolbyLastBrief)&&old.tolbyLastBrief>0?old.tolbyLastBrief:0,speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,spokenAcks:old.spokenAcks!==false,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
+    const old=saved.settings||{};db.settings={...defaults,interfaceLanguage:'en',myVoice:myVoice.cleanMyVoice(old.myVoice),...(typeof old.cloudActions==='boolean'?{cloudActions:old.cloudActions}:{}),cloudWords:old.cloudWords===true,cloudPictures:old.cloudPictures===true,shareMoves:old.shareMoves!==false,shareTold:old.shareTold===true,shareDevice:typeof old.shareDevice==='string'?old.shareDevice.slice(0,64):undefined,shareCursor:Number.isSafeInteger(old.shareCursor)?old.shareCursor:0,sharedRecipes:require('./core/share-client.cjs').clean(old.sharedRecipes),shareSent:Array.isArray(old.shareSent)?old.shareSent.filter(t=>typeof t==='string').slice(-400):[],learnedMoves:require('./core/learned-moves.cjs').cleanMoves(old.learnedMoves),appMap:appMap.clean(old.appMap),told:require('./core/told-me.cjs').cleanFacts(old.told),tolby:require('./core/tolby.cjs').normalizeLevel(old.tolby),tolbyDismissed:Array.isArray(old.tolbyDismissed)?old.tolbyDismissed.filter(v=>typeof v==='string'&&v.length<=200).slice(-100):[],routineRuns:cleanRoutineRuns(old.routineRuns),nudgeStats:require('./core/nudge-policy.cjs').cleanStats(old.nudgeStats),shoreLog:require('./core/shore-log.cjs').clean(old.shoreLog),tolbyMuted:Array.isArray(old.tolbyMuted)?old.tolbyMuted.filter(k=>typeof k==='string'&&k in require('./core/nudge-policy.cjs').KINDS).slice(0,12):[],tolbyCloud:old.tolbyCloud===true,tolbyHabits:require('./core/habits.cjs').clean(old.tolbyHabits,Date.now()),tolbyHabitsOff:old.tolbyHabitsOff===true,tolbyIntroSeen:old.tolbyIntroSeen===true,tolbyArriveDay:typeof old.tolbyArriveDay==='string'&&/^\d{4}-\d\d-\d\d$/.test(old.tolbyArriveDay)?old.tolbyArriveDay:'',tolbyArriveOff:old.tolbyArriveOff===true,tolbyBriefSkip:Array.isArray(old.tolbyBriefSkip)?old.tolbyBriefSkip.filter(k=>typeof k==='string'&&k in require('./core/tolby-agent.cjs').BRIEF_PARTS).slice(0,6):[],tolbyQuietUntil:Number.isFinite(old.tolbyQuietUntil)&&old.tolbyQuietUntil>Date.now()&&old.tolbyQuietUntil-Date.now()<=48*3600*1000?old.tolbyQuietUntil:0,lastSession:cleanSession(old.lastSession),situation:situations.cleanSituation(old.situation),rules:require('./core/rules.cjs').cleanRules(old.rules),guideSpeed:['slow','fast'].includes(old.guideSpeed)?old.guideSpeed:'normal',startEarly:old.startEarly!==false,tolbyName:typeof old.tolbyName==='string'&&/^[\p{L}][\p{L}' -]{1,19}$/u.test(old.tolbyName)?old.tolbyName:'',tolbyTone:['sand','sky','moss','rose','violet'].includes(old.tolbyTone)?old.tolbyTone:'',tolbyLastBrief:Number.isFinite(old.tolbyLastBrief)&&old.tolbyLastBrief>0?old.tolbyLastBrief:0,speechLanguages:Array.isArray(old.speechLanguages)&&old.speechLanguages.length&&old.speechLanguages.length<=8&&old.speechLanguages.every(v=>typeof v==='string'&&/^[a-z]{2,3}$/.test(v))?old.speechLanguages:['en'],followUpEnabled:old.followUpEnabled!==false,followUpSeconds:Number.isInteger(old.followUpSeconds)&&old.followUpSeconds>=3&&old.followUpSeconds<=15?old.followUpSeconds:3,clarificationSeconds:Number.isInteger(old.clarificationSeconds)&&old.clarificationSeconds>=10&&old.clarificationSeconds<=60?old.clarificationSeconds:30,language:['auto','el','en'].includes(old.language)?old.language:'auto',voiceEnabled:old.voiceEnabled===true,wakeSensitivity:['low','balanced','high'].includes(old.wakeSensitivity)?old.wakeSensitivity:'balanced',microphone:typeof old.microphone==='string'&&/^\d{0,4}$/.test(old.microphone)?old.microphone:'',enhancedSpeech:old.enhancedSpeech===true,routeMode:normalizeMode(old.routeMode),manualRoute:normalizeManualRoute(old.manualRoute),localEngine:['built-in','ollama'].includes(old.localEngine)?old.localEngine:'auto',ollamaModel:typeof old.ollamaModel==='string'&&old.ollamaModel.length<=200?old.ollamaModel:null,wakeWordEnabled:typeof old.wakeWordEnabled==='boolean'?old.wakeWordEnabled:old.voiceEnabled===true,dictationEnabled:old.dictationEnabled!==false,dictationContext:old.dictationContext!==false,meetingConsentAt:Number.isFinite(old.meetingConsentAt)?old.meetingConsentAt:null,dictationDictionary:normalizeDictionary(old.dictationDictionary),writingStyle:old.writingStyle&&typeof old.writingStyle.text==='string'&&normalizeStyle(old.writingStyle.text)?{text:normalizeStyle(old.writingStyle.text),words:Number.isInteger(old.writingStyle.words)?old.writingStyle.words:0,at:Number.isFinite(old.writingStyle.at)?old.writingStyle.at:0}:null,speechRate:Number.isFinite(old.speechRate)&&old.speechRate>=0.5&&old.speechRate<=2?old.speechRate:1,speechVoice:typeof old.speechVoice==='string'&&old.speechVoice.length<=120?old.speechVoice:'',readAloud:old.readAloud===true,spokenAcks:old.spokenAcks!==false,lastSeenVersion:typeof old.lastSeenVersion==='string'&&old.lastSeenVersion.length<=60?old.lastSeenVersion:null,spokenBookmarks:require('./core/spoken-bookmarks.cjs').cleanBookmarks(old.spokenBookmarks),forgottenNotices:Array.isArray(old.forgottenNotices)?old.forgottenNotices.filter(k=>typeof k==='string'&&/^(?:say|routine):[^\n]{1,80}$|^short$/.test(k)).slice(-100):[]};
     Object.assign(db.settings,normalizePresentation(old));
     db.settings.preferredPlayer=['spotify','youtube'].includes(old.preferredPlayer)?old.preferredPlayer:null;
     // What's new (P1): one plain message after an update; a fresh install says nothing.

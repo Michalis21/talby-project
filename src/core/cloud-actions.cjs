@@ -297,6 +297,9 @@ function parseCloudActions(text){
   const s=fold(text).replace(/^(?:hey |ok |okay )?(?:talby|tolby) /,'').replace(/ please$/,'');
   if(/^(?:share what you(?:'ve| have)? (?:learn|learned)|start sharing(?: what you learn| learned tasks)?|turn on (?:sharing|the shared library))$/.test(s))return {op:'share-on'};
   if(/^(?:(?:stop|turn off) (?:sharing(?: what you learn| learned tasks)?|the shared library)|don't share what you learn)$/.test(s))return {op:'share-off'};
+  const sent=/^(?:send|share) (?:that|this|the last) task (?:to|with) (?:a|my) friend$/.test(s)?[null,null]:/^(?:send|share) (?:my |the )?(.{2,40}?) task (?:to|with) (?:a|my) friend$/.exec(s);if(sent)return {op:'send',name:sent[1]};
+  if(/^(?:add|open|import) (?:my friend(?:['’ ]? ?s)?|the shared|the sent) task$/.test(s))return {op:'receive'};
+  if(/^keep that task$/.test(s))return {op:'keep'};
   if(/^(?:turn off|stop|disable|switch off) (?:the )?cloud actions$/.test(s))return {op:'off'};
   if(/^(?:turn on|allow|enable|start|switch on) (?:the )?cloud actions$/.test(s))return {op:'on'};
   if(/^(?:forget|clear|delete|erase) (?:the |my |your )?(?:learned moves|learned steps|cloud actions)$/.test(s))return {op:'forget'};

@@ -19,3 +19,11 @@ test('only what opens and passes the checks is kept, and it is found by the requ
   assert.equal(client.recall(got.recipes,'turn on line wrapping','other'),null);
   await assert.rejects(client.sync({fetcher:async()=>({ok:false})}));
 });
+test('a place in an app is shared and used by others, commands only',async()=>{
+  const edge={app:'notepad',from:'View',fromKind:'MenuItem',to:'Status Bar',toKind:'MenuItem'};
+  const recipe=shared.place(edge),pieces=[1,2,3].map(n=>shared.seal(recipe,'device-secret-number-'+n));
+  const got=await client.sync({fetcher:reply([{seq:1,pieces}])});
+  assert.deepEqual(require('../src/core/app-map.cjs').route(client.places(got.recipes),'Notepad','Status Bar'),['view']);
+  assert.equal(client.recall(got.recipes,'status bar','notepad'),null);
+  for(const bad of [{toKind:'ListItem'},{from:'Bold',fromKind:'Button'},{to:'Delete everything'},{to:'mike@example.com'}])assert.equal(shared.place({...edge,...bad}),null);
+});

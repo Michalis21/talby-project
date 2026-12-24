@@ -145,6 +145,14 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     // A learned task stays on the PC, so it may still run; a new one is neither sent nor pressed.
     await say('Turn on line wrapping in this window');const settled=did();await say('On my screen, make these lines wrap for me');
     assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);
+    // The same on an app Talby didn't build: Windows' own Notepad and its View menu (CAT-A519).
+    const note=spawn('notepad.exe',[],{stdio:'ignore'});
+    try{
+      let on=null;for(let i=0;i<50&&!/notepad/i.test(on?.app||'');i++){await wait(200);on=await front().catch(()=>null);if(i===15)await say('Switch to Notepad');}
+      const first=[await say('Click View'),await say('Click Status Bar')];await wait(600);
+      const t6=performance.now(),real=await say('Click Status Bar'),realMs=Math.round(performance.now()-t6);
+      assert('In Notepad, “Click Status Bar” opens the View menu by itself and clicks it (CAT-A519) · '+realMs+' ms · front '+(on?.app||'none')+' · '+first.concat(real).map(r=>String(r).replace(/\s+/g,' ').slice(0,90)).join(' | '),/inside “View”/i.test(real));
+    }finally{try{note.kill();}catch{}}
     report.observations.push({feature:'cloud-actions',lookError:lookError(),firstMs:ms,learnedMs:fast,drawnMs,sentCharacters:sent[0]?.length});
   }finally{restore();clearSettings();try{child?.kill();}catch{}await wait(300);try{fs.rmSync(dir,{recursive:true,force:true});}catch{}}
 }
