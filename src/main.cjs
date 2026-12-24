@@ -3405,7 +3405,7 @@ async function planInPause(text,intent){
   try{
     const {window,items}=await desktopBridge.listFront({talbyPid:process.pid,popups:true,signal:AbortSignal.timeout(5000)});
     if(!window||ca.refusal(window)||require('./core/learned-moves.cjs').recall(db.settings.learnedMoves,goal,window.app))return;
-    const messages=ca.buildMessages(goal,{window,items:items.filter(i=>i.name.trim()).slice(0,ca.LIMITS.controls)},[]);
+    const messages=ca.buildMessages(goal,{window,items:items.filter(i=>i.name.trim()).slice(0,ca.LIMITS.controls)},[],ca.isGame(goal),[],true);
     planAhead.start(messages,signal=>freeCloud.act(messages,ca.SCHEMA,signal));
   }finally{planLooking=false;}
 }
