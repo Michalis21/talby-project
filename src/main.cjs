@@ -1381,15 +1381,16 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
         catch(error){if(signal.aborted)throw error;return {items:[],text:''};}finally{await shot?.cleanup();}},
       words:async window=>{try{return (await again3(()=>desktopBridge.contextFront(window.handle,{signal}))).texts.join(' ');}catch(error){if(signal.aborted)throw error;return '';}},
-      click:async(item,handle,how='click')=>{
+      click:async(item,handle,how='click',target=null)=>{
         const action={type:'click',name:item.name.trim().slice(0,80)},view={label:item.name.slice(0,80)};
         const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:view}):null;
         signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
         // What an open menu holds is clicked by its place too: it isn't part of the window's own tree.
-        if(how!=='click'||item.popup){const b=item.bounds,at=item.point||(b&&{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)});if(!at)throw new Error('I couldn’t tell where that is on the screen, so I left it.');await desktopBridge.clickPoint({...at,handle,...(how==='click'?{}:{how})},{talbyPid:process.pid,signal});}
+        if(how==='drag'){const mid=x=>x.point||(x.bounds&&{x:Math.round(x.bounds.x+x.bounds.width/2),y:Math.round(x.bounds.y+x.bounds.height/2)}),from=mid(item),to=target&&mid(target);if(!from||!to)throw new Error('I couldn’t tell where to drag that, so I left it.');await desktopBridge.dragPoint({...from,toX:to.x,toY:to.y,handle},{talbyPid:process.pid,signal});}
+        else if(how!=='click'||item.popup){const b=item.bounds,at=item.point||(b&&{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)});if(!at)throw new Error('I couldn’t tell where that is on the screen, so I left it.');await desktopBridge.clickPoint({...at,handle,...(how==='click'?{}:{how})},{talbyPid:process.pid,signal});}
         else if(item.point)await desktopBridge.clickPoint({...item.point,handle},{talbyPid:process.pid,signal});else await desktopBridge.clickRef(item.ref,handle,{signal});},
       keys:step=>act(step.do==='type'?{type:'keys',text:step.text,repeat:1}:step.do==='key'?{type:'keys',combo:step.combo,repeat:1}:{type:'keys',scroll:step.direction,repeat:3}),
-      open:async name=>{const target=interpretRequest('open '+name,{messages:[]});if(!['app','website','start-app','address'].includes(target.type))return false;
+      open:async name=>{const find=name.startsWith('search:'),target=interpretRequest(find?'search the web for '+name.slice(7):'open '+name,{messages:[]});if(!(find?['search']:['app','website','start-app','address']).includes(target.type))return false;
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
       ask:async(messages,schema)=>{
         // The person's own free AI first; when only showing, the model on this PC can stand in, since nothing gets pressed.
@@ -1400,7 +1401,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   }finally{if(showing)hideNumbers();if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
   if(result.state==='waiting'){cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   // The model said it is chat, or found nothing to press: the usual answer follows.
-  if(maybe&&result.state!=='approval'&&result.state!=='question'&&!result.run.moves.length&&!result.run.acted)return null;
+  if(maybe&&result.state!=='answered'&&result.state!=='approval'&&result.state!=='question'&&!result.run.moves.length&&!result.run.acted)return null;
   keepMap(appMap.note(db.settings.appMap,result.run.moves.length?first.window?.app||'':'',result.run.moves.map(x=>x.do==='click'?x:null)));
   // Words were not enough either: a picture is the last step, behind its own yes (CAT-A521).
   if(result.state==='stuck'&&result.run.sight&&!result.run.acted&&!result.reason&&!onDevice&&!ca.isGame(goal)&&(usable||boosted&&ownAccounts().sees())&&first.window){
@@ -1413,7 +1414,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   else if(result.state==='waiting'){voiceNotice='';}
   else if(result.state==='paused'){voiceNotice='';cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   else{
-    const before=db.settings.learnedMoves||[],after=result.state==='done'?moves.learn(before,{goal,result:borrowed?{...result,learned:false}:result}):result.run.broke?moves.miss(before,goal,first.window.app):before;
+    const before=db.settings.learnedMoves||[],after=result.state==='done'&&!result.run.moves.some(x=>x.do==='drag'||x.do==='search')?moves.learn(before,{goal,result:borrowed?{...result,learned:false}:result}):result.run.broke?moves.miss(before,goal,first.window.app):before;
     if(JSON.stringify(after)!==JSON.stringify(before))persistField('settings',{...db.settings,learnedMoves:after});
   }
   let notice='';

@@ -21,7 +21,7 @@ const MESSAGE_APPS=/whats ?app|messenger|telegram|signal|discord|slack|teams|out
 const RISKY_KEYS=new Set(['ctrl+enter','alt+s','delete','shift+delete','ctrl+d','alt+f4','ctrl+w','ctrl+shift+w','ctrl+shift+enter','ctrl+shift+delete']);
 // With a capable model a long journey gets more room, and it may ask the person one thing instead of guessing (CAT-A536).
 const ROOMY=Object.freeze({requests:12,steps:48,totalMs:240000});
-const ASKING=' If you cannot go on without one detail only the person knows (which one, what size, what name), reply with no steps, "finished" false, and put one short question ending in "?" in "say". Never ask what the screen already shows. Do not give up because the wrong window is in front: open the app or website that can do it (a search site helps with almost anything). Give up only if no app or website could, and then say what the person can do instead.';
+const ASKING=' If you cannot go on without one detail only the person knows (which one, what size, what name), reply with no steps, "finished" false, and put one short question ending in "?" in "say". Never ask what the screen already shows. Do not give up because the wrong window is in front: open the app or website that can do it (a search site helps with almost anything). Give up only if no app or website could, and then say what the person can do instead. If the person wants to know something that the screen shows, reply with no steps, "finished" true, and put the answer in "say" beginning with "Answer:".';
 // A game has no single end to prove, so it may go on longer and stops with “continue”. Some requests are always left for other questions.
 const GAME=Object.freeze({requests:10,steps:60,totalMs:240000,keep:10});
 const GAME_RULES='\nThis is a game the person asked you to play. Words are listed with their place as (left%, top%): use them to see the board. Plan your next moves, as many as stay right whatever happens in between. Set "finished" to true only when the game is over, with the words that show it in "expect".';
@@ -29,13 +29,15 @@ const clip=(v,n)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').replace(
 
 const SCHEMA=Object.freeze({type:'object',additionalProperties:false,required:['steps','finished','expect','say'],properties:{
   steps:{type:'array',maxItems:LIMITS.batch,items:{type:'object',additionalProperties:false,required:['do'],properties:{
-    do:{type:'string',enum:['click','double','right','type','key','scroll','open','wait']},n:{type:'integer'},text:{type:'string'},combo:{type:'string'},direction:{type:'string',enum:['up','down']},name:{type:'string'}}}},
+    do:{type:'string',enum:['click','double','right','type','key','scroll','open','wait','search','drag']},n:{type:'integer'},to:{type:'integer'},text:{type:'string'},combo:{type:'string'},direction:{type:'string',enum:['up','down']},name:{type:'string'}}}},
   finished:{type:'boolean'},expect:{type:'string'},say:{type:'string'}}});
 
 const SYSTEM=`You operate a Windows PC for a person, through Talby. You get their request, the window in front and a numbered list of its controls.
 Reply with JSON only: {"steps":[...],"finished":true|false,"expect":"...","say":"..."}.
 Steps, at most ${LIMITS.batch}, run in order:
 {"do":"click","n":12} presses control 12 of the list
+{"do":"drag","n":12,"to":30} drags control 12 onto control 30 (move a file, a card, a slider)
+{"do":"search","text":"..."} opens a web search for that text straight away
 {"do":"double","n":12} double-clicks it, to open a file, a folder or an item in a list
 {"do":"right","n":12} right-clicks it, to open its menu; you are then shown what the menu holds
 {"do":"wait"} gives something that is still loading a few seconds, then you are shown the screen again
@@ -85,7 +87,7 @@ const NAMEBOX=/^(?:(?:new )?(?:folder|file|playlist|document) )?name$/i;
 const namedIn=goal=>(String(goal).match(/(?:\b(?:called|named)|^(?:please )?rename\b.+?\bto)\s+["“]?([^"”\n]{1,60}?)["”]?(?:\s+here)?[.!]?$/i)||[])[1]||'';
 
 // A press or double-click names a control of the list.
-const onControl=step=>step.do==='click'||step.do==='double'||step.do==='right';
+const onControl=step=>step.do==='click'||step.do==='double'||step.do==='right'||step.do==='drag';
 // The model's words become steps only after this. Anything unknown, out of range or malformed is refused as a whole.
 function parseReply(raw,count){
   let data;try{data=typeof raw==='string'?JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,'')):raw;}catch{return null;}
@@ -93,7 +95,9 @@ function parseReply(raw,count){
   const steps=[];
   for(const s of data.steps){
     if(!s||typeof s!=='object')return null;
-    if(onControl(s)){if(!Number.isInteger(s.n)||s.n<1||s.n>count)return null;steps.push({do:s.do,n:s.n});}
+    if(s.do==='drag'){if(![s.n,s.to].every(v=>Number.isInteger(v)&&v>=1&&v<=count)||s.n===s.to)return null;steps.push({do:'drag',n:s.n,to:s.to});}
+    else if(onControl(s)){if(!Number.isInteger(s.n)||s.n<1||s.n>count)return null;steps.push({do:s.do,n:s.n});}
+    else if(s.do==='search'){const text=typeof s.text==='string'?s.text.trim():'';if(!text||text.length>120||/[\x00-\x1f\x7f]/.test(text))return null;steps.push({do:'search',text});}
     else if(s.do==='wait')steps.push({do:'wait'});
     else if(s.do==='type'){
       // One line only: a line break would press Enter, which is a step of its own and may need a yes.
@@ -124,6 +128,8 @@ function repairedControl(items,want){
 }
 // Why a step must wait for the person, or null.
 function needsYes(step,item,{window,typed,tabbed,items=[]}){
+  // Dropping something on a bin is deleting it.
+  if(step.do==='drag'){const to=labelOf(step.target||{});return riskyName(to)||/\b(?:recycle|trash|bin)\b/i.test(to)?`drag onto ${to}`:null;}
   if(onControl(step)&&step.do!=='right'&&riskyName(item.name))return item.name;
   if(step.do==='key'){
     if(RISKY_KEYS.has(step.combo))return step.combo;
@@ -144,8 +150,8 @@ function refusal(window){
 }
 // Steps that really ran, in words. A note to the model is not a step.
 const count=(run,number=false)=>{const n=run.done.filter(d=>!d.startsWith('(')).length;return number?n:n===1?'1 step':`${n} steps`;};
-const describe=(step,item)=>step.do==='click'?`Clicked “${labelOf(item)||'a control'}”`:step.do==='double'?`Double-clicked “${labelOf(item)||'a control'}”`:step.do==='right'?`Right-clicked “${labelOf(item)||'a control'}”`:step.do==='wait'?'Waited for it to load':step.do==='type'?`Typed “${step.text.slice(0,60)}”`:step.do==='key'?`Pressed ${step.combo}`:step.do==='scroll'?`Scrolled ${step.direction}`:`Opened ${step.name}`;
-const instruction=(step,item)=>step.do==='click'?`click “${labelOf(item)||'the highlighted control'}”`:step.do==='right'?`right-click “${labelOf(item)||'the highlighted control'}”`:step.do==='double'?`double-click “${labelOf(item)||'the highlighted control'}”`:step.do==='type'?`type “${step.text.slice(0,60)}”`:step.do==='key'?`press ${step.combo}`:step.do==='scroll'?`scroll ${step.direction}`:`open ${step.name}`;
+const describe=(step,item)=>step.do==='drag'?`Dragged “${labelOf(item)||'it'}” onto “${labelOf(step.target||{})||'there'}”`:step.do==='search'?`Searched the web for “${step.text.slice(0,60)}”`:step.do==='click'?`Clicked “${labelOf(item)||'a control'}”`:step.do==='double'?`Double-clicked “${labelOf(item)||'a control'}”`:step.do==='right'?`Right-clicked “${labelOf(item)||'a control'}”`:step.do==='wait'?'Waited for it to load':step.do==='type'?`Typed “${step.text.slice(0,60)}”`:step.do==='key'?`Pressed ${step.combo}`:step.do==='scroll'?`Scrolled ${step.direction}`:`Opened ${step.name}`;
+const instruction=(step,item)=>step.do==='drag'?`drag “${labelOf(item)||'it'}” onto “${labelOf(step.target||{})||'there'}”`:step.do==='search'?`search the web for “${step.text.slice(0,60)}”`:step.do==='click'?`click “${labelOf(item)||'the highlighted control'}”`:step.do==='right'?`right-click “${labelOf(item)||'the highlighted control'}”`:step.do==='double'?`double-click “${labelOf(item)||'the highlighted control'}”`:step.do==='type'?`type “${step.text.slice(0,60)}”`:step.do==='key'?`press ${step.combo}`:step.do==='scroll'?`scroll ${step.direction}`:`open ${step.name}`;
 const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return reject(new Error('Task cancelled.'));const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);resolve();},ms);function stop(){clearTimeout(t);reject(new Error('Task cancelled.'));}signal?.addEventListener('abort',stop,{once:true});});
 
 // deps: look() → {window,items} | {window:null,items:[]}; words(window) → visible text, read and used on this PC only;
@@ -167,9 +173,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // One go-ahead is for one step, whatever happens to it.
     const yes=allowed;allowed=null;
     // Every step looks again: the control must still be there, in a window Talby may work in.
-    if(step.do!=='open')screen=await (onControl(step)&&step.want.kind==='Words'?lookWithWords():look());
-    const no=refusal(screen.window);if(no&&step.do!=='open')return {stop:end('refused',no)};
-    if(!screen.window&&step.do!=='open')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
+    if(step.do!=='open'&&step.do!=='search')screen=await (onControl(step)&&step.want.kind==='Words'?lookWithWords():look());
+    const no=refusal(screen.window);if(no&&step.do!=='open'&&step.do!=='search')return {stop:end('refused',no)};
+    if(!screen.window&&step.do!=='open'&&step.do!=='search')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
     let item=null;if(onControl(step)){item=sameControl(screen.items,step.want);
       // A window that is still drawing may not list it yet: one more look, then it counts as gone.
       if(!item){await wait(settle*2,signal);screen=await (step.want.kind==='Words'?lookWithWords():look());if(!screen.window||refusal(screen.window))return {lost:true};item=sameControl(screen.items,step.want);
@@ -182,6 +188,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         if(!item)return {lost:true};}
       // Something opened partway through a plan: the model hasn't seen it, so its next click is a guess. Look and ask again.
       if(run.planned&&run.acted&&unseen(screen.items,run.planned)>=2)return {lost:true};}
+    if(step.do==='drag'){const target=sameControl(screen.items,step.wantTo);if(!target)return {lost:true};step={...step,target};}
     // Nothing is pressed while something loads; the next look sees what has appeared.
     if(step.do==='wait'){say('Waiting for it to load…');await wait(settle*12,signal);run.done.push(describe(step,item));run.moves.push({do:'wait'});return {};}
     // Shown, not done: the step is pointed at, and the next one waits until the person's own action has changed the screen.
@@ -202,7 +209,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     say(onControl(step)?`${step.do==='double'?'Double-clicking':step.do==='right'?'Right-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
     // A press the PC refuses ends the run, but what was already done is still told.
     try{
-      if(onControl(step))await click(item,screen.window.handle,step.do);
+      if(onControl(step))await click(item,screen.window.handle,step.do,step.target);
+      else if(step.do==='search'){if(await open('search:'+step.text)===false)return {lost:true};}
       else if(step.do==='open'){if(await open(step.name)===false)return {lost:true};}
       else await keys(step);
     }catch(error){if(signal?.aborted)throw error;return {stop:end('stuck',`${error.message||'That step didn’t work.'}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`)};}
@@ -273,6 +281,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // It was asked whether anything was left to do, and had nothing to add.
     if(run.checked&&!reply.steps.length&&!reply.finished)return end('unproven',reply.say);
     if(capable&&!reply.steps.length&&!reply.finished&&reply.say.trim().endsWith('?'))return end('question',reply.say);
+    if(capable&&!reply.steps.length&&reply.finished&&/^answer:/i.test(reply.say.trim()))return end('answered',`${reply.say.trim().slice(7).trim()}\n\n_Read from what’s on screen._`);
     if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
     // Nothing was tried yet and something here may hold what it was looking for: asked to look once, never twice.
     if(!reply.steps.length&&!reply.finished&&!game&&!run.urged&&!run.done.length&&run.requests-from.requests<most.requests){
@@ -289,7 +298,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
     const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last)return end('stuck','I tried that and nothing changed, so I stopped.');run.last=mark;
     run.planned=game?null:namesOf(items);run.acted=false;run.seen=[...new Set([...(run.seen||[]),...namesOf(items)])];
-    run.queue=reply.steps.map(s=>onControl(s)?{do:s.do,want:{ref:items[s.n-1].ref,name:items[s.n-1].name,kind:items[s.n-1].kind}}:s);
+    const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?{do:s.do,want:wanted(s.n)}:s);
     run.finished=reply.finished;run.expect=reply.finished?reply.expect:'';
     const out=await drain();if(out)return out;
     if(run.finished){

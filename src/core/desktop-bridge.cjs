@@ -109,6 +109,13 @@ class DesktopBridge extends EventEmitter {
     if(data?.clicked!==true)throw new Error('Windows did not confirm the click.');
     return {window:cleanWindow(data?.window)};
   }
+  // Drags what is at one point onto another in the same window (CAT-A538).
+  async dragPoint({x,y,toX,toY,handle},{talbyPid,signal}={}){
+    if(![x,y,toX,toY].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid drag.'),{notStarted:true});
+    const data=await this.#call({action:'click-point',x,y,toX,toY,handle,how:'drag',...(talbyPid?{talbyPid}:{})},{signal,mutating:true});
+    if(data?.clicked!==true)throw new Error('Windows did not confirm the drag.');
+    return {window:cleanWindow(data?.window)};
+  }
   // Selects the text between two points: a click, then a Shift-click. `selected` is the app's own answer, or null when it gives none.
   async selectBetween({x,y,toX,toY,handle,trim},{talbyPid,signal}={}){
     if(![x,y,toX,toY].every(Number.isSafeInteger)||typeof handle!=='string'||!/^[0-9A-F]{1,16}$/i.test(handle))throw Object.assign(new Error('Invalid text to select.'),{notStarted:true});

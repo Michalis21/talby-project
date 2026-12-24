@@ -126,3 +126,8 @@ The model on the PC often says a thing cannot be done without opening any menu. 
 - With Groq connected, something that is only drawn can be found from one picture of the window (its own yes, words painted out), using qwen3.8-27b.
 - Groq's free limits seen on 24 Dec 2026: about 100 requests and 200,000 tokens a day for each of the three models.
 - With a connected account it does not give up because the wrong window is in front: it opens the app or website that can do the job. The trial runs gpt-oss this way (`BENCH_CLOUD`).
+
+## CAT-A538: drag, search, answer
+
+- New steps: `drag` (one control onto another; onto a bin asks first) and `search` (opens a web search in one step). Neither is learned for replay.
+- With a connected account it can answer a question from what the screen shows.

@@ -71,3 +71,12 @@ test('a capable model may ask one thing and carry on with the answer, and gets r
   const long=desk({a:{items:['Next','More']}});let n=0;await run('go through every page',long,async()=>plan([{do:'click',n:1+(n++%2)}],false),{capable:true});
   assert.ok(n>LIMITS.requests&&n<=12,`asked ${n}`);
 });
+test('it can drag, search the web and answer from the screen; dropping onto a bin asks first',async()=>{
+  const moved=[];const d=desk({a:{items:['Report','Archive','Recycle Bin']}},{},{click:async(item,h,how,target)=>moved.push([how,item.name,target?.name])});
+  await run('move the report to the archive',d,script(plan([{do:'drag',n:1,to:2},{do:'search',text:'north face jacket'}])),{capable:true});
+  assert.deepEqual(moved,[['drag','Report','Archive']]);assert.deepEqual(d.s.did,['open search:north face jacket']);
+  const b=desk({a:{items:['Report','Recycle Bin']}});const asks=await run('tidy this away',b,script(plan([{do:'drag',n:1,to:2}])),{capable:true});
+  assert.equal(asks.state,'approval');assert.deepEqual(b.s.did,[]);
+  const q=desk({a:{items:['Total 42 euro']}});const said=await run('how much is it',q,script(JSON.stringify({steps:[],finished:true,expect:'',say:'Answer: 42 euro.'})),{capable:true});
+  assert.equal(said.state,'answered');assert.match(said.message,/^42 euro\./);
+});
