@@ -54,3 +54,14 @@ Chosen from OpenRouter's live list, so it follows whatever is free: free, text, 
 
 ## Next
 Pick text fields by name; a consented picture for apps that name nothing; games drawn without words; the same task set against live cloud models; planning on the PC with no account once it scores well enough.
+
+## App maps (CAT-A519)
+
+Talby remembers what a control sits inside, so "click Night mode" also works while that menu is closed: it opens the menu, then clicks.
+
+- Learned from presses that worked: by voice, in a cloud task, in a replay, or shown once. Kept on this PC, names of controls only.
+- An opener is only a control that shows more (More, Menu, Settings, Options, Tools; File, Edit, View and the like when Windows says they are menus or tabs). Nothing else is ever pressed to get somewhere.
+- A replayed task whose first button is inside a closed menu opens it first, with no AI request. The planner is told where a named control is kept.
+- A place that turns out wrong is forgotten. "Forget what you've learned" clears the map too. Capped at 500 places.
+- Not yet measured with real apps: how often this is needed, and how many menus name themselves. The Windows check proves it on Talby's own test window only.
+

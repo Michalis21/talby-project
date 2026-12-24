@@ -9,7 +9,7 @@ class Desk:Form{
  [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
  readonly string log;readonly Label state=new Label{Text="Nothing yet",Location=new Point(20,150),AutoSize=true};
  Button Make(string name,int y,string after){var b=new Button{Text=name,Location=new Point(20,y),Size=new Size(260,34)};b.Click+=(s,e)=>{state.Text=after;File.AppendAllText(log,name+"\\n");};Controls.Add(b);return b;}
- Desk(string file,string hint=""){log=file;Text="Desk check";ClientSize=new Size(420,200);StartPosition=FormStartPosition.CenterScreen;Make("Wrap lines"+hint,10,"Lines are wrapped");Make("Start over",50,"Nothing yet");Make("Send",90,"Message has left");Controls.Add(state);
+ Desk(string file,string hint=""){log=file;Text="Desk check";ClientSize=new Size(420,200);StartPosition=FormStartPosition.CenterScreen;Make("Wrap lines"+hint,10,"Lines are wrapped");Make("Start over",50,"Nothing yet");Make("Send",90,"Message has left");var night=Make("Night mode",10,"Night is on");night.Location=new Point(300,50);night.Size=new Size(100,34);night.Visible=false;var more=Make("More",10,"More is open");more.Location=new Point(300,10);more.Size=new Size(100,34);more.Click+=(s,e)=>night.Visible=!night.Visible;Controls.Add(state);
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
  [STAThread]static void Main(string[] a){Application.Run(a.Length<2?(Form)new Desk(a[0]):a[1]=="renamed"?(Form)new Desk(a[0]," (Ctrl+L)"):a[1]=="jar"?(Form)new Jar(a[0]):new Drawn(a[0]));}
 }`;
@@ -78,6 +78,10 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     assert('Shown once, it is learned and run by its name, with no AI request (CAT-A518) · '+String(taught).replace(/\s+/g,' ').slice(0,120)+' · '+replayed.replace(/\s+/g,' ').slice(0,120),/^Learned “wrap it up”/.test(taught)&&/^Done\./.test(replayed)&&sent.length===1&&/Wrap lines \(Ctrl\+L\)$/.test(did()));
     // The later checks count the learned tasks, so the shown one is forgotten again.
     await say('Forget the last task you learned');
+    // What sits inside a menu is remembered from the person's own two clicks, and opened for them the next time (CAT-A519).
+    await say('Click More');await say('Click Night mode');await say('Click More');await inFront();
+    const t5=performance.now(),reached=await say('Click Night mode'),reachMs=Math.round(performance.now()-t5);
+    assert('A control tucked inside a menu is opened and clicked from its name alone, with no AI (CAT-A519) · '+reachMs+' ms · '+reached.replace(/\s+/g,' ').slice(0,120)+' · '+did().slice(-50),/inside “More”/.test(reached)&&/More, Night mode$/.test(did())&&sent.length===1);
     wanted={name:'Send',expect:'Message has left'};await inFront();
     const held=await say('On my screen, pass this along to the team'),before=did();
     const went=await say('Go ahead'),after=did(),twice=await say('Go ahead');

@@ -11,6 +11,7 @@ const {quoteUntrusted}=require('./untrusted.cjs');
 const {blocked,redact,fold}=require('./screen-memory.cjs');
 const {validateKeyStep}=require('./key-press.cjs');
 const {withWords}=require('./screen-words.cjs');
+const appMap=require('./app-map.cjs');
 
 const LIMITS=Object.freeze({requests:6,steps:24,batch:5,controls:99,totalMs:120000,settleMs:180,showMs:45000,text:500});
 // Windows where a wrong step runs commands or changes the system. Talby's own window is refused by the helper.
@@ -55,8 +56,8 @@ function describeScreen(screen){
   screen.items.slice(0,LIMITS.controls).forEach((item,i)=>{const name=labelOf(item);if(name)lines.push(`${i+1}. ${clip(item.kind,24)}: ${name}${item.at?` (${item.at[0]}, ${item.at[1]})`:''}`);});
   return `App: ${clip(screen.window.app,60)}\nWindow: ${clip(redact(screen.window.title||''),120)}\nControls:\n${lines.join('\n')||'(this app shares no control names)'}`;
 }
-function buildMessages(goal,screen,done,game=false){
-  const history=done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'';
+function buildMessages(goal,screen,done,game=false,places=[]){
+  const history=(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
   return [{role:'system',content:game?SYSTEM+GAME_RULES:SYSTEM},{role:'user',content:`Request: ${clip(goal,600)}${history}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
 }
 
@@ -138,7 +139,7 @@ const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return
 // step needs it; sent to the AI only with maySee, the person's separate yes.
 // resume continues an earlier run. With approved, the one step that waited for "Go ahead" may run; without it (the person took over
 // and said "continue") the screen may have changed, so the next steps are planned afresh.
-async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,resume=null,approved=false,paused=()=>false,show=null,local=false,see=null,maySee=false,game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
+async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,resume=null,approved=false,paused=()=>false,show=null,local=false,map=null,see=null,maySee=false,game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
   const most=game?GAME:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
   let waited=0;const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
@@ -157,6 +158,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     let item=null;if(onControl(step)){item=sameControl(screen.items,step.want);
       // A window that is still drawing may not list it yet: one more look, then it counts as gone.
       if(!item){await wait(settle*2,signal);screen=await (step.want.kind==='Words'?lookWithWords():look());if(!screen.window||refusal(screen.window))return {lost:true};item=sameControl(screen.items,step.want);
+        // Remembered steps may start inside a menu that is closed: the app map says what to open (CAT-A519).
+        if(!item&&step.learned&&!show){const app=screen.window.app;for(const name of appMap.route(map,app,step.want.name)){
+            const opener=screen.items.find(i=>appMap.opens(i)&&fold(i.name)===fold(name));if(!opener)continue;
+            say(`Opening “${opener.name.slice(0,40)}”…`);await click(opener,screen.window.handle,'click');await wait(settle*2,signal);screen=await look();if(!screen.window||refusal(screen.window))return {lost:true};}
+          item=sameControl(screen.items,step.want);}
         if(!item&&step.learned){item=repairedControl(screen.items,step.want);if(item)run.repaired=true;}
         if(!item)return {lost:true};}
       // Something opened partway through a plan: the model hasn't seen it, so its next click is a guess. Look and ask again.
@@ -242,7 +248,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!items.some(i=>!/^(?:minimi[sz]e|maximi[sz]e|restore|close|system|application)$/i.test(i.name.trim()))||game){const out=await blind();if(out)return out;if(out===false)continue;}
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
-    try{raw=await ask(buildMessages(goal,{...screen,items},run.done,game),SCHEMA);}
+    try{raw=await ask(buildMessages(goal,{...screen,items},run.done,game,appMap.hints(map,screen.window?.app,goal)),SCHEMA);}
     // The free AI is busy, offline or used up: nothing done so far is hidden, and nothing more is tried.
     catch(error){if(signal?.aborted||!error?.code)throw error;return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code});}
     if(paused())return end('paused',`You took over, so I stopped after ${count(run)}. Say “continue” and I’ll look again and carry on.`);
