@@ -266,6 +266,8 @@
     result.dataset.state='done';result.replaceChildren();
     const text=document.createElement('span');text.textContent=String(reply.text||'').split('\n')[0].slice(0,180);
     const badge=document.createElement('b');badge.className='onboard-speed';badge.textContent=`Done in ${ms(took)}`;
+    // The first answer a person ever sees says where it was worked out (the Talby mark, CAT-A463).
+    if(reply.route==='pc'||reply.route==='local'){badge.dataset.place='local';badge.textContent+=' on this PC';}
     result.append(text,badge);
   }
   // Voice arrives while the first request already works: the line shows what is really happening with the microphone.
