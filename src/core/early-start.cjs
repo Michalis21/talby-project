@@ -1,11 +1,12 @@
 'use strict';
 // Early start (CAT-A320): the harmless first step of a spoken request begins while the person is still talking.
 // "Search YouTube and open MrBeast's show": YouTube opens at "search YouTube and", the rest follows when the sentence ends.
-// Only opening a known website, a results page or a known app may start early: each can be opened twice or replaced without
+// Only opening a known website, a results page, a known app, one of your folders or a Windows Settings page may start early: each can be opened twice or replaced without
 // losing anything. Sending, deleting, paying, typing, clicking, timers and settings always wait for the whole sentence.
 // Signature: the head start is counted. The finished sentence takes over the page that is already open instead of opening a
 // second one, corrects it in the same tab when the words changed, and says how many seconds early it began.
 const {SITES,siteSearchURL,wayTo}=require('./site-search.cjs');
+const {SETTINGS}=require('./system-controls.cjs');
 const {luckyURL}=require('./search-open.cjs');const {rx}=require('./rx.cjs');
 
 const HOMES=Object.freeze({youtube:'https://www.youtube.com/',google:'https://www.google.com/',wikipedia:'https://www.wikipedia.org/',amazon:'https://www.amazon.com/',reddit:'https://www.reddit.com/',github:'https://github.com/',ebay:'https://www.ebay.com/'});
@@ -29,6 +30,10 @@ function step(action,{websites={},apps=[]}={}){
     const site=action.site||'google';let url;try{url=siteSearchURL(site,action.query);}catch{return null;}
     return {kind:'search',site,query:action.query,url,action:{type:'search',query:action.query,...(action.site?{site:action.site}:{})}};
   }
+  if(action.type==='known-folder'&&!action.size&&action.folder&&action.folder!=='screenshots')return {kind:'folder',folder:action.folder,action:{type:'known-folder',folder:action.folder}};
+  if(action.type==='system'&&action.control==='settings'&&action.page)return {kind:'settings',page:action.page,action:{type:'system',control:'settings',page:action.page}};
+  // "Open Wi-Fi settings" only shows the page; "turn Wi-Fi off" carries a state and waits.
+  if(action.type==='system'&&SETTINGS[action.control]&&action.state===undefined)return {kind:'settings',page:action.control,action:{type:'system',control:action.control}};
   if(action.type==='app'&&apps.includes(action.target))return {kind:'app',app:action.target,action:{type:'app',target:action.target}};
   return null;
 }
@@ -61,7 +66,7 @@ function destination(text,site,{interpret}){
   try{const a=interpret(original);if(a?.type!=='search'||a.browser||a.fromClipboard||a.fromScreen||(a.site||'google')!==site||typeof a.query!=='string'||!a.query.trim()||/^(?:and|then) /i.test(a.query))return null;
     return {action:a,url:a.lucky?luckyURL(a.query,a.site):siteSearchURL(site,a.query)};}catch{return null;}
 }
-const label=st=>st.kind==='app'?st.name||st.app:st.site==='directions'?wayTo(st.query).replace(/^Opened /,''):st.kind==='search'?`${SITES[st.site]?.name||'Google'} results for “${st.query}”`:SITES[st.site]?.name||String(st.site).replace(/(^|\s)\p{Ll}/gu,c=>c.toUpperCase());
+const label=st=>st.kind==='folder'?`your ${st.folder[0].toUpperCase()+st.folder.slice(1)} folder`:st.kind==='settings'?'Windows Settings':st.kind==='app'?st.name||st.app:st.site==='directions'?wayTo(st.query).replace(/^Opened /,''):st.kind==='search'?`${SITES[st.site]?.name||'Google'} results for “${st.query}”`:SITES[st.site]?.name||String(st.site).replace(/(^|\s)\p{Ll}/gu,c=>c.toUpperCase());
 const TTL=30000,QUIET=200;
 // Live words come without the final spelling: "mr beast" and "Mr. Beast", "lo fi" and "lo-fi" are the same results page.
 const plainUrl=u=>{let v=String(u);try{v=decodeURIComponent(v);}catch{}return v.toLowerCase().replace(/['’]/g,'').replace(/[.,!?'’+\s-]+/g,'');};
@@ -131,7 +136,7 @@ class EarlyStart{
   lead(r){return Math.max(0,(r.quietAt??r.ended??this.now())-r.at);}
   // The finished sentence is about to open url. Returns {done:true,how} when the early page serves it, or {done:false}.
   async claimUrl(url){
-    const r=this.current();if(!r||r.kind==='app')return {done:false};
+    const r=this.current();if(!r||!r.url)return {done:false};
     const seconds=this.lead(r);r.hurryAt=this.now();r.trace.claimed=r.hurryAt-r.at; // from here someone is waiting: the search for the tab gives up soon
     await r.ready;if(r.failed)return {done:false};
     if(r.refining&&!await r.refining)return {done:false};
@@ -141,8 +146,10 @@ class EarlyStart{
     if(ok){r.used=true;return {done:true,how:'moved',seconds,label:label(r)};}
     return {done:false};
   }
-  async claimApp(target){
-    const r=this.current();if(!r||r.kind!=='app'||r.app!==target||r.used)return {done:false};
+  claimApp(target){return this.claim('app',target);}
+  // A thing opened on this PC (app, folder or Settings page) is taken over, never opened a second time.
+  async claim(kind,name){
+    const r=this.current();if(!r||r.kind!==kind||r[kind==='settings'?'page':kind]!==name||r.used)return {done:false};
     await r.ready;if(r.failed)return {done:false};
     r.used=true;return {done:true,how:'same',seconds:this.lead(r),label:label(r)};
   }

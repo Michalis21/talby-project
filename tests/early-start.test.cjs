@@ -142,3 +142,15 @@ test('the final spelling of the same words does not open a second page, and a pa
   assert.equal(ownTab(record,null,front('youtube.com/results?search_query=lo+fi+music and 3 more pages - Profile 1 - Edge'),new Set(['msedge'])),true);
   assert.equal(ownTab(record,null,front('youtube.com/@BeastAnimations and 1 more page'),new Set(['msedge'])),false);
 });
+
+test('your folders and Windows Settings pages open early, and are taken over rather than opened twice',async()=>{
+  const {EarlyStart,plan}=require('../src/core/early-start.cjs');const {interpretRequest}=require('../src/core/request-routing.cjs');
+  const env={interpret:text=>interpretRequest(text,{messages:[]}),paused:true};
+  assert.equal(plan('open my downloads',env).kind,'folder');assert.equal(plan('open bluetooth settings',env).kind,'settings');assert.equal(plan('open display settings',env).kind,'settings');assert.equal(plan('turn bluetooth off',env),null);
+  assert.equal(plan('how big is my downloads folder',env),null);
+  const opened=[],early=new EarlyStart({...env,open:async step=>opened.push(step.kind)});
+  early.begin();early.pause(true);early.hear({id:'a',text:'open my downloads'});early.serve('a');
+  assert.equal((await early.claimUrl('https://example.com')).done,false);
+  assert.equal((await early.claim('folder','documents')).done,false);
+  assert.equal((await early.claim('folder','downloads')).done,true);assert.deepEqual(opened,['folder']);
+});
