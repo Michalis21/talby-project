@@ -8,7 +8,7 @@ const {riskyName}=require('./risky-click.cjs');
 // A click on words read from the picture has the kind “Words” and is found again the same way, on this PC.
 const {validateKeyStep}=require('./key-press.cjs');
 // Everyone keeps up to 200: it all stays on this PC and costs nothing (CAT-A514).
-const MAX=200,MAX_STEPS=12;
+const MAX=200,MAX_STEPS=12,MISSES=3;
 const keyOf=(goal,app)=>`${fold(goal)}|${fold(app)}`;
 function cleanMove(m){
   if(!m||typeof m!=='object')return null;const str=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
@@ -61,7 +61,7 @@ function cleanMoves(value){
     const moves=e.moves.map(cleanMove);if(moves.some(m=>!m))continue;
     const slot=e.slot&&typeof e.slot.before==='string'&&typeof e.slot.after==='string'&&typeof e.slot.app==='string'&&slotOf(e.key.slice(0,e.key.lastIndexOf('|')),moves,e.expect);
     const alias=typeof e.alias==='string'&&/^[^\x00-\x1f\x7f]{2,40}$/.test(e.alias)?e.alias:null;
-    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(alias?{alias}:{}),...(Number.isFinite(e.used)?{used:e.used}:{}),...(Number.isSafeInteger(e.runs)&&e.runs>0?{runs:e.runs}:{}),...(slot?{slot:{...slot,app:e.slot.app}}:{})});
+    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(alias?{alias}:{}),...(Number.isFinite(e.used)?{used:e.used}:{}),...(Number.isSafeInteger(e.runs)&&e.runs>0?{runs:e.runs}:{}),...(slot?{slot:{...slot,app:e.slot.app}}:{}),...(Number.isSafeInteger(e.misses)&&e.misses>0?{misses:e.misses}:{})});
   }
   return out.slice(-MAX);
 }
@@ -70,7 +70,10 @@ function recall(list,goal,app){const found=find(cleanMoves(list),goal,app);if(!f
 function learn(list,{goal,result,now=Date.now()}){
   const old=cleanMoves(list),run=result?.run;
   // Done again from memory: “that task” now means this one.
-  if(result?.state==='done'&&result.learned&&run){const found=find(old,goal,run.app),entry=found?.entry||found;return entry?old.map(e=>e===entry?{...e,used:now,runs:(e.runs||0)+1}:e):old;}
+  if(result?.state==='done'&&result.learned&&run){const found=find(old,goal,run.app),entry=found?.entry||found;if(!entry)return old;
+    // A repaired replay keeps the new names; what was typed stays as first learned (CAT-A515).
+    const fixed=e=>result.repaired&&run.moves.length===e.moves.length?e.moves.map((m,i)=>m.name&&m.kind?cleanMove({...m,name:run.moves[i].name,kind:run.moves[i].kind})||m:m):e.moves;
+    return old.map(e=>{if(e!==entry)return e;const {misses,...rest}=e;return {...rest,moves:fixed(e),used:now,runs:(e.runs||0)+1};});}
   if(result?.state!=='done'||result.learned||!run||run.show||run.risky||run.game||run.bad||!run.moves.length||run.moves.length>MAX_STEPS)return old;
   const said=` ${fold(goal)} `;
   if(run.moves.some(m=>m.do==='type'&&!said.includes(` ${fold(m.text)} `)))return old;
@@ -81,6 +84,11 @@ function learn(list,{goal,result,now=Date.now()}){
 }
 // What would be repeated for this request is what gets dropped, whether it was learned from these words or others.
 const forget=(list,goal,app)=>{const all=cleanMoves(list),found=find(all,goal,app),gone=found?.entry||found;return all.filter(e=>e!==gone);};
+// A replay that didn't work is not thrown away at once: the app may only have been on another page (CAT-A515).
+function miss(list,goal,app){
+  const all=cleanMoves(list),found=find(all,goal,app),entry=found?.entry||found;if(!entry)return all;
+  const misses=(entry.misses||0)+1;return misses>=MISSES?all.filter(e=>e!==entry):all.map(e=>e===entry?{...e,misses}:e);
+}
 // The learned tasks in words, newest first. Where the last words can change, they are shown as “…”.
 function tell(list){
   const all=cleanMoves(list).sort((a,b)=>b.at-a.at);
@@ -109,4 +117,4 @@ function named(list,text){
 }
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};

@@ -9,9 +9,9 @@ class Desk:Form{
  [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
  readonly string log;readonly Label state=new Label{Text="Nothing yet",Location=new Point(20,150),AutoSize=true};
  Button Make(string name,int y,string after){var b=new Button{Text=name,Location=new Point(20,y),Size=new Size(260,34)};b.Click+=(s,e)=>{state.Text=after;File.AppendAllText(log,name+"\\n");};Controls.Add(b);return b;}
- Desk(string file){log=file;Text="Desk check";ClientSize=new Size(420,200);StartPosition=FormStartPosition.CenterScreen;Make("Wrap lines",10,"Lines are wrapped");Make("Start over",50,"Nothing yet");Make("Send",90,"Message has left");Controls.Add(state);
+ Desk(string file,string hint=""){log=file;Text="Desk check";ClientSize=new Size(420,200);StartPosition=FormStartPosition.CenterScreen;Make("Wrap lines"+hint,10,"Lines are wrapped");Make("Start over",50,"Nothing yet");Make("Send",90,"Message has left");Controls.Add(state);
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
- [STAThread]static void Main(string[] a){Application.Run(a.Length<2?(Form)new Desk(a[0]):a[1]=="jar"?(Form)new Jar(a[0]):new Drawn(a[0]));}
+ [STAThread]static void Main(string[] a){Application.Run(a.Length<2?(Form)new Desk(a[0]):a[1]=="renamed"?(Form)new Desk(a[0]," (Ctrl+L)"):a[1]=="jar"?(Form)new Jar(a[0]):new Drawn(a[0]));}
 }`;
 // A box to type a name into and a button that uses it, for steps learned with one name and repeated with another.
 const JAR=`
@@ -66,6 +66,10 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     await say('Click Start over');await inFront();
     const t1=performance.now(),again=await say('Turn on line wrapping in this window'),fast=Math.round(performance.now()-t1);
     assert('The second time it is done from memory, with no AI request (CAT-A502) · '+fast+' ms · '+(lookError()?'one reading failed: '+lookError()+' · ':'')+again.replace(/\s+/g,' ').slice(0,120),/^Done\./.test(again)&&/nothing left your PC/.test(again)&&sent.length===1&&did()==='Wrap lines, Start over, Wrap lines');
+    // The same app after an update: the button's label has changed its dressing (CAT-A515).
+    child.kill();await wait(300);child=spawn(exe,[log,'renamed'],{stdio:'ignore'});at=null;for(let i=0;i<40&&at?.title!=='Desk check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
+    const mended=await say('Turn on line wrapping in this window');
+    assert('A renamed button is still found, with no AI request, and Talby says it updated what it learned (CAT-A515) · '+mended.replace(/\s+/g,' ').slice(0,200)+' · '+did().slice(-40),/^Done\./.test(mended)&&/changed its name/.test(mended)&&sent.length===1&&/Wrap lines \(Ctrl\+L\)$/.test(did()));
     wanted={name:'Send',expect:'Message has left'};await inFront();
     const held=await say('On my screen, pass this along to the team'),before=did();
     const went=await say('Go ahead'),after=did(),twice=await say('Go ahead');

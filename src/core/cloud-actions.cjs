@@ -96,6 +96,16 @@ function sameControl(items,want){
   const exact=items.find(i=>i.ref===want.ref&&i.name===want.name);if(exact)return exact;
   const same=items.filter(i=>i.kind===want.kind&&fold(i.name)===fold(want.name));return same.length===1?same[0]:null;
 }
+// Self-repair (CAT-A515): a learned control whose label only changed its dressing (“Settings…”, “Print (Ctrl+P)”, “Inbox (3)”), or
+// that became another kind of control, is still found with no AI. Only when exactly one control answers to it; never words
+// read from the picture; and a number in brackets counts as part of the name for files and list entries (“Report (2)”).
+const plain=(name,kind)=>{let s=String(name||'').replace(/(?:\t|\s{2,})(?:ctrl|alt|shift)\s*\+.*$/i,'').replace(/\s*\((?:(?:ctrl|alt|shift)\b[^()]*|f\d{1,2})\)\s*$/i,'');
+  if(!/list|data|tree|file/i.test(kind||''))s=s.replace(/\s*\(\d[\d,.]*\+?\)\s*$/,'');return fold(s);};
+function repairedControl(items,want){
+  if(want.kind==='Words')return null;const name=plain(want.name,want.kind);if(!name)return null;
+  const same=items.filter(i=>i.kind!=='Words'&&plain(i.name,i.kind)===name),kin=same.filter(i=>i.kind===want.kind);
+  return kin.length===1?kin[0]:!kin.length&&same.length===1?same[0]:null;
+}
 // Why a step must wait for the person, or null.
 function needsYes(step,item,{window,typed,tabbed,items=[]}){
   if(onControl(step)&&step.do!=='right'&&riskyName(item.name))return item.name;
@@ -146,7 +156,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!screen.window&&step.do!=='open')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
     let item=null;if(onControl(step)){item=sameControl(screen.items,step.want);
       // A window that is still drawing may not list it yet: one more look, then it counts as gone.
-      if(!item){await wait(settle*2,signal);screen=await (step.want.kind==='Words'?lookWithWords():look());if(!screen.window||refusal(screen.window))return {lost:true};item=sameControl(screen.items,step.want);if(!item)return {lost:true};}
+      if(!item){await wait(settle*2,signal);screen=await (step.want.kind==='Words'?lookWithWords():look());if(!screen.window||refusal(screen.window))return {lost:true};item=sameControl(screen.items,step.want);
+        if(!item&&step.learned){item=repairedControl(screen.items,step.want);if(item)run.repaired=true;}
+        if(!item)return {lost:true};}
       // Something opened partway through a plan: the model hasn't seen it, so its next click is a guess. Look and ask again.
       if(run.planned&&run.acted&&unseen(screen.items,run.planned)>=2)return {lost:true};}
     // Nothing is pressed while something loads; the next look sees what has appeared.
@@ -207,10 +219,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(known?.moves.some(m=>m.kind==='Words')){run.sight=true;screen=await lookWithWords();}run.before=await visible();}
   // Learned moves first: done before, so no request is needed.
   if(!resume&&known){
-    run.planned=null;run.queue=known.moves.map(m=>onControl(m)?{do:m.do,want:{name:m.name,kind:m.kind,ref:null}}:{...m});run.expect=known.expect;
+    run.planned=null;run.queue=known.moves.map(m=>onControl(m)?{do:m.do,want:{name:m.name,kind:m.kind,ref:null},learned:true}:{...m});run.expect=known.expect;
     const all=run.queue.length,out=await drain();if(out)return out;
-    if(run.done.length===all&&await proven())return end('done','',{learned:true,expect:run.expect});
-    run.expect='';
+    if(run.done.length===all&&await proven())return end('done','',{learned:true,expect:run.expect,repaired:Boolean(run.repaired)});
+    // The remembered steps no longer do it. The AI may repair them from here; if it can't, this counts against them.
+    run.broke=true;run.expect='';
   }
   if(resume){const out=await drain();if(out)return out;if(run.finished&&await proven())return end('done','',{expect:run.expect});}
   while(run.requests-from.requests<most.requests){
@@ -266,7 +279,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
 // What the person reads. "Done" only when the screen confirmed it.
 function report(result,{remaining=null}={}){
   const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length&&!result.run.game?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
-  const cost=result.requests&&result.run.local?'\n\n_Worked out on this PC, so nothing left it._':result.requests?`\n\n_Used ${result.requests} free AI request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} left today`:''}. Only ${result.run.sight?'names and short words':'control names'} were sent, no picture._`:result.learned?'\n\n_I remembered how to do this, so nothing left your PC._':'';
+  const cost=result.requests&&result.run.local?'\n\n_Worked out on this PC, so nothing left it._':result.requests?`\n\n_Used ${result.requests} free AI request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} left today`:''}. Only ${result.run.sight?'names and short words':'control names'} were sent, no picture._`:result.learned?`\n\n_I remembered how to do this, so nothing left your PC.${result.repaired?' A control had changed its name, so I updated what I learned.':''}_`:'';
   if(result.run.show&&result.state==='done')return `That’s it, you did it. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.run.show&&result.state==='unproven')return `Those were the steps. I couldn’t confirm the result on the screen, so please have a look.${list}${cost}`;
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${cost}`;
