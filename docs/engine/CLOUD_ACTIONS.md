@@ -104,3 +104,9 @@ Places found on one PC ("Status Bar is inside View") go through the same library
 ## Looking for itself (CAT-A527)
 
 The model on the PC often says a thing cannot be done without opening any menu. After the one reminder, Talby opens a menu or panel itself (or scrolls once) and asks again: two presses at most, only ones that show more. Measured by `scripts/free-ai-bench.cjs`; before this change the shipped model did 13 of 20 tasks.
+
+## CAT-A533, A534: shopping, own free accounts, any wording
+
+- "Find me an affordable …" opens an Amazon search, cheapest first. "Buy me this" presses Add to cart, then stops: the person pays.
+- Each person connects their own free account (Groq, Mistral) in the Intelligence dialog. Talby takes turns between their models and rests one that is full. This replaces the shared relay, which was never switched on.
+- With a capable model connected, an order in any wording goes to the planner. Buying, sending and deleting still ask first.

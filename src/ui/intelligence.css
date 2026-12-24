@@ -53,3 +53,7 @@ html[data-motion="reduce"] .intelligence-chip.is-switching #privacy-line,html[da
 #modal .speed-table td{font-variant-numeric:tabular-nums}
 #modal .learned-share{display:block;margin:8px 0}
 #modal .learned-share small{display:block;opacity:.75;margin-top:2px}
+#modal .own-account{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+#modal .own-account strong{min-width:64px}
+#modal .own-account input{flex:1;min-width:120px}
+#modal .own-account small{flex-basis:100%;opacity:.75}

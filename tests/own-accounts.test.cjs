@@ -1,0 +1,21 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createAccounts}=require('../src/core/own-accounts.cjs'),{cloudGoal}=require('../src/core/cloud-actions.cjs'),{interpretRequest}=require('../src/core/request-routing.cjs');
+const memory=()=>{let v=null;return {read:async()=>v,write:async t=>{v=t||null;},peek:()=>v};};
+const groq='gsk_'+'a'.repeat(48),mistral='b'.repeat(32);
+test('a key is checked before it is kept, and accounts take turns around a full one',async()=>{
+  const store=memory(),asked=[];
+  const fetcher=async(url,o)=>{if(url.endsWith('/models'))return {ok:!o.headers.Authorization.endsWith('zzzz')};const model=JSON.parse(o.body).model;asked.push(model);
+    return model==='openai/gpt-oss-120b'?{ok:false,status:429,headers:{get:()=>'30'}}:{ok:true,status:200,json:async()=>({choices:[{message:{content:'<think>x</think>{"steps":[]}'}}]})};};
+  const accounts=createAccounts({store,fetcher});
+  await assert.rejects(accounts.connect('groq','password123'),{code:'shape'});
+  await assert.rejects(accounts.connect('groq','gsk_'+'z'.repeat(48)),{code:'denied'});assert.equal(store.peek(),null);
+  await accounts.connect('groq',groq);await accounts.connect('mistral',mistral);
+  assert.equal(await accounts.act([{role:'user',content:'hi'}]),'{"steps":[]}');assert.deepEqual(asked,['openai/gpt-oss-120b','qwen/qwen3.8-27b']);
+  const again=createAccounts({store,fetcher});await again.load();assert.equal(again.usable(),true);
+  await again.remove('groq');await again.remove('mistral');assert.equal(store.peek(),null);assert.equal(again.usable(),false);
+});
+test('with a capable model, orders in any wording are worked out instead of refused or chatted about',()=>{
+  const goal=(t,smart)=>cloudGoal(t,interpretRequest(t,{messages:[]}),{smart});
+  for(const t of ['ok now buy me this jacket','find me an affordable north face jacket','I want to see my order history','put some relaxing music on spotify for me'])assert.ok(goal(t,true),t);
+  for(const t of ['what is the capital of France?','why is the sky blue','write a poem about turtles','delete all my files'])assert.equal(goal(t,true),null,t);
+});
