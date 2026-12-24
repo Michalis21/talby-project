@@ -295,6 +295,8 @@ function report(result,{remaining=null}={}){
 const CONSENT='I can work this out with your free AI. It would get your request, the name of this window and the names of its buttons, never a picture and never what’s written in your fields. Say “Go ahead” to allow cloud actions from now on, or “Turn off cloud actions” at any time.';
 function parseCloudActions(text){
   const s=fold(text).replace(/^(?:hey |ok |okay )?(?:talby|tolby) /,'').replace(/ please$/,'');
+  if(/^(?:share what you(?:'ve| have)? (?:learn|learned)|start sharing(?: what you learn| learned tasks)?|turn on (?:sharing|the shared library))$/.test(s))return {op:'share-on'};
+  if(/^(?:(?:stop|turn off) (?:sharing(?: what you learn| learned tasks)?|the shared library)|don't share what you learn)$/.test(s))return {op:'share-off'};
   if(/^(?:turn off|stop|disable|switch off) (?:the )?cloud actions$/.test(s))return {op:'off'};
   if(/^(?:turn on|allow|enable|start|switch on) (?:the )?cloud actions$/.test(s))return {op:'on'};
   if(/^(?:forget|clear|delete|erase) (?:the |my |your )?(?:learned moves|learned steps|cloud actions)$/.test(s))return {op:'forget'};

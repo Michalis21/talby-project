@@ -68,7 +68,7 @@ Talby remembers what a control sits inside, so "click Night mode" also works whi
 
 ## Shared library, the core (CAT-A520)
 
-Not switched on: there is no server yet and nothing is sent. `src/core/shared-moves.cjs` holds the rules.
+Off until the person says "share what you learn" (CAT-A522). `src/core/shared-moves.cjs` holds the rules.
 
 - Shared: the request with the new word left blank, the app, command names and keys. Only after the task worked again by itself. Never typed words, content (list items, links, files, painted words), app opening, or anything that reads as personal.
 - A recipe travels locked with one piece of its key. Three different PCs that learned the very same recipe are needed before it can be read.
@@ -83,3 +83,7 @@ For something that is only drawn, with no name and no words. Offered only after 
 - Only a free model that reads pictures and keeps nothing. The AI only points: Talby marks the spot and presses it after a second "Go ahead". Never learned, never "Done".
 - "Turn off cloud actions" withdraws the yes.
 - Not measured with a real model: whether a free one with zero retention exists on a given day, and how often it points at the right spot.
+
+## Shared library, connected (CAT-A522)
+
+Server: a free Supabase project holding only locked pieces, with two functions (`contribute`, `library`). It never opens a recipe; each PC does, and checks it. A piece counts once per network address, and three are needed. A recipe from others is listed and needs "Go ahead" before its first run. "Stop sharing" ends sending and fetching. Not published yet: the privacy page needs a paragraph about this before launch.
