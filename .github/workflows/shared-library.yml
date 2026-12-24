@@ -1,0 +1,28 @@
+name: Shared library, end to end
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['src/core/share-client.cjs','src/core/shared-moves.cjs','scripts/library-e2e.cjs','.github/workflows/shared-library.yml']
+permissions:
+  contents: read
+jobs:
+  send:
+    name: Send from a separate machine
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: '24'}
+      - run: node scripts/library-e2e.cjs send
+  read:
+    name: Read it back
+    needs: send
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: {node-version: '24'}
+      - run: node scripts/library-e2e.cjs read
