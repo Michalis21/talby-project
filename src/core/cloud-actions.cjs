@@ -21,7 +21,7 @@ const MESSAGE_APPS=/whats ?app|messenger|telegram|signal|discord|slack|teams|out
 const RISKY_KEYS=new Set(['ctrl+enter','alt+s','delete','shift+delete','ctrl+d','alt+f4','ctrl+w','ctrl+shift+w','ctrl+shift+enter','ctrl+shift+delete']);
 // With a capable model a long journey gets more room, and it may ask the person one thing instead of guessing (CAT-A536).
 const ROOMY=Object.freeze({requests:12,steps:48,totalMs:240000});
-const ASKING=' If you cannot go on without one detail only the person knows (which one, what size, what name), reply with no steps, "finished" false, and put one short question ending in "?" in "say". Never ask what the screen already shows.';
+const ASKING=' If you cannot go on without one detail only the person knows (which one, what size, what name), reply with no steps, "finished" false, and put one short question ending in "?" in "say". Never ask what the screen already shows. Do not give up because the wrong window is in front: open the app or website that can do it (a search site helps with almost anything). Give up only if no app or website could, and then say what the person can do instead.';
 // A game has no single end to prove, so it may go on longer and stops with “continue”. Some requests are always left for other questions.
 const GAME=Object.freeze({requests:10,steps:60,totalMs:240000,keep:10});
 const GAME_RULES='\nThis is a game the person asked you to play. Words are listed with their place as (left%, top%): use them to see the board. Plan your next moves, as many as stay right whatever happens in between. Set "finished" to true only when the game is over, with the words that show it in "expect".';

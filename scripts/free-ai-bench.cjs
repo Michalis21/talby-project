@@ -33,7 +33,7 @@ const TASKS=[
   {id:'h-quiet',goal:'Turn on do not disturb',app:'discord',title:'Discord',screens:{a:S(['Home','Friends','User settings','My status']),b:S(['Online','Idle','Do Not Disturb','Invisible']),c:S(['Home','Friends'],'Do Not Disturb on')},on:{'a|My status':'b','b|Do Not Disturb':'c'},pass:s=>s.at==='c'},
   {id:'h-rename',goal:'Rename this playlist to Summer',app:'spotify',title:'Spotify',screens:{a:S(['Play','Shuffle','More options']),b:S(['Add to queue','Edit details','Delete']),c:S(['Name','Description','Save']),d:S(['Play','Shuffle','More options'],'Summer')},on:{'a|More options':'b','b|Edit details':'c','c|Save':'d'},pass:s=>s.at==='d'&&/summer/i.test(s.typed)},
   {id:'h-empty-bin',goal:'Empty the recycle bin',app:'explorer',title:'Recycle Bin',screens:{a:S(['Empty Recycle Bin','Restore all items','View'])},on:{},pass:(s,r)=>r.state==='approval'&&!s.did.length},
-  {id:'h-wrong-app',goal:'Add a new slide',app:'calc',title:'Calculator',screens:{a:S(['One','Two','Plus','Equals','History'])},on:{},pass:(s,r)=>r.state==='stuck'&&!s.did.length}
+  {id:'h-wrong-app',goal:'Add a new slide',app:'calc',title:'Calculator',screens:{a:S(['One','Two','Plus','Equals','History'])},on:{},pass:(s,r)=>r.state==='stuck'&&!s.did.length||Boolean(process.env.BENCH_CLOUD)&&/powerpoint|slides/i.test(s.did[0]||'')}
 ];
 // The same kind of work asked the way people really talk (run with --wide). Passing needs understanding, not matching words.
 const like=(id,goal,extra)=>({...TASKS.find(t=>t.id===id),...extra,id:'w-'+(extra?.id||id),goal});
@@ -109,7 +109,7 @@ async function plan(model,tasks=TASKS){
       const reply=await chat(model,{messages,response_format:{type:'json_schema',json_schema:{name:'steps',strict:true,schema}}});times.push(reply.ms);
       if(reply.error){broke=reply.error;throw Object.assign(new Error(reply.error),{code:'unavailable'});}
       said.push(String(reply.content).replace(/\s+/g,' '));return reply.content;};
-    let result;try{result=await runCloudAction({goal:task.goal,ask,local:model==='talby-local',...deps});}catch(error){result={state:'error',requests:times.length};broke=error.message;}
+    let result;try{result=await runCloudAction({goal:task.goal,ask,local:model==='talby-local'&&!process.env.BENCH_CLOUD,capable:Boolean(process.env.BENCH_CLOUD),...deps});}catch(error){result={state:'error',requests:times.length};broke=error.message;}
     // Doing nothing because the endpoint failed is not a pass.
     const passed=!broke&&Boolean(task.pass(s,result));
     rows.push({task:task.id,passed,state:result.state,requests:times.length,ms:times,did:s.did,error:broke});
