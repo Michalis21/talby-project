@@ -630,7 +630,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   const control=!write&&source!=='schedule'?sessionControl(text):null;
   let cloudAgain=false;
   if(!wentAhead&&!write&&source!=='schedule'&&cloudPause){
-    if(cloudPause.kind==='paused'&&['resume','resume-if-paused'].includes(control)&&cloudWaiting(cloudPause.request)&&cloudPause.scope===scope&&cloudPause.chat===conversationId){text=cloudPause.request;cloudAgain=true;}
+    // The next thing said answers its question, unless it is a command of its own.
+    if(cloudPause.kind==='question'&&!control&&cloudWaiting(cloudPause.request)&&cloudPause.scope===scope&&cloudPause.chat===conversationId&&interpretRequest(text,{messages:[]}).type==='ai'){cloudPause.run.done.push(`You asked: ${cloudPause.asked} The person answered: ${text.trim().slice(0,300)}`);text=cloudPause.request;cloudAgain=true;}
+    else if(cloudPause.kind==='paused'&&['resume','resume-if-paused'].includes(control)&&cloudWaiting(cloudPause.request)&&cloudPause.scope===scope&&cloudPause.chat===conversationId){text=cloudPause.request;cloudAgain=true;}
     else cloudPause=null;}
   let resumeRequested=!cloudAgain&&!write&&(control==='resume'||/^(?:resume (?:the |my |last )?workflow|συνεχισε τη ροη εργασιας)[.!]?$/i.test(text.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
   // A bare “Continue.” resumes a paused workflow; with nothing paused it stays a media key.
@@ -851,7 +853,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const mine=require('./core/learned-moves.cjs').named(db.settings.learnedMoves,text);
       const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{smart:freeCloud?.usable()===true||ownUp(),writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
-      const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source,mine});
+      const maybe=!goal&&intent.type==='ai'&&!writingRequest(text)&&(freeCloud?.usable()===true||ownUp())&&db.settings.cloudActions===true&&require('./core/cloud-actions.cjs').mayBeTask(text);
+      const reply=(goal||maybe)&&await cloudAction(goal||text.trim(),{maybe,text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source,mine});
       if(reply&&mine&&reply.evidence?.state==='verified'){const habit=require('./core/learned-moves.cjs').followed(db.settings.taskPairs,lastTask,mine.alias);lastTask={alias:mine.alias,at:Date.now()};
         persistField('settings',{...db.settings,taskPairs:habit.pairs});if(habit.offer)reply.message+=`\n\n_You often do “${habit.offer[0]}” and then “${habit.offer[1]}”. Say “${habit.offer[0]}, then ${habit.offer[1]}” to do both at once._`;}
       if(reply){tallyAs=reply.used||null;delete reply.used;if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
@@ -1307,7 +1310,7 @@ function watchForKey(id){
   pickup=setInterval(()=>{const text=clipboard.readText().trim();if(Date.now()>until)return clearInterval(pickup);if(text===before.trim()||!p.key.test(text))return;clearInterval(pickup);ownAccounts().connect(id,text).then(()=>{clipboard.clear();}).catch(()=>{});},1000);
   pickup.unref?.();
 }
-async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=null,source='text',mine=null}){
+async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=null,source='text',mine=null,maybe=false}){
   const ca=require('./core/cloud-actions.cjs'),moves=require('./core/learned-moves.cjs'),{personalReason}=require('./core/free-eligibility.cjs');
   const waiting=cloudWaiting(text);cloudPause=null;lastGoAhead=null;
   // “Show me how to …” presses nothing, so the model on this PC may plan it when the cloud can't or mayn't: nothing leaves.
@@ -1354,6 +1357,8 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   const usable=!cloudOff&&freeCloud?.usable()===true,onDevice=showing&&!usable&&!boosted&&localAI?.installed()===true;if(!usable&&!boosted&&!known&&!onDevice)return null;
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
   if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()&&!/\bthis (?:window|app|page|screen)\b/i.test(goal)?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
+  // Something that may only be chat (CAT-A535) is never refused, asked about or slowed down on a window it can't use.
+  if(maybe&&(!first.window||ca.refusal(first.window)))return null;
   // A private window is refused at once, not after asking for a yes.
   {const no=ca.refusal(first.window);if(no)return {message:no,evidence:{state:'unchanged',method:'local-state'}};}
   // Asking first is about what leaves the PC; on-device planning sends nothing.
@@ -1366,7 +1371,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   // While showing, the person's own mouse is the point, so it never counts as taking over.
   pausableWorkflow=showing?null:{id:taskId,requested:false};syncHandsOff();let result;
   try{
-    result=await ca.runCloudAction({goal,look,signal,known,map:fullMap(),resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
+    result=await ca.runCloudAction({goal,maybe,capable:usable||boosted,look,signal,known,map:fullMap(),resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
       paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
       show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
         // With spoken replies on, a spoken request hears each step too, softly after a whisper (CAT-A509).
@@ -1376,15 +1381,16 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
         catch(error){if(signal.aborted)throw error;return {items:[],text:''};}finally{await shot?.cleanup();}},
       words:async window=>{try{return (await again3(()=>desktopBridge.contextFront(window.handle,{signal}))).texts.join(' ');}catch(error){if(signal.aborted)throw error;return '';}},
-      click:async(item,handle,how='click')=>{
+      click:async(item,handle,how='click',target=null)=>{
         const action={type:'click',name:item.name.trim().slice(0,80)},view={label:item.name.slice(0,80)};
         const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:view}):null;
         signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
         // What an open menu holds is clicked by its place too: it isn't part of the window's own tree.
-        if(how!=='click'||item.popup){const b=item.bounds,at=item.point||(b&&{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)});if(!at)throw new Error('I couldn’t tell where that is on the screen, so I left it.');await desktopBridge.clickPoint({...at,handle,...(how==='click'?{}:{how})},{talbyPid:process.pid,signal});}
+        if(how==='drag'){const mid=x=>x.point||(x.bounds&&{x:Math.round(x.bounds.x+x.bounds.width/2),y:Math.round(x.bounds.y+x.bounds.height/2)}),from=mid(item),to=target&&mid(target);if(!from||!to)throw new Error('I couldn’t tell where to drag that, so I left it.');await desktopBridge.dragPoint({...from,toX:to.x,toY:to.y,handle},{talbyPid:process.pid,signal});}
+        else if(how!=='click'||item.popup){const b=item.bounds,at=item.point||(b&&{x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)});if(!at)throw new Error('I couldn’t tell where that is on the screen, so I left it.');await desktopBridge.clickPoint({...at,handle,...(how==='click'?{}:{how})},{talbyPid:process.pid,signal});}
         else if(item.point)await desktopBridge.clickPoint({...item.point,handle},{talbyPid:process.pid,signal});else await desktopBridge.clickRef(item.ref,handle,{signal});},
       keys:step=>act(step.do==='type'?{type:'keys',text:step.text,repeat:1}:step.do==='key'?{type:'keys',combo:step.combo,repeat:1}:{type:'keys',scroll:step.direction,repeat:3}),
-      open:async name=>{const target=interpretRequest('open '+name,{messages:[]});if(!['app','website','start-app','address'].includes(target.type))return false;
+      open:async name=>{const find=name.startsWith('search:'),target=interpretRequest(find?'search the web for '+name.slice(7):'open '+name,{messages:[]});if(!(find?['search']:['app','website','start-app','address']).includes(target.type))return false;
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
       ask:async(messages,schema)=>{
         // The person's own free AI first; when only showing, the model on this PC can stand in, since nothing gets pressed.
@@ -1394,18 +1400,21 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         return (await aiRouter.act(sources,messages,schema,signal)).reply;}});
   }finally{if(showing)hideNumbers();if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
   if(result.state==='waiting'){cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
+  // The model said it is chat, or found nothing to press: the usual answer follows.
+  if(maybe&&result.state!=='answered'&&result.state!=='approval'&&result.state!=='question'&&!result.run.moves.length&&!result.run.acted)return null;
   keepMap(appMap.note(db.settings.appMap,result.run.moves.length?first.window?.app||'':'',result.run.moves.map(x=>x.do==='click'?x:null)));
   // Words were not enough either: a picture is the last step, behind its own yes (CAT-A521).
-  if(result.state==='stuck'&&result.run.sight&&!result.run.acted&&!result.reason&&!onDevice&&!ca.isGame(goal)&&usable&&first.window){
+  if(result.state==='stuck'&&result.run.sight&&!result.run.acted&&!result.reason&&!onDevice&&!ca.isGame(goal)&&(usable||boosted&&ownAccounts().sees())&&first.window){
     if(db.settings.cloudPictures===true)return pointByPicture(text,goal,first.window,signal);
     await issueApproval(text,{window:first.window});cloudPause={kind:'picture',request:text,goal,window:first.window,at:Date.now()};return {message:require('./core/picture-spot.cjs').CONSENT,evidence:{state:'unchanged',method:'local-state'}};
   }
   if(result.state==='words'){await issueApproval(text,{window:result.window});cloudPause={kind:'words',request:text,goal,run:result.run,at:Date.now()};return {message:require('./core/screen-words.cjs')[ca.isGame(goal)?'GAME_CONSENT':'CONSENT'],evidence:{state:result.steps?'handoff':'unchanged',method:result.steps?'uia-invoke':'uia-read'}};}
   if(result.state==='approval'){await issueApproval(text,{window:result.window});cloudPause={kind:'step',request:text,goal,run:result.run,at:Date.now()};}
+  else if(result.state==='question'){cloudPause={kind:'question',request:text,goal,run:result.run,asked:result.message.split('\n')[0].slice(0,200),at:Date.now(),scope,chat:db.active};}
   else if(result.state==='waiting'){voiceNotice='';}
   else if(result.state==='paused'){voiceNotice='';cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   else{
-    const before=db.settings.learnedMoves||[],after=result.state==='done'?moves.learn(before,{goal,result:borrowed?{...result,learned:false}:result}):result.run.broke?moves.miss(before,goal,first.window.app):before;
+    const before=db.settings.learnedMoves||[],after=result.state==='done'&&!result.run.moves.some(x=>x.do==='drag'||x.do==='search')?moves.learn(before,{goal,result:borrowed?{...result,learned:false}:result}):result.run.broke?moves.miss(before,goal,first.window.app):before;
     if(JSON.stringify(after)!==JSON.stringify(before))persistField('settings',{...db.settings,learnedMoves:after});
   }
   let notice='';
@@ -3074,7 +3083,7 @@ async function pointByPicture(text,goal,window,signal){
     url=(size.width>1024?covered.resize({width:1024,quality:'good'}):covered).toDataURL();
   }finally{await shot?.cleanup();}
   signal.throwIfAborted();
-  let reply;try{reply=await freeCloud.act(picture.messages(goal,url),picture.SCHEMA,signal,{picture:true});}
+  let reply;try{reply=freeCloud?.usable()===true?await freeCloud.act(picture.messages(goal,url),picture.SCHEMA,signal,{picture:true}):await ownAccounts().act(picture.messages(goal,url),signal,{picture:true});}
   catch(error){if(signal.aborted||!error?.code)throw error;return nothing(error.code==='unavailable'?'No free AI that keeps nothing can look at pictures right now.':error.message);}
   const spot=picture.spot(reply,window.bounds);if(!spot)return {used:'cloud',...nothing('The free AI couldn’t find it in the picture, so I did nothing.')};
   await showNumbers(window,[{name:spot.label||'here',kind:'Picture',bounds:spot.bounds}],{highlight:true,signal});
@@ -3399,7 +3408,7 @@ async function planInPause(text,intent){
   try{
     const {window,items}=await desktopBridge.listFront({talbyPid:process.pid,popups:true,signal:AbortSignal.timeout(5000)});
     if(!window||ca.refusal(window)||require('./core/learned-moves.cjs').recall(db.settings.learnedMoves,goal,window.app))return;
-    const messages=ca.buildMessages(goal,{window,items:items.filter(i=>i.name.trim()).slice(0,ca.LIMITS.controls)},[]);
+    const messages=ca.buildMessages(goal,{window,items:items.filter(i=>i.name.trim()).slice(0,ca.LIMITS.controls)},[],ca.isGame(goal),[],true);
     planAhead.start(messages,signal=>freeCloud.act(messages,ca.SCHEMA,signal));
   }finally{planLooking=false;}
 }

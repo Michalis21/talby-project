@@ -19,3 +19,11 @@ test('with a capable model, orders in any wording are worked out instead of refu
   for(const t of ['ok now buy me this jacket','find me an affordable north face jacket','I want to see my order history','put some relaxing music on spotify for me','give me a fresh tab','keep my work before the battery dies','oh no, take back what i just did'])assert.ok(goal(t,true),t);
   for(const t of ['what is the capital of France?','why is the sky blue','write a poem about turtles','give me some dinner ideas','make me laugh','delete all my files'])assert.equal(goal(t,true),null,t);
 });
+test('a picture goes only to a model that can see, and thinking is kept short',async()=>{
+  const sent=[],fetcher=async(url,o)=>{if(url.endsWith('/models'))return {ok:true};sent.push(JSON.parse(o.body));return {ok:true,status:200,json:async()=>({choices:[{message:{content:'{}'}}]})};};
+  const accounts=createAccounts({store:memory(),fetcher});
+  await accounts.connect('mistral',mistral);assert.equal(accounts.sees(),false);
+  await accounts.connect('groq',groq);assert.equal(accounts.sees(),true);
+  await accounts.act([{role:'user',content:'x'}],undefined,{picture:true});await accounts.act([{role:'user',content:'x'}],undefined,{picture:true});
+  assert.deepEqual(sent.map(b=>[b.model,b.reasoning_effort]),[['qwen/qwen3.8-27b','none'],['qwen/qwen3.8-27b','none']]);
+});
