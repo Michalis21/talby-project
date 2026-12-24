@@ -135,7 +135,10 @@
         "portable"
       ],
       "icon": "src/ui/assets/talby.ico",
-      "signExecutable": false
+      "signExecutable": false,
+      "electronLanguages": [
+        "en-US"
+      ]
     },
     "portable": {
       "artifactName": "Talby-${version}-Windows.exe",
