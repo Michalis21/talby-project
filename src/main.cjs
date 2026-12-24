@@ -509,7 +509,7 @@ async function drainVoiceInbox(){
 }
 async function syncPersonalMemory(){const scope=memoryScope();if(!personalMemory||!scope)return;try{await personalMemory.read(scope);memoryWarning='';}catch{memoryWarning='Your personal memory could not be opened. Existing encrypted data was preserved.';}broadcast();}
 async function syncFolderAccess(){const scope=memoryScope();if(!folderAccess||!scope)return;try{await folderAccess.view(scope);accessWarning='';}catch{accessWarning='Folder permissions could not be opened. Existing encrypted data was preserved.';}broadcast();}
-function snapshot(){return {clock:require('./core/clock.cjs').style(),profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,early:early.last,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:{...(gateway?.snapshot()||{configured:false,signedIn:false}),premiumOffered:require('./core/launch.cjs').PREMIUM_OFFERED},learned:require('./core/learned-moves.cjs').rows(db.settings.learnedMoves),chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),moments:moments(),clipboardHistory:clipHistory.view(),screenMemory:screenMemory.view(),tolby:tolbyView(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
+function snapshot(){return {clock:require('./core/clock.cjs').style(),profile:profileView(),updates:updater?.status()||null,install:app.isPackaged?installKind():'development',workflow:{canPause:!!pausableWorkflow,pausing:pausableWorkflow?.requested===true},version:app.getVersion(),onboardingSuppressed:smokeMode,localSpeech:localSpeech?.snapshot()||{state:'not-installed',installed:false},extensionPolicy:{...(extensionPolicy?.peek(memoryScope())||{ready:false,policies:{},pending:null}),warning:extensionPolicyWarning},extensions:extensionCatalog({access:folderAccess?.peek(memoryScope()),browser:browserBridge?.snapshot(),desktop:desktopBridge?.snapshot()}),interaction:{...interactionView(currentChat(),memoryScope(),runtime.taskSnapshot(voiceContext())),compact:pillCompact,dismissed:pillDismissed},requestPending:commandPending,state:runtime.state,message:runtime.message,activity:runtime.activity||'idle',visual:runtime.visual||null,voice:{phase:voicePhase,live:voicePhase==='capturing'||dictation.active?voiceLive:null,early:early.last,queued:voiceInbox.size>0,queue:voiceInbox.view(voiceContext()),queueLimit:voiceInbox.limit,preview:voicePreview,notice:voiceNotice},mic,settings:{...db.settings},account:{...(gateway?.snapshot()||{configured:false,signedIn:false}),premiumOffered:require('./core/launch.cjs').PREMIUM_OFFERED},learned:require('./core/learned-moves.cjs').rows(db.settings.learnedMoves),chats:db.chats.map(({messages,pendingClarification,pausedClarification,...rest})=>({...rest,count:messages.length})),active:db.active,messages:currentChat()?.messages||[],timers:db.timers.filter(t=>!t.fired),plan:agentPlans.view({scope:memoryScope(),conversationId:db.active}),files:db.files.map(f=>({name:f.name,size:f.size})),native:true,onDevice:localAI?.snapshot()||{state:'not-installed',installed:false,modelBytes:localManifest.model.bytes},personal:{...(personalMemory?.peek(memoryScope())||{ready:false}),warning:memoryWarning},desktop:desktopBridge?.snapshot()||{state:'off',enabled:false,windows:[]},browser:browserBridge?.snapshot()||{state:'off',enabled:false,connected:0,shared:[],approval:null},access:{...(folderAccess?.peek(memoryScope())||{ready:false,folders:[]}),warning:accessWarning},capabilities,intelligence:{mode:normalizeMode(db.settings.routeMode),manualRoute:db.settings.manualRoute,last:lastRouting,localEngine:db.settings.localEngine,ollama:ollama?.snapshot()||{state:'unchecked',model:null,models:[]},ownAI:ownAccounts().snapshot(),freeCloud:freeCloud?.snapshot()||{state:'disconnected',connected:false,usable:false,remaining:null,limit:null}},dictation:dictationView(),moments:moments(),clipboardHistory:clipHistory.view(),screenMemory:screenMemory.view(),tolby:tolbyView(),shortcut:shortcutBinding?shortcutBinding.replace('CommandOrControl','Ctrl').split('+').join(' + '):'Shortcut unavailable — use the microphone button'};}
 const dictationCursor=require('./core/dictation-cursor.cjs').createCursor({BrowserWindow,screen});
 function broadcast(){
   if(broadcastScheduled||closing||!main&&!pill)return;
@@ -843,12 +843,14 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     if(!write&&!agentPlan&&source!=='schedule'&&process.platform==='win32'&&desktopBridge&&!selectedFile&&!require('./core/free-eligibility.cjs').originsOf(intent).length){
       const last=currentChat().messages.slice(0,-1).at(-1);
       if(intent.topic==='mend-step')return complete(await mendStep(signal),'window');
+      const want=require('./core/shop.cjs').parseShop(text);
+      if(want){const reply=await runShop(want,{text,signal,scope,taskId,source});if(reply){if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'website'),...reply};}}
       const shown=require('./core/show-once.cjs').parseShowOnce(text);
       if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const steps=require('./core/learned-moves.cjs').chain(db.settings.learnedMoves,text);
       if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const mine=require('./core/learned-moves.cjs').named(db.settings.learnedMoves,text);
-      const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
+      const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{smart:freeCloud?.usable()===true||ownUp(),writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
       const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source,mine});
       if(reply&&mine&&reply.evidence?.state==='verified'){const habit=require('./core/learned-moves.cjs').followed(db.settings.taskPairs,lastTask,mine.alias);lastTask={alias:mine.alias,at:Date.now()};
         persistField('settings',{...db.settings,taskPairs:habit.pairs});if(habit.offer)reply.message+=`\n\n_You often do “${habit.offer[0]}” and then “${habit.offer[1]}”. Say “${habit.offer[0]}, then ${habit.offer[1]}” to do both at once._`;}
@@ -1294,6 +1296,17 @@ async function watchAndLearn(name,signal){
 const aiRouter=require('./core/ai-router.cjs').createRouter();
 // Cloud actions (CAT-A501): the loop, its checks and its words live in core/cloud-actions.cjs. Here it gets eyes, hands and the free AI.
 // Returns null when this can't or may not run, so the request goes on the usual way.
+// The person's own free accounts (CAT-A534). Unused when cloud actions are off, or Local, Manual or private mode.
+let ownLink=null,pickup=null;
+const ownAccounts=()=>ownLink||(ownLink=require('./core/own-accounts.cjs').createAccounts({store:secureFile({file:path.join(app.getPath('userData'),'own-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so nothing was connected.'}),changed:()=>broadcast()}));
+const ownUp=()=>!smokeMode&&db.settings.cloudActions!==false&&!privateActive()&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&ownAccounts().usable();
+// After “Get my key”, a copied Groq key is picked up by itself. Its shape is unmistakable, and watching ends in three minutes.
+function watchForKey(id){
+  clearInterval(pickup);const p=require('./core/own-accounts.cjs').PROVIDERS[id];if(!p?.pickup)return;
+  const until=Date.now()+180000,before=clipboard.readText();
+  pickup=setInterval(()=>{const text=clipboard.readText().trim();if(Date.now()>until)return clearInterval(pickup);if(text===before.trim()||!p.key.test(text))return;clearInterval(pickup);ownAccounts().connect(id,text).then(()=>{clipboard.clear();}).catch(()=>{});},1000);
+  pickup.unref?.();
+}
 async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=null,source='text',mine=null}){
   const ca=require('./core/cloud-actions.cjs'),moves=require('./core/learned-moves.cjs'),{personalReason}=require('./core/free-eligibility.cjs');
   const waiting=cloudWaiting(text);cloudPause=null;lastGoAhead=null;
@@ -1310,6 +1323,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     hideNumbers();await desktopBridge.clickPoint({x:waiting.spot.x,y:waiting.spot.y,handle:front.handle},{talbyPid:process.pid,signal});
     return {used:'cloud',message:'Pressed the marked spot. I can’t read what it did, so please have a look.',evidence:{state:'handoff',method:'ocr-click'}};
   }
+  const boosted=freeCloud?.usable()!==true&&ownUp();
   // On a busy PC one reading can fail while another window is just coming or going, so it is tried again before giving up.
   const again3=async read=>{for(let i=0;;i++){try{return await read();}catch(error){if(signal.aborted||i===4||error.code==='talby')throw error;cloudLookError=String(error.code||error.message).slice(0,80);await new Promise(r=>setTimeout(r,200*(i+1)));}}};
   const look=async()=>{try{const {window,items}=await again3(()=>desktopBridge.listFront({talbyPid:process.pid,popups:true,signal}));return {window,items:items.filter(i=>i.name.trim())};}
@@ -1337,7 +1351,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   if(mine&&!known&&!waiting)return {message:`“${mine.alias}” is something I learned in ${mine.app||'another app'}. Bring it to the front and say it again.`,evidence:{state:'unchanged',method:'local-state'}};
   // One control has exactly that name: pointing at it needs no AI.
   if(find&&first.window&&controlGuide.matches(first.items,find).length===1)return null;
-  const usable=!cloudOff&&freeCloud?.usable()===true,onDevice=showing&&!usable&&localAI?.installed()===true;if(!usable&&!known&&!onDevice)return null;
+  const usable=!cloudOff&&freeCloud?.usable()===true,onDevice=showing&&!usable&&!boosted&&localAI?.installed()===true;if(!usable&&!boosted&&!known&&!onDevice)return null;
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
   if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()&&!/\bthis (?:window|app|page|screen)\b/i.test(goal)?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
   // A private window is refused at once, not after asking for a yes.
@@ -1374,7 +1388,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
       ask:async(messages,schema)=>{
         // The person's own free AI first; when only showing, the model on this PC can stand in, since nothing gets pressed.
-        const sources=[usable&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},showing&&localAI?.installed()&&{id:'pc',tier:1,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}].filter(Boolean);
+        const sources=[usable&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},boosted&&{id:'accounts',tier:1,usable:()=>true,act:async(msgs,s,g)=>ownAccounts().act(msgs,g)},showing&&localAI?.installed()&&{id:'pc',tier:2,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}].filter(Boolean);
         if(!sources.length)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});
         const early=onDevice?null:await planAhead?.take(messages,signal);if(early)return early;
         return (await aiRouter.act(sources,messages,schema,signal)).reply;}});
@@ -3120,6 +3134,32 @@ async function shareLearnedPlaces(edges){
       if(sent!==db.settings.shareSent&&sharing())persistField('settings',{...db.settings,shareSent:sent});}catch{return;}
   }
 }
+// “Find me an affordable …” and “buy me this” (CAT-A533). The page's own “Add to cart” needs no AI; a shop that names it
+// otherwise is worked out once like any other task, and remembered. Address, card and the order are left to the person.
+const CART_NOTE='Check the size and price. Checkout is yours: your browser can fill your address, you type the card, and I never place an order.';
+async function runShop(want,{text,signal,scope,taskId,source}){
+  const shop=require('./core/shop.cjs');
+  if(want.op==='find'){
+    const url=shop.searchUrl(want.query,app.getLocaleCountryCode?.());if(!smokeMode)await shell.openExternal(url);
+    return {message:`Searching ${new URL(url).hostname.replace('www.','')} for “${want.query}”, cheapest first. Open the one you like, pick your size, then say “buy me this”.`,evidence:{state:'handoff',method:'browser-url-handoff'}};
+  }
+  const read=async()=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid,popups:true,signal});const texts=window?(await desktopBridge.contextFront(window.handle,{signal}).catch(()=>({texts:[]}))).texts.join(' '):'';return {window,items,texts};};
+  const before=await read().catch(()=>null);if(!before?.window||require('./core/cloud-actions.cjs').refusal(before.window))return null;
+  const button=shop.addButton(before.items);
+  if(!button){
+    const reply=await cloudAction('add this to the cart',{text,wentAhead:false,again:false,signal,scope,taskId,source});
+    return reply?{...reply,message:`${reply.message}\n\n${CART_NOTE}`}:{message:'I don’t see an “Add to cart” button here. Open the product’s own page, then say “buy me this” again.',evidence:{state:'unchanged',method:'uia-read'}};
+  }
+  const action={type:'click',name:button.name.trim().slice(0,80)};
+  const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label:action.name}}):null;
+  signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
+  runtime.set('executing','Adding it to your cart…');
+  if(button.point)await desktopBridge.clickPoint({...button.point,handle:before.window.handle},{talbyPid:process.pid,signal});else await desktopBridge.clickRef(button.ref,before.window.handle,{signal});
+  for(const pause of [600,900,1500,2000]){await new Promise(r=>setTimeout(r,pause));signal.throwIfAborted();
+    const after=await read().catch(()=>null);
+    if(after&&shop.added(`${before.texts} ${before.items.map(i=>i.name).join(' ')}`,`${after.texts} ${after.items.map(i=>i.name).join(' ')}`))return {message:`It’s in your cart. ${CART_NOTE}`,evidence:{state:'verified',method:'uia-read-back'}};}
+  return {message:`I pressed “${action.name}”, but the page didn’t confirm it. If it asks for a size or colour, pick one and say “buy me this” again.`,evidence:{state:'handoff',method:'uia-invoke'}};
+}
 // Learned tasks one after another, stopping at the first that the screen doesn't confirm (CAT-A525).
 async function runChain(steps,{signal,scope,taskId,source}){
   const done=[];
@@ -3938,6 +3978,14 @@ app.whenReady().then(async()=>{
   handle('latency',async()=>latencyLog.summary());
   handle('voice-latency',async()=>voiceTrace.summary());
   // Connect free AI: the person's own OpenRouter account, one click, key kept encrypted on this PC.
+  ownAccounts().load().then(()=>broadcast()).catch(()=>{});
+  handle('own-ai',async value=>{
+    const id=String(value?.id||''),p=require('./core/own-accounts.cjs').PROVIDERS[id];if(!p)throw new Error('Unknown service.');
+    if(value.op==='page'){watchForKey(id);await shell.openExternal(p.page);}
+    else if(value.op==='connect'){clearInterval(pickup);await ownAccounts().connect(id,value.key);}
+    else if(value.op==='remove')await ownAccounts().remove(id);
+    return snapshot();
+  });
   handle('free-ai',async action=>{
     if(action==='connect'){await freeCloud.connect();broadcast();return snapshot();}
     if(action==='cancel'){freeCloud.cancelConnect();return snapshot();}

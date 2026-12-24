@@ -1072,6 +1072,22 @@ function bindEngine(){
   for(const radio of box.querySelectorAll('input[name="local-engine"]'))radio.onchange=()=>send({engine:radio.value,model:radio.value==='ollama'?$('ollama-model')?.value:undefined});
   const model=$('ollama-model');if(model)model.onchange=()=>{if(box.querySelector('input[value="ollama"]').checked)send({engine:'ollama',model:model.value});};
 }
+// Cloud understanding through the person's own free accounts (CAT-A534): get a key, copy it, done.
+function accountsPanel(){
+  const list=state.intelligence?.ownAI||[];if(!list.length)return '';
+  const any=list.some(p=>p.connected);
+  return `<details class="intelligence-more" id="accounts-panel"><summary>${any?'Cloud understanding is on':'Understand much more (free)'}</summary><p class="dialog-copy">The AI on this PC handles simple tasks. Your own free accounts understand far more; the more you connect, the longer it lasts. Your request and the button names in the window in front go to the service you connected, never through Talby.</p>${list.map(p=>`<div class="own-account" data-id="${p.id}"><strong>${escapeHTML(p.name)}</strong>${p.connected?'<span>Connected</span><button type="button" class="secondary-button" data-own="remove">Remove</button>':`<button type="button" class="secondary-button" data-own="page" data-needs-internet>1. Get my key</button><input type="password" autocomplete="off" aria-label="${escapeHTML(p.name)} key" placeholder="2. Paste it here"><button type="button" class="secondary-button" data-own="connect">Connect</button>`}${p.note&&!p.connected?`<small>${escapeHTML(p.note)}</small>`:''}</div>`).join('')}<p id="own-error" class="inline-error" role="alert"></p></details>`;
+}
+function bindAccounts(){
+  const box=$('accounts-panel');if(!box)return;
+  for(const button of box.querySelectorAll('button[data-own]'))button.onclick=async()=>{
+    const row=button.closest('.own-account'),op=button.dataset.own,error=$('own-error');button.disabled=true;error.textContent='';
+    try{const next=await window.talby.ownAI({op,id:row.dataset.id,key:row.querySelector('input')?.value});if(next)state=next;
+      if(op!=='page'){const now=$('accounts-panel');if(now){now.outerHTML=accountsPanel();$('accounts-panel').open=true;bindAccounts();return;}}
+    }catch(e){error.textContent=e.message.replace(/^Error invoking remote method '[^']*': Error: /,'');}
+    button.disabled=false;
+  };
+}
 // What has been learned and whether it helps other PCs, in one place (CAT-A531).
 function learnedPanel(){
   const count=(state.settings?.learnedMoves||[]).length,on=state.settings?.shareMoves!==false;
@@ -1086,12 +1102,12 @@ function intelligenceBody(own,errorId){
   const a=state.account||{},models=Array.isArray(a.models)?a.models:[];
   const list=models.length?`<ul class="model-list">${models.map(m=>`<li><span>${escapeHTML(m.label)}</span><small>${m.tier==='advanced'?'Advanced':'Everyday'}${m.privacy==='provider-may-train'?' · free tier, never gets private requests':''}</small></li>`).join('')}</ul>`:'';
   const now=intelligenceLine(state);
-  return `<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}${own}<p id="${errorId}" class="inline-error" role="alert"></p>${freePanel()}${learnedPanel()}<details class="intelligence-more" id="intelligence-numbers"><summary>Speed and usage</summary>${speedPanel()}<section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section></details><details class="intelligence-more" id="intelligence-engine"><summary>The AI on this PC</summary>${enginePanel()}</details>${list?`<details class="intelligence-more"><summary>Cloud models Talby can use</summary>${list}</details>`:''}`;
+  return `<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}${own}<p id="${errorId}" class="inline-error" role="alert"></p>${freePanel()}${accountsPanel()}${learnedPanel()}<details class="intelligence-more" id="intelligence-numbers"><summary>Speed and usage</summary>${speedPanel()}<section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section></details><details class="intelligence-more" id="intelligence-engine"><summary>The AI on this PC</summary>${enginePanel()}</details>${list?`<details class="intelligence-more"><summary>Cloud models Talby can use</summary>${list}</details>`:''}`;
 }
 function openIntelligence(){
   if(!state.account?.configured)return account();
   openModal('Intelligence',intelligenceBody('','intelligence-error'));
-  bindRouteMode($('intelligence-error'));bindFree();bindLearned();bindEngine();renderUsage();renderSpeed();
+  bindRouteMode($('intelligence-error'));bindFree();bindAccounts();bindLearned();bindEngine();renderUsage();renderSpeed();
 }
 // The Premium offer to show: yearly first when Stripe offers it (the lower
 // monthly figure, with the full yearly amount stated beside it), in the
@@ -1132,7 +1148,7 @@ function account(){
   const routePanel=routeModePanel(a);
   if(!a.configured){
     openModal('Intelligence',intelligenceBody(localPanel,'account-error'));
-    bindFree();bindLearned();bindEngine();renderUsage();renderSpeed();
+    bindFree();bindAccounts();bindLearned();bindEngine();renderUsage();renderSpeed();
   }else{
     const summary=a.signedIn?`<div class="account-summary"><span>${escapeHTML(a.email||'Your Talby account')}</span><b>${escapeHTML(u?.name||'Talby Free')}</b></div>`:'';
     const freeCloud=free?.cloudAvailable?`<li>Up to ${count(free.dailyRequests)} sponsored cloud requests per day, while shared capacity lasts</li>`:'';

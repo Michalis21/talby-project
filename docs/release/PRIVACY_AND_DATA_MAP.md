@@ -70,3 +70,8 @@ Local first; no analytics; no audio leaves the device; prompts not stored server
 
 ## Open (needs the guardian)
 Controller identity; minimum age (Greece sets 15 for consent to online services, Law 4624/2019 Art. 21; other EU countries 13–16; decide with counsel); provider DPAs; privacy policy and terms URLs, which must also be set in the Stripe portal.
+
+## Your own free AI accounts, and shopping (CAT-A533, A534)
+
+- `api.groq.com`, `api.mistral.ai`: only when you have connected your own account there. Your request, the window title and the button names go straight to that service, with your key. No Talby server sees them. `console.groq.com` and `console.mistral.ai` open in your browser to get a key. Keys are stored encrypted on this PC.
+- “Find me an affordable …” opens an Amazon search in the browser: `www.amazon.com`, `www.amazon.de` or the country's own Amazon, chosen from the PC's region setting. No location is read.

@@ -348,7 +348,9 @@ const parseShow=text=>{const m=typeof text==='string'&&text.length<=200&&SHOW.ex
 const isGame=text=>PLAY.test(fold(text).replace(/^(?:hey |ok |okay )?talby /,''));
 const REFUSED_REASONS=new Set(['unsupported-action','incomplete-workflow','integration-unavailable']);
 // Returns the goal in the person's own words, or null when this should be answered, or done, the usual way.
-function cloudGoal(text,intent,{afterAnswer=false,writing=false}={}){
+// With a capable model (smart), an order in any wording is worked out, not only the ones Talby's own words recognise (CAT-A534).
+const WISH=/^(?:(?:hey|ok|okay|so|now) )*(?:i (?:want|need|would like|d like)(?: you)? to |let s |help me |(?:can|could|would|will) you (?:please )?)/;
+function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={}){
   if(typeof text==='string'&&text.length<=120&&intent&&['ai','blocked','clarify'].includes(intent.type)&&isGame(text))return text.trim();
   // “Show me how to … here” is otherwise a search for one control of that name, which a whole task never is.
   const shown=intent&&(['ai','blocked'].includes(intent.type)||intent.type==='numbers'&&intent.op==='find')?parseShow(text):null;if(shown)return shown;
@@ -356,6 +358,10 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false}={}){
   const forced=FORCED.exec(text);if(forced)return forced[1].trim();
   const s=fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
   // Words after a colon, or words to be turned into something, are for the AI to write. Files are never handed over in bulk.
+  if(smart&&!writing&&!/:\s+\S/.test(text)&&!/^(?:delete|remove|clear|wipe|erase)\b.*\b(?:all|every)\b/.test(s)){
+    const said=s.replace(/^(?:(?:hey|ok|okay|so|now|please|and) )+/,''),order=said.replace(WISH,'').replace(/^(?:please |now |just )+/,''),question=text.trim().endsWith('?')&&!WISH.test(said);
+    if(!question&&(WISH.test(said)&&!/^(?:what|why|how|who|when|where)\b/.test(order)||ORDER.test(order)||/^(?:buy|order|book|find|put|play|get|take|bring|pick|choose|fill|reply|message|check|look)\b/.test(order))&&!/^(?:write|tell me|explain|summari[sz]e|translate|draft|describe)\b/.test(order))return text.trim();
+  }
   if(/:\s+\S/.test(text)||/\binto (?:a|an|the)? ?\w+$/.test(s)&&!IN_APP.test(s)||/^(?:delete|remove|clear) (?:all|every)\b.*\b(?:files?|folders?|photos|documents|emails|messages)\b/.test(s))return null;
   const made=/^(?:make|create|write|show|find|add|start|check|set) (?:me |up )?(?:a|an|some) /.test(s)&&!/\b(?:here|this|these)\b/.test(s)&&!IN_APP.test(s);
   if(intent.type==='blocked'&&made)return null;
