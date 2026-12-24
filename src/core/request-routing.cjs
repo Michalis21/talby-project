@@ -303,7 +303,7 @@ function interpretRequestCore(text,{messages=[],now=Date.now(),pending=false,pre
 // A trailing "please", "thanks" or "?" is not part of a name or target: "switch to Word please" is "switch to Word",
 // "rename a.txt to b.txt?" is not a file called "b.txt?". A question stays a question for the AI, with its original words.
 // People talk around a request: "Um, …", "Okay, so …", "I want you to …", "… for me, thanks" (CAT-A446).
-const LEAD_IN=/^\s*(?:(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:(?:u+m+|u+h+|uhm+|erm|hmm+)[,.…]*\s+|(?:okay|ok),? so,?\s+|(?:alright|all right),?\s+|i (?:want|need) you to\s+|i(?:'d|’d| would) like you to\s+))+/i;
+const LEAD_IN=/^\s*(?:(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:(?:u+m+|u+h+|uhm+|erm|hmm+)[,.…]*\s+|(?:okay|ok),? so,?\s+|(?:alright|all right),?\s+|(?:yeah|yep),?\s+(?=(?:stop|pause|play|open|close|turn|set|mute|unmute|make|take|what)\b)|i (?:want|need) you to\s+|i(?:'d|’d| would) like you to\s+))+/i;
 const TAIL=/(?:,?\s+(?:for me|thanks|thank you|please))+\s*([.?!]*)$/i;
 // “now” often means something (“open now”, “join now”), so it is dropped only when nothing else fits.
 const NOW=/,?\s+now\s*([.?!]*)$/i;
