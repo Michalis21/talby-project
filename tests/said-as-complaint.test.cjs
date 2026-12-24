@@ -16,7 +16,7 @@ test('too quiet, send to the printer and show battery act on this PC (CAT-A644)'
 
 test('spoken lead-ins and "full volume" are understood',()=>{
   const {interpretRequest}=require('../src/core/request-routing.cjs');
-  for(const said of ['Yeah stop the music','Make it full volume','Volume all the way up','Max out the volume']){
+  for(const said of ['Yeah stop the music','Make it full volume','Volume all the way up','Max out the volume',"what's my battery at",'play the next one']){
     const got=interpretRequest(said);assert.ok(!['ai','clarify'].includes((got.intent||got).type),said);
   }
 });

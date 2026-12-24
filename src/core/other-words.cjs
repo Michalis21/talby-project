@@ -68,6 +68,9 @@ const RULES=[
   [/^(?:the |this )?(?:text|writing|font|page|print)(?:'s| is) (?:way |far |a bit |a little |just )?too (?:big|large|huge)$/i,'zoom out twice'],
   // "Full volume", said as a wish.
   [/^(?:(?:make|turn|put) (?:it|the (?:volume|sound)) (?:to |at )?)?full (?:volume|blast)$|^(?:turn|put) (?:it|the (?:volume|sound)) all the way up$|^volume all the way up$|^max (?:out )?(?:the )?volume$/i,'set the volume to 100%'],
+  // The battery and the next song, asked the everyday way.
+  [/^what(?:'s| is) (?:my|the) battery (?:at|level|percentage)(?: (?:right )?now)?$/i,'show battery'],
+  [/^(?:play|skip to) the next (?:one|song|track)$/i,'next track'],
   // Timers and reminders without the word.
   [/^(?:let me know|tell me|alert me|buzz me|shout) when ((?:\d+|[a-z]+(?:[ -][a-z]+)?) (?:seconds?|minutes?|hours?)) (?:are|is|have|has) (?:up|over|gone|passed|gone by)$/i,'set a timer for $1'],
   [/^(?:set|start) (?:a|an|my|the) [a-z]+ timer (?:for|of|to) (.+)$/i,'set a timer for $1'],
