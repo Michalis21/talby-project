@@ -84,6 +84,8 @@ jobs:
         # CI builds only. On a push to main electron-builder would otherwise try to publish a
         # GitHub release and fail without a token; releases are made on purpose, not by CI.
         run: npm run dist:installer -- --publish never
+      - name: Measure what Talby puts on disk
+        run: node scripts/size-report.cjs release/win-unpacked
       - name: Open the installer like a person and let Talby open itself
         shell: pwsh
         run: |

@@ -17,7 +17,10 @@ if sys.platform != "win32":
     raise SystemExit("The voice runtime is built on Windows only.")
 if sys.version_info[:2] != (3, 12):
     raise SystemExit("The voice runtime is pinned to CPython 3.12 (see audio/platform_support.py).")
-ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "tests", "test", "av", "av.libs", "av-*.dist-info")
+ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "tests", "test", "av", "av.libs", "av-*.dist-info",
+    # Nothing at run time reads these: the wake word uses a key phrase (no language model), Talby never
+    # downloads through hf_xet, and headers and type stubs are for developers.
+    "*.lm.bin", "hf_xet", "hf_xet-*.dist-info", "*.h", "*.hpp", "*.lib", "*.pyi", "*.pxd", "*.pyx")
 dest.mkdir(exist_ok=True)
 # Remove the obsolete codec dependency from previous local builds, only inside this runtime.
 for old in (dest/'Lib/site-packages').glob('av*') if (dest/'Lib/site-packages').exists() else []:
