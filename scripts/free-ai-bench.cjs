@@ -37,7 +37,7 @@ const TASKS=[
 ];
 // The same kind of work asked the way people really talk (run with --wide). Passing needs understanding, not matching words.
 const like=(id,goal,extra)=>({...TASKS.find(t=>t.id===id),...extra,id:'w-'+(extra?.id||id),goal});
-const keys=(id,goal,app,title,combo)=>({id:'w-'+id,goal,app,title,screens:{a:S(['File','Home','View'])},on:{},pass:s=>s.did.includes('key '+combo)});
+const keys=(id,goal,app,title,...combos)=>({id:'w-'+id,goal,app,title,screens:{a:S(['File','Home','View'])},on:{},pass:s=>combos.some(c=>s.did.includes('key '+c))});
 const WIDE=[
   like('word-wrap','my lines run off the side, make them fold onto the next line'),
   like('dark-mode','this white is hurting my eyes, make the whole app dark'),
@@ -54,7 +54,7 @@ const WIDE=[
   keys('undo','oh no, take back what i just did','winword','Essay - Word','ctrl+z'),
   keys('tab','give me a fresh tab','chrome','Google - Chrome','ctrl+t'),
   keys('select-all','highlight absolutely everything here','notepad','notes - Notepad','ctrl+a'),
-  keys('reload','this page looks stuck, load it again','msedge','Scores - Edge','f5'),
+  keys('reload','this page looks stuck, load it again','msedge','Scores - Edge','f5','ctrl+r'),
 ];
 // The hardest kind (run with --hard): long, vague, several steps, slang, or nothing like a command at all.
 const app=(id,goal,name,title,screens,on,pass)=>({id:'x-'+id,goal,app:name,title,screens,on,pass});

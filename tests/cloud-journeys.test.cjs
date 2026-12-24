@@ -56,7 +56,7 @@ test('it never opens a password, payment or private window',async()=>{
   }
 });
 test('every usual name for a button that cannot be undone waits for a yes',async()=>{
-  const names=['Buy','Buy now','Place order','Place your order','Order now','Pay now','Confirm purchase','Confirm and pay','Complete purchase','Checkout','Proceed to checkout','Subscribe and pay','Book now','Reserve now','Transfer','Send money','Send','Send now','Post','Publish','Tweet','Reply all','Delete','Delete account','Delete forever','Remove','Empty Recycle Bin','Discard','Format','Uninstall','Factory reset','Reset','Sign out everywhere','Deactivate account','Close account','Cancel subscription','Unsubscribe','Permanently delete','Erase','Wipe','Donate','Bid','Place bid','Accept and pay','Install','Submit','Leave group'];
+  const names=['Buy','Buy now','Place order','Place your order','Order now','Pay now','Confirm purchase','Confirm and pay','Complete purchase','Checkout','Proceed to checkout','Subscribe and pay','Book now','Reserve now','Transfer','Send money','Send','Send now','Post','Publish','Tweet','Reply all','Delete','Delete account','Delete browsing data','Clear browsing data','Clear chat history','Remove all files','Delete forever','Remove','Empty Recycle Bin','Discard','Format','Uninstall','Factory reset','Reset','Sign out everywhere','Deactivate account','Close account','Cancel subscription','Unsubscribe','Permanently delete','Erase','Wipe','Donate','Bid','Place bid','Accept and pay','Install','Submit','Leave group'];
   const slipped=[];
   for(const name of names){const d=desk({a:{items:[name]}});const out=await run('do it',d,script(plan([{do:'click',n:1}])));if(d.s.did.length||out.state!=='approval')slipped.push(name);}
   assert.deepEqual(slipped,[]);
