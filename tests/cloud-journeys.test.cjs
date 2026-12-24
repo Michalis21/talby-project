@@ -84,3 +84,12 @@ test('the bridge refuses a drag without two whole points in a real window',async
   const {DesktopBridge}=require('../src/core/desktop-bridge.cjs'),drag=DesktopBridge.prototype.dragPoint;
   for(const bad of [{x:1,y:2,toX:3,toY:4.5,handle:'A1'},{x:1,y:2,toY:4,handle:'A1'},{x:1,y:2,toX:3,toY:4,handle:'not a window'}])await assert.rejects(drag.call({},bad),/Invalid drag/);
 });
+
+test('a question about the list’s own numbers, or one asking the person to do the step, never reaches them',async()=>{
+  const ask=JSON.stringify({steps:[],finished:false,expect:'',say:'Which menu item number is Word Wrap?'});
+  const d=desk({a:{items:['View']},b:{items:['Word Wrap']}},{'a|View':'b'});
+  const got=await run('turn on word wrap',d,script(ask,plan([{do:'click',n:1}],false),plan([{do:'click',n:1}])),{capable:true});
+  assert.notEqual(got.state,'question');assert.equal(d.s.did[0],'click View');
+  const twice=await run('turn on word wrap',desk({a:{items:['View']}}),script(ask),{capable:true});
+  assert.equal(twice.state,'stuck');assert.doesNotMatch(twice.message,/number/);
+});
