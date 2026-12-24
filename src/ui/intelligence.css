@@ -51,3 +51,5 @@ html[data-motion="reduce"] .intelligence-chip.is-switching #privacy-line,html[da
 #modal .speed-table th,#modal .speed-table td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line,#d9ded9);font-weight:400}
 #modal .speed-table thead th{color:var(--muted,#5d6560);font-weight:500}
 #modal .speed-table td{font-variant-numeric:tabular-nums}
+#modal .learned-share{display:block;margin:8px 0}
+#modal .learned-share small{display:block;opacity:.75;margin-top:2px}
