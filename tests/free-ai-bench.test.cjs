@@ -39,7 +39,9 @@ test('a guessed click on a menu that has only just opened is not made',async()=>
 });
 test('“finished” after only opening the way is asked about once more',async()=>{
   const {r,s,asked}=await play('new-folder',[reply([{do:'click',n:1}],{finished:true}),reply([{do:'click',n:1}],{finished:true}),reply([{do:'type',text:'Holiday'},{do:'key',combo:'enter'}],{finished:true,expect:'Holiday'})]);
-  assert.equal(asked,2,'once more, and no further');assert.equal(r.state,'unproven');assert.deepEqual(s.did,['click New','click Folder']);
+  assert.equal(asked,2,'once more, and no further');
+  // The name box it left empty is filled from the request, with no further question (CAT-A530).
+  assert.equal(r.state,'done');assert.deepEqual(s.did,['click New','click Folder','click Folder name','key ctrl+a','type Holiday','key enter']);
 });
 test('a finished job with nothing new on screen costs no extra request',async()=>{
   const {asked,r}=await play('bold-title',[reply([{do:'click',n:1},{do:'click',n:5}],{finished:true,expect:'bold'})]);

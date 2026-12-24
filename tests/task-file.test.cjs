@@ -35,3 +35,13 @@ test('when the model on the PC gives up, Talby opens one menu itself and asks ag
     click:async item=>{did.push(item.name);at=item.name==='Menu'?['Mute notifications']:['Muted'];},keys:async()=>{},open:async()=>true});
   assert.deepEqual(did,['Menu','Mute notifications']);assert.equal(out.state,'done');
 });
+test('a name box left empty is filled from the request',async()=>{
+  const {runCloudAction}=require('../src/core/cloud-actions.cjs');
+  let at=['More'],title='x';const did=[];
+  const look=async()=>({window:{handle:1,app:'spotify',title},items:at.map((name,i)=>({name,kind:'Button',ref:i+1}))});
+  const out=await runCloudAction({goal:'Rename this playlist to Summer',look,words:async()=>'',settle:1,
+    ask:async()=>'{"steps":[{"do":"click","n":1}],"finished":true,"expect":"Summer","say":""}',
+    click:async item=>{did.push(item.name);if(item.name==='More')at=['Name','Save'];if(item.name==='Save'){at=['More'];title='Summer';}},
+    keys:async step=>{did.push(step.text||step.combo);},open:async()=>true});
+  assert.deepEqual(did,['More','Name','ctrl+a','Summer','Save']);assert.equal(out.state,'done');
+});
