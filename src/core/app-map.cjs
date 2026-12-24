@@ -20,7 +20,7 @@ function note(list,app,presses){
   for(let i=1;i<presses.length;i++){
     const from=presses[i-1],to=presses[i];
     if(!good(app)||!opens(from)||!good(to?.name)||word(from.name)===word(to.name))continue;
-    out=[...out.filter(e=>!same(e,app,to.name)),{app,from:from.name,to:to.name}];
+    out=[...out.filter(e=>!same(e,app,to.name)),{app,from:from.name,to:to.name,fromKind:from.kind||'',toKind:to.kind||''}];
   }
   return out.slice(-MAX);
 }

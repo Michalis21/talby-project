@@ -3,6 +3,8 @@
 const test=require('node:test'),assert=require('node:assert'),fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..'),{interpretRequest}=require('../src/core/request-routing.cjs');
 const told=require('../src/core/told-me.cjs');
+// The app asks this one before the router, for what Talby does on the screen and with learned tasks.
+const {parseCloudActions}=require('../src/core/cloud-actions.cjs');
 
 // Answers to a question Talby just asked, or pieces of a longer sentence: these need the conversation around them.
 const IN_CONTEXT=new Set(['Close','only me','restart Talby','Hey Talby','Connected','at 6 PM','from 2 PM to 3 PM','at 2 PM','5 minutes','1 hour 30 minutes',
@@ -26,7 +28,7 @@ test('every phrase Talby suggests saying is understood',()=>{
   for(const [phrase,file] of phrases){
     if(IN_CONTEXT.has(phrase)||TOLD.includes(phrase))continue;
     const got=interpretRequest(phrase);
-    if(!got||got.type==='ai')lost.push(`${phrase} (${file})`);
+    if((!got||got.type==='ai')&&!parseCloudActions(phrase))lost.push(`${phrase} (${file})`);
   }
   assert.deepEqual(lost,[]);
 });
