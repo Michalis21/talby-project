@@ -131,3 +131,7 @@ The model on the PC often says a thing cannot be done without opening any menu. 
 
 - New steps: `drag` (one control onto another; onto a bin asks first) and `search` (opens a web search in one step). Neither is learned for replay.
 - With a connected account it can answer a question from what the screen shows.
+
+## CAT-A539: act rather than ask
+
+Hard test, gpt-oss-20b run as the cloud path on a CPU runner: 30/48, against 36/48 when it ran without the ask rule. Most new failures were it asking a question instead of opening the menu or settings that held the thing. The prompt now says that something not visible yet is never a reason to ask. The bench prints any question that fails a task.
