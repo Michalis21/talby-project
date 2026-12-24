@@ -129,8 +129,9 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
       assert('With no free AI, “Show me how” is planned on this PC and nothing is sent (CAT-A508) · '+reply.replace(/\s+/g,' ').slice(0,120),/^That’s it, you did it/.test(reply)&&/Worked out on this PC/.test(reply)&&localAsks.length===1&&sent.length===cloudAsks);
       assert('With spoken replies on, the step to do is said aloud (CAT-A509) · '+ear.said.join(' | ').slice(0,100),ear.said.some(t=>/^Click “Wrap lines”\.$/.test(t)));
     }finally{ear.stop();noLocal();noCloud();}
-    const settled=did();
-    const count=sent.length,off=await say('Turn off cloud actions');await say('Turn on line wrapping in this window').catch(()=>{});
+    const count=sent.length,off=await say('Turn off cloud actions');
+    // A learned task stays on the PC, so it may still run; a new one is neither sent nor pressed.
+    await say('Turn on line wrapping in this window');const settled=did();await say('On my screen, make these lines wrap for me');
     assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);
     report.observations.push({feature:'cloud-actions',lookError:lookError(),firstMs:ms,learnedMs:fast,drawnMs,sentCharacters:sent[0]?.length});
   }finally{restore();clearSettings();try{child?.kill();}catch{}await wait(300);try{fs.rmSync(dir,{recursive:true,force:true});}catch{}}
