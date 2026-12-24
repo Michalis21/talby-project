@@ -229,7 +229,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const all=run.queue.length,out=await drain();if(out)return out;
     if(run.done.length===all&&await proven())return end('done','',{learned:true,expect:run.expect,repaired:Boolean(run.repaired)});
     // The remembered steps no longer do it. The AI may repair them from here; if it can't, this counts against them.
-    run.broke=true;run.expect='';
+    run.broke=true;run.brokeAt=run.moves.length;run.expect='';
   }
   if(resume){const out=await drain();if(out)return out;if(run.finished&&await proven())return end('done','',{expect:run.expect});}
   while(run.requests-from.requests<most.requests){
@@ -260,6 +260,13 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // Nothing was tried yet and something here may hold what it was looking for: asked to look once, never twice.
     if(!reply.steps.length&&!reply.finished&&!game&&!run.urged&&!run.done.length&&run.requests-from.requests<most.requests){
       const openers=openersOf(items);if(openers.length){run.urged=true;run.done.push(`(Before giving up: it may be inside ${openers.map(n=>`“${n}”`).join(' or ')}, or further down. Press one or scroll to see. If this is clearly the wrong kind of app, reply with no steps again.)`);continue;}
+    }
+    // The model on this PC gives up too early even when asked twice, so Talby looks for itself (CAT-A527): it opens one
+    // menu or panel, or scrolls once, and asks again. Only presses that show more, two at most.
+    if(local&&!game&&!show&&!reply.steps.length&&run.urged&&run.moves.length===(run.explored||0)&&(run.explored||0)<2&&run.requests-from.requests<most.requests){
+      const tried=run.tried||(run.tried=[]),next=items.find(i=>OPENER.test(labelOf(i))&&!riskyName(i.name)&&!tried.includes(fold(i.name)));
+      const step=next?{do:'click',want:{ref:next.ref,name:next.name,kind:next.kind}}:run.scrolled?null:{do:'scroll',direction:'down'};
+      if(step){run.explored=(run.explored||0)+1;if(next)tried.push(fold(next.name));else run.scrolled=true;run.planned=null;run.queue=[step];run.finished=false;run.expect='';const out=await drain();if(out)return out;continue;}
     }
     if(!reply.steps.length&&!reply.finished)return end('stuck',reply.say||'I couldn’t find a way to do that in this window.');
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
@@ -300,6 +307,7 @@ function parseCloudActions(text){
   const sent=/^(?:send|share) (?:that|this|the last) task (?:to|with) (?:a|my) friend$/.test(s)?[null,null]:/^(?:send|share) (?:my |the )?(.{2,40}?) task (?:to|with) (?:a|my) friend$/.exec(s);if(sent)return {op:'send',name:sent[1]};
   if(/^(?:add|open|import) (?:my friend(?:['’ ]? ?s)?|the shared|the sent) task$/.test(s))return {op:'receive'};
   if(/^keep that task$/.test(s))return {op:'keep'};
+  if(/^(?:fix|correct) that step$/.test(s))return {op:'mend'};
   if(/^(?:turn off|stop|disable|switch off) (?:the )?cloud actions$/.test(s))return {op:'off'};
   if(/^(?:turn on|allow|enable|start|switch on) (?:the )?cloud actions$/.test(s))return {op:'on'};
   if(/^(?:forget|clear|delete|erase) (?:the |my |your )?(?:learned moves|learned steps|cloud actions)$/.test(s))return {op:'forget'};

@@ -707,6 +707,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const taken=!['ai','blocked','clarify'].includes(interpretRequest(ca.name,{messages:[]}).type),named=taken?null:moves.name(db.settings.learnedMoves,ca.name);
       if(named)persistField('settings',{...db.settings,learnedMoves:named.list});
       intent={type:'help',topic:'note-answer',message:taken?`“${ca.name}” already means something to me. Try another name.`:named?`Okay. “${ca.name}” now means “${named.goal}”${named.app?` in ${named.app}`:''}. Just say it.`:'I haven’t learned a task to name yet. Do one on your screen first, then name it.'};}
+    else if(ca?.op==='mend')intent={type:'help',topic:'mend-step'};
     else if(ca?.op==='send'||ca?.op==='receive'||ca?.op==='keep')intent={type:'help',topic:'note-answer',message:await taskFile(ca)};
     else if(ca?.op==='share-on'||ca?.op==='share-off'){const on=ca.op==='share-on';persistField('settings',{...db.settings,shareMoves:on,...(on?{shareTold:true}:{}),...(on&&!db.settings.shareDevice?{shareDevice:require('./core/share-client.cjs').newDevice()}:{})});if(on)syncShared();
       intent={type:'help',topic:'note-answer',message:on?'Sharing is on. When a task has worked twice, its button names and your request, with any new word left blank, are sent locked. Nobody can read them until three different places learned the same one. Tasks others shared are shown to you before they run. Say “stop sharing” at any time.':'Sharing is off. Nothing more is sent or fetched.'};}
@@ -841,8 +842,11 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // Typed plans, copied or screen text, documents, Local only, Manual and private mode never come here.
     if(!write&&!agentPlan&&source!=='schedule'&&process.platform==='win32'&&desktopBridge&&!selectedFile&&!require('./core/free-eligibility.cjs').originsOf(intent).length){
       const last=currentChat().messages.slice(0,-1).at(-1);
+      if(intent.topic==='mend-step')return complete(await mendStep(signal),'window');
       const shown=require('./core/show-once.cjs').parseShowOnce(text);
       if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
+      const steps=require('./core/learned-moves.cjs').chain(db.settings.learnedMoves,text);
+      if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const mine=require('./core/learned-moves.cjs').named(db.settings.learnedMoves,text);
       const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
       const reply=goal&&await cloudAction(goal,{text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source,mine});
@@ -1389,6 +1393,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     if(JSON.stringify(after)!==JSON.stringify(before))persistField('settings',{...db.settings,learnedMoves:after});
   }
   let notice='';
+  if(result.run.broke&&known&&!borrowed&&result.state!=='done'&&known.moves[result.run.brokeAt]?.name){stuckStep={key:known.key,index:result.run.brokeAt,at:Date.now()};notice=`\n\n_It stopped at “${known.moves[result.run.brokeAt].name}”. Say “fix that step” and click the right thing once._`;}
   if(result.state==='done'&&result.learned&&!borrowed&&known){
     const entry=(db.settings.learnedMoves||[]).find(e=>e.key===known.key);
     // The first time something could be shared, it is said and nothing is sent yet.
@@ -3112,6 +3117,31 @@ async function shareLearnedPlaces(edges){
     try{const sent=await client.contribute({edge,device:db.settings.shareDevice,sent:db.settings.shareSent||[],own});
       if(sent!==db.settings.shareSent&&sharing())persistField('settings',{...db.settings,shareSent:sent});}catch{return;}
   }
+}
+// Learned tasks one after another, stopping at the first that the screen doesn't confirm (CAT-A525).
+async function runChain(steps,{signal,scope,taskId,source}){
+  const done=[];
+  for(const mine of steps){
+    signal.throwIfAborted();
+    const reply=await cloudAction(mine.goal,{text:mine.said,wentAhead:false,again:false,signal,scope,taskId,source,mine});
+    if(reply?.evidence?.state!=='verified')return {used:done.length?'pc':null,message:`${done.length?`Done: ${done.join(', ')}. `:''}“${mine.alias}” stopped here, so I did nothing after it.\n\n${reply?.message||'I couldn’t run it from here.'}`,evidence:{state:done.length?'handoff':'unchanged',method:'uia-read'}};
+    done.push(`“${mine.alias}”`);
+  }
+  return {used:'pc',message:`Done: ${done.join(', then ')}. I checked each one on the screen.`,evidence:{state:'verified',method:'uia-read-back'}};
+}
+// The step where a learned task last stopped, so it can be put right by showing it once (CAT-A526).
+let stuckStep=null;
+async function mendStep(signal){
+  const at=stuckStep&&Date.now()-stuckStep.at<=180000?stuckStep:null;
+  if(!at)return 'There’s no stuck step right now. When a learned task stops, say “fix that step”.';
+  if(!desktopBridge||process.platform!=='win32')return 'Fixing a step needs Talby on Windows.';
+  runtime.set('executing','Click the right thing once…');
+  const steps=await desktopBridge.watchClicks({talbyPid:process.pid,signal}).catch(error=>{if(signal?.aborted)throw error;return null;});
+  const made=steps&&require('./core/show-once.cjs').movesFrom(steps),move=made?.moves?.[0];
+  const list=move&&require('./core/learned-moves.cjs').mend(db.settings.learnedMoves,at.key,at.index,move);
+  if(!list)return 'I didn’t get a click I can use, so nothing changed. Say “fix that step” to try again.';
+  persistField('settings',{...db.settings,learnedMoves:list});stuckStep=null;
+  return `Fixed. Step ${at.index+1} is now “${move.name}”. The rest is as before.`;
 }
 async function captureWindowFile(window,{png=false}={}){
   const {handleOf}=require('./core/screenshots.cjs');

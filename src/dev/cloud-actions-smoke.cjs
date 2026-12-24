@@ -129,6 +129,10 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     await press('Start over');await wait(400);await inFront();await say('Turn on line wrapping in this window');
     const call=await say('Call that task tidy lines'),n4=sent.length;await press('Start over');await wait(400);await inFront();const byName=await say('Do my tidy lines');
     assert('A learned task runs by the name you gave it (CAT-A513) · '+call.slice(0,80)+' · '+byName.replace(/\s+/g,' ').slice(0,100),/now means/.test(call)&&/^Done\. I checked/.test(byName)&&sent.length===n4);
+    // Two learned tasks in one sentence, each confirmed on screen before the next (CAT-A525).
+    db.settings.learnedMoves=[...db.settings.learnedMoves,{key:'start the desk again|deskcheck',alias:'clean slate',expect:'Nothing yet',moves:[{do:'click',name:'Start over',kind:'Button'}],at:Date.now()}];
+    await press('Start over');await wait(400);await inFront();const n5=sent.length,both=await say('Do my tidy lines, then clean slate');
+    assert('Two learned tasks run from one sentence, in order, with no AI (CAT-A525) · '+both.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-30),/^Done: “tidy lines”, then “clean slate”/.test(both)&&sent.length===n5&&/Wrap lines, Start over$/.test(did()));
     // With no free AI, the model on the PC plans a “show me” and nothing is sent anywhere. Its reply is written here.
     await press('Start over');await wait(400);await inFront();
     const cloudAsks=sent.length,localAsks=[],noCloud=swapFree({usable:()=>false,act:async()=>{throw new Error('the cloud was asked');}});

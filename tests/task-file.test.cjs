@@ -14,3 +14,24 @@ test('nothing personal is sent, and a tampered or risky file is refused',()=>{
   const text=file.pack(entry).text;
   for(const bad of [text.replace('Wrap lines"','Delete all"'),text.replace('"talbytask": 1','"talbytask": 2'),'{}','x'.repeat(file.MAX_BYTES+1)])assert.equal(file.unpack(bad),null);
 });
+test('learned tasks chain only when every part is a task name',()=>{
+  const list=[entry,{...entry,key:'start again|notes',alias:'clean slate'}];
+  assert.deepEqual(moves.chain(list,'Do my tidy lines, then clean slate.').map(t=>t.alias),['tidy lines','clean slate']);
+  assert.equal(moves.chain(list,'tidy lines then make coffee'),null);
+  assert.equal(moves.chain(list,'tidy lines'),null);
+});
+test('fixing a step changes only that step, and never to something risky',()=>{
+  const list=moves.mend([{...entry,misses:2}],entry.key,1,{do:'click',name:'Word wrap',kind:'MenuItem'});
+  assert.deepEqual(list[0].moves.map(m=>m.name),['View','Word wrap']);assert.equal(list[0].misses,undefined);
+  assert.equal(moves.mend([entry],entry.key,1,{do:'click',name:'Delete all',kind:'Button'}),null);
+  assert.equal(moves.mend([entry],entry.key,5,{do:'click',name:'Word wrap',kind:'MenuItem'}),null);
+});
+test('when the model on the PC gives up, Talby opens one menu itself and asks again',async()=>{
+  const {runCloudAction}=require('../src/core/cloud-actions.cjs');
+  let at=['Search','Menu'];const did=[];
+  const look=async()=>({window:{handle:1,app:'whatsapp',title:'Family'},items:at.map((name,i)=>({name,kind:'Button',ref:i+1}))});
+  const replies=['{"steps":[],"finished":false,"expect":"","say":"No"}','{"steps":[],"finished":true,"expect":"","say":"No"}','{"steps":[{"do":"click","n":1}],"finished":true,"expect":"Muted","say":""}'];
+  const out=await runCloudAction({goal:'Mute this chat',local:true,look,words:async()=>'',settle:1,ask:async()=>replies.shift(),
+    click:async item=>{did.push(item.name);at=item.name==='Menu'?['Mute notifications']:['Muted'];},keys:async()=>{},open:async()=>true});
+  assert.deepEqual(did,['Menu','Mute notifications']);assert.equal(out.state,'done');
+});
