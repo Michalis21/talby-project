@@ -106,3 +106,18 @@ test('the planner is told what is on, chosen or being typed in',async()=>{
   let seen='';await run('turn on night mode',d,async m=>{seen=m[1].content;return plan([]);});
   assert.match(seen,/Night mode \[on\]/);
 });
+
+test('a correction or follow-up is planned with the last task in view',async()=>{
+  const d=desk({a:{items:['Blue','Red']}});let seen='';
+  await run('no the other one',d,async m=>{seen=m[1].content;return plan([]);},{before:'they asked “pick the blue one”. Done then: Clicked “Blue”.'});
+  assert.match(seen,/Just before this.*pick the blue one.*Clicked “Blue”/s);
+  await run('open the menu',desk({a:{items:['Menu']}}),async m=>{seen=m[1].content;return plan([]);});
+  assert.doesNotMatch(seen,/Just before/);
+});
+
+test('everyday sentences go to the right part of Metis',()=>{
+  const {route}=require('../scripts/try-sentences.cjs');
+  assert.match(route('who sent this email'),/^CLOUD ACTION/);assert.match(route('how much is this invoice?'),/^CLOUD ACTION/);
+  assert.match(route('translate this page'),/^CLOUD ACTION/);assert.match(route('who wrote this poem'),/^ANSWER/);
+  assert.match(route('get rid of these pop ups'),/keys.*escape/);assert.match(route('get rid of spotify'),/uninstall/);
+});
