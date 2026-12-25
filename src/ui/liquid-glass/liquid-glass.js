@@ -5,7 +5,7 @@
  * unavailable, unnecessary or unwanted (see shouldRefract). */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.TalbyGlass = factory();
+  else root.TalbyLens = root.TalbyGlass = factory(); // TalbyLens stays when the motion bundle reuses the name
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const SVG_NS = 'http://www.w3.org/2000/svg';

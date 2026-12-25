@@ -1,0 +1,21 @@
+/* One material for the whole app, in the manner of Apple's Liquid Glass: controls float on glass with a bright rim,
+   corners are concentric, presses give and spring back, and panels grow out of the button that opened them.
+   Reading surfaces stay solid. */
+body{--glass:linear-gradient(180deg,#ffffffd9,#f6fbfab3);--glass-blur:blur(30px) saturate(1.8);--rim:inset 0 1px 0 #fff,inset 0 0 0 1px #ffffff8c,inset 0 -10px 24px #ffffff59;--spring:cubic-bezier(.34,1.45,.5,1)}
+body dialog:not(#talby-guide):not(#talby-onboarding){background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:0;border-radius:28px;box-shadow:var(--rim),0 30px 80px -20px #0f2a2259}
+body dialog::backdrop{background:#2c403a33;backdrop-filter:blur(14px) saturate(1.3)}
+body dialog[open]:not(#talby-onboarding){transform-origin:var(--ox,50%) var(--oy,50%);animation:apple-open .42s var(--spring)}
+@keyframes apple-open{from{opacity:0;transform:scale(.86)}35%{opacity:1}}
+body .finder-row{border-radius:14px}
+body .composer{box-shadow:var(--rim),0 10px 30px -12px #16453a40;backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);transition:box-shadow .3s,transform .4s var(--spring)}
+body .composer:focus-within{transform:translateY(-1px);box-shadow:var(--rim),0 0 0 3px #3f9d8a4d,0 16px 36px -14px #16453a59}
+body .round:not(.dark),body .secondary-button{background:var(--glass);box-shadow:var(--rim),0 4px 12px -4px #16453a33}
+body .primary-button{box-shadow:inset 0 1px 0 #ffffff40,0 8px 20px -8px #0f2a2280}
+body :is(.round,.primary-button,.secondary-button,.icon-button,.finder-row,.action-tile,.history-item,#intro-prompt,#guide-open){transition:transform .4s var(--spring),box-shadow .2s,background-color .15s}
+body :is(.round,.primary-button,.secondary-button,.icon-button,.action-tile):active:not(:disabled){transform:scale(.93);transition-duration:.09s}
+body .action-tile{border-radius:18px;box-shadow:var(--rim),0 6px 18px -10px #16453a40}
+body .toast{background:#14251fd1;backdrop-filter:var(--glass-blur);box-shadow:inset 0 1px 0 #ffffff33,0 14px 36px -10px #0f2a2266;border-radius:999px}
+@media (prefers-reduced-motion:reduce){body dialog[open]{animation:none!important}body .composer:focus-within{transform:none}}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){body dialog:not(#talby-guide),body .composer,body .round:not(.dark),body .secondary-button{background:#fbfdfc;backdrop-filter:none}body .toast{background:#14251f}}
+@media (forced-colors:active){body dialog,body .composer{border:1px solid CanvasText}}
+html:root:not([data-surfaces=opaque], [data-contrast=strong]) body.nocturne-app.calm #modal .settings-map{background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-radius:999px;box-shadow:var(--rim),0 6px 18px -10px #16453a59;padding-inline:8px}

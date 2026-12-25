@@ -23,18 +23,29 @@
   let saved={page:0,tried:[]};
   try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.tried))saved={page:Number(v.page)||0,tried:v.tried.filter(x=>typeof x==='string').slice(0,40),done:v.done===true};}catch{}
   const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved));}catch{}};
-  let dialog=null,results={},busy='',seen=0;
+  let dialog=null,results={},busy='',seen=0,walked=0,lenses=[];
+  // Real refraction where the PC can draw it; the helper falls back to frosted glass, or plain, on its own.
+  const lens=(el,options)=>{if(el&&window.TalbyLens)lenses.push(window.TalbyLens.apply(el,options));};
+  const unlens=()=>{lenses.forEach(l=>l.destroy());lenses=[];};
+  const at=i=>({x:40+i*104,y:i%2?20:40});
 
   // A hand-drawn stroke: the same wobble every time, so the page looks drawn once and not jittery.
   const arrow='<svg class="ink-arrow" viewBox="0 0 90 46" aria-hidden="true"><path class="draw" pathLength="1" d="M4 8C24 2 58 6 72 30"/><path class="draw late" pathLength="1" d="M60 27C66 29 70 31 73 33C74 28 76 24 80 20"/></svg>';
   const tick='<svg class="ink-tick" viewBox="0 0 28 24" aria-hidden="true"><path class="draw" pathLength="1" d="M3 13C7 15 9 18 11 21C15 13 20 7 26 3"/></svg>';
   const covered=page=>page.pad?saved.tried.includes('dictate'):page.tries.some(t=>saved.tried.includes(t.say));
 
+  // The turtle walks the route with the reader.
+  function turtle(){const art=document.querySelector('.hero-mascot svg,.mascot svg')?.outerHTML||'';return art.replace('<svg','<svg x="-21" y="-36" width="42" height="32"');}
+  function walk(index){
+    const walker=dialog.querySelector('.walker');if(!walker)return;
+    const place=i=>{const s=at(Math.min(PAGES.length-1,i));walker.style.transform=`translate(${s.x}px,${s.y}px)`;};
+    place(walked);walker.getBoundingClientRect();walker.classList.add('walking');place(index);walked=Math.min(PAGES.length-1,index);
+  }
   // The route doubles as the reader's map of Talby: a stop fills once something on it has really worked.
   function route(index){
-    const stops=PAGES.map((p,i)=>{const x=40+i*104,y=i%2?20:40;return {p,i,x,y};});
+    const stops=PAGES.map((p,i)=>{return {p,i,...at(i)};});
     const line=stops.map((s,i)=>i?`S${s.x-52} ${s.y} ${s.x} ${s.y}`:`M${s.x} ${s.y}`).join('');
-    return `<nav class="guide-map" aria-label="Your Talby map"><svg viewBox="0 0 600 82"><path class="trail" d="${line}"/>${stops.map(s=>`<g class="stop${covered(s.p)?' filled':''}${s.i===index?' here':''}" data-page="${s.i}" role="button" tabindex="0" aria-label="${s.p.stop}${covered(s.p)?', tried':''}" ${s.i===index?'aria-current="step"':''}><circle cx="${s.x}" cy="${s.y}" r="11"/><text x="${s.x}" y="${s.y+28}" text-anchor="middle">${s.p.stop}</text></g>`).join('')}</svg></nav>`;
+    return `<nav class="guide-map" aria-label="Your Talby map"><svg viewBox="0 -20 600 102"><path class="trail" d="${line}"/>${stops.map(s=>`<g class="stop${covered(s.p)?' filled':''}${s.i===index?' here':''}" data-page="${s.i}" role="button" tabindex="0" aria-label="${s.p.stop}${covered(s.p)?', tried':''}" ${s.i===index?'aria-current="step"':''}><circle cx="${s.x}" cy="${s.y}" r="11"/><text x="${s.x}" y="${s.y+28}" text-anchor="middle">${s.p.stop}</text></g>`).join('')}<g class="walker" aria-hidden="true">${turtle()}</g></svg></nav>`;
   }
   function tryRow(t,i){
     const got=results[t.say],done=saved.tried.includes(t.say);
@@ -58,15 +69,17 @@
     if(!dialog)return;
     const index=Math.max(0,Math.min(PAGES.length,saved.page)),last=index===PAGES.length;
     dialog.innerHTML=`<button type="button" class="guide-close" aria-label="Close the guide">×</button>
-      <div class="guide-turtle" aria-hidden="true">${document.querySelector('.hero-mascot,.mascot')?.innerHTML||''}</div>
       <div class="guide-sheet">${page(index)}</div>
       ${route(index)}
       <footer><button type="button" id="guide-back" ${index?'':'disabled'}>Back</button><button type="button" class="guide-primary" id="guide-next">${last?'Finish':index===PAGES.length-1?'See my card':'Next'}</button></footer>`;
+    walk(index);unlens();
     if(focus)dialog.querySelector('#guide-title')?.focus();
   }
   function go(index){
+    if(dialog)dialog.dataset.turn=index<saved.page?'back':'on';
     if(index>PAGES.length){saved.done=true;saved.page=0;keep();close();return;}
     saved.page=Math.max(0,index);keep();render(true);
+    const sheet=dialog.querySelector('.guide-sheet');sheet?.classList.add('turning');
   }
   async function run(say,key=say){
     if(busy||!say)return;
@@ -93,11 +106,12 @@
     const right=cx<innerWidth/2,above=cy>innerHeight/2;
     const tx=cx+(right?1:-1)*Math.min(150,innerWidth/3),ty=cy+(above?-1:1)*110;
     const sx=cx+(right?1:-1)*rx*.7,sy=cy+(above?-1:1)*(ry+8);
-    layer.innerHTML=`<svg aria-hidden="true"><path class="draw" pathLength="1" d="M${cx-rx} ${cy}C${cx-rx} ${cy-ry*1.35} ${cx+rx} ${cy-ry*1.3} ${cx+rx} ${cy-2}C${cx+rx} ${cy+ry*1.3} ${cx-rx*.9} ${cy+ry*1.35} ${cx-rx-4} ${cy+6}"/><path class="draw late" pathLength="1" d="M${tx} ${ty}Q${tx} ${sy} ${sx} ${sy}"/><path class="draw late" pathLength="1" d="M${sx+(right?12:-12)} ${sy-9}L${sx} ${sy}L${sx+(right?12:-12)} ${sy+9}"/><text x="${tx}" y="${ty+(above?-12:30)}" text-anchor="middle">${esc(spot.note)}</text></svg><span>Back to the guide</span>`;
-    const back=()=>{layer.remove();removeEventListener('keydown',key,true);dialog.showModal();render(true);};
+    layer.innerHTML=`<svg aria-hidden="true"><path class="draw" pathLength="1" d="M${cx-rx} ${cy}C${cx-rx} ${cy-ry*1.35} ${cx+rx} ${cy-ry*1.3} ${cx+rx} ${cy-2}C${cx+rx} ${cy+ry*1.3} ${cx-rx*.9} ${cy+ry*1.35} ${cx-rx-4} ${cy+6}"/><path class="draw late" pathLength="1" d="M${tx} ${ty}Q${tx} ${sy} ${sx} ${sy}"/><path class="draw late" pathLength="1" d="M${sx+(right?12:-12)} ${sy-9}L${sx} ${sy}L${sx+(right?12:-12)} ${sy+9}"/><text x="${tx}" y="${ty+(above?-12:30)}" text-anchor="middle">${esc(spot.note)}</text></svg><i class="guide-lens"></i><span>Back to the guide</span>`;
+    const glass=layer.querySelector('.guide-lens');Object.assign(glass.style,{left:(cx-rx+4)+'px',top:(cy-ry+4)+'px',width:(rx*2-8)+'px',height:(ry*2-8)+'px'});
+    const back=()=>{unlens();layer.remove();removeEventListener('keydown',key,true);dialog.showModal();render(true);};
     const key=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();back();}};
     layer.onclick=back;addEventListener('keydown',key,true);
-    document.body.append(layer);layer.focus();
+    document.body.append(layer);layer.focus();unlens();lens(glass,{radius:ry-4,bezel:16,refraction:18,blur:0});lens(layer.querySelector('span'),{radius:22,bezel:14,refraction:14});
   }
   function build(){
     dialog=document.createElement('dialog');dialog.id='talby-guide';dialog.setAttribute('aria-labelledby','guide-title');
