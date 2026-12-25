@@ -328,7 +328,19 @@ const unpause=said=>said.replace(DOTS,' ').replace(/,(?= dot (?:com|org|net|gr)\
 const LEAD_PAUSE=/^(\s*(?:(?:hey |ok |okay )?talby[,:]? )?(?:remind me(?: to)?|search(?: youtube| google)?(?: for)?|play|type))(?:\s*(?:,|\.{2,}|…))+(?=\s)/i;
 // A question back is more use than a shrug.
 const heardAs=intent=>!UNSURE.has(intent.type)?2:intent.type==='clarify'?1:0;
+// Everyday ways of asking for things this PC already does (CAT-A593).
+function everyday(text){
+  const t=String(text).replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().replace(/[.!?]+$/,'').toLowerCase();
+  if(/^(?:dim (?:everything|it all|the lights)(?:,? .*)?|my eyes (?:hurt|are (?:tired|burning)))$/.test(t))return {type:'system',control:'brightness-down'};
+  let m=/^what (?:did i|have i) download(?:ed)? (?:this (?:morning|afternoon|evening)|today|tonight)$/.test(t);
+  if(m)return {type:'files',op:'recent',folder:'downloads',days:0};
+  if(/^(?:where(?:'s| is) |find )?(?:the |that )?(?:file|document|thing) i was (?:working on|editing) (?:last week|yesterday|the other day|earlier)$/.test(t))return {type:'files',op:'recent',days:7};
+  m=/^(?:play|put on) (?:me )?(?:something|some music|music) (?:for (studying|working|sleeping|reading|cooking|the gym|focus)|(relaxing|calm|chill|upbeat|happy))$/.exec(t);
+  if(m)return {type:'search',site:'youtube',query:`${m[1]||m[2]} music`};
+  return null;
+}
 function interpretRequest(text,options={}){
+  if(typeof text==='string'&&!options.preparedPlan&&text.length<=120){const plain=everyday(text);if(plain)return plain;}
   if(typeof text==='string'&&!options.preparedPlan)text=text.replace(LEAD_PAUSE,'$1');
   const got=interpretWords(text,options);
   if(typeof text!=='string'||options.preparedPlan||text.length>200)return got;
