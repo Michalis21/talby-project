@@ -403,10 +403,13 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   if(typeof text==='string'&&text.length<=120&&intent&&['ai','blocked','clarify'].includes(intent.type)&&isGame(text))return text.trim();
   // “Show me how to … here” is otherwise a search for one control of that name, which a whole task never is.
   const shown=intent&&(['ai','blocked'].includes(intent.type)||intent.type==='numbers'&&intent.op==='find')?parseShow(text):null;if(shown)return shown;
-  if(typeof text!=='string'||text.length>300||/[\r\n]/.test(text)||!intent||!['ai','blocked'].includes(intent.type))return null;
+  if(typeof text!=='string'||text.length>300||/[\r\n]/.test(text)||!intent||!['ai','blocked'].includes(intent.type)&&!(smart&&intent.type==='clarify'&&/^(?:please )?rename this (?:folder|file) to \S/i.test(text.trim())))return null;
   // A question about the thing in front, or a whole page to be translated, needs the screen: the planner reads it (CAT-A548).
   if(smart&&intent.type==='ai'&&ON_SCREEN.test(fold(text)))return text.trim();
   const forced=FORCED.exec(text);if(forced)return forced[1].trim();
+  // Sending to someone, several things in a row, and “this folder” are work on the screen, not chat (CAT-A553).
+  const s0=fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
+  if(smart&&!/^(?:how|what|why|can i|should i)\b/i.test(s0)&&(/^(?:please )?send\b.*\b(?:e-?mail|message|text)\b.*\bto\b/.test(s0)||/^(?:please )?(?:search|look up|find|play)\b.+\b(?:and then|then|after that)\b.+/.test(s0)&&!/:\s+\S/.test(text)))return text.trim();
   const s=fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
   // Words after a colon, or words to be turned into something, are for the AI to write. Files are never handed over in bulk.
   if(smart&&intent?.type==='blocked'&&intent.reason==='unsupported-action'&&!/^(?:delete|remove|clear|wipe|erase)\b.*\b(?:all|every)\b/.test(s))return text.trim();

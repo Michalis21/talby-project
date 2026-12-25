@@ -9,6 +9,11 @@ const PLAIN=/^(?:please )?(play|watch|open|put on) (.+?)/i;
 const THEN=/,?(?: and| then| after that)+ /i;
 const SPLIT=/split (?:my |the )?screen(?: in (?:two|half|2))?(?:,? and)? (?:on )?the other(?: (?:side|half|one|screen|window))?(?: of (?:it|the screen))? (play|watch|open|put(?: on)?|show|search(?: for)?) (.+)$/i;
 const SIDES=/^(?:please )?(play|watch|open|put on) (.+?) on (?:one side|the left(?: side)?) and (?:(play|watch|open) )?(.+?) on (?:the other(?: side)?|the right(?: side)?)$/i;
+// “Put X on one screen and Y on the other”, “open two youtube videos side by side, X and Y”, “open gmail and youtube side by side”.
+const PUT=/^(?:please )?put (.+?) on one (?:screen|side|half)(?: of (?:the|my) screen)? and (.+?) on the other(?: (?:screen|side|half|one))?$/i;
+const TWO=/^(?:please )?(?:open|play|put|show) (?:two )?(?:youtube )?videos? side by side[,:]? (?:of )?(.+?) and (.+)$/i;
+const PAIR=/^(?:please )?(?:open|put|show) (.+?) and (.+?) side by side$/i;
+const SITE_NAMES=/^(?:youtube|gmail|google(?: (?:docs|drive|maps|calendar))?|netflix|spotify|discord|whatsapp(?: web)?|facebook|instagram|reddit|twitter|x|twitch|wikipedia|chatgpt|claude|amazon|linkedin|outlook)$/i;
 const tidy=q=>q.replace(/[.!?]+$/,'').replace(/^(?:a |the )?video (?:of|by) /i,'').trim();
 const side=(verb,q)=>({how:/^(?:play|watch|put)/i.test(verb)?'video':'page',what:tidy(q)});
 
@@ -16,6 +21,9 @@ function parse(text){
   if(typeof text!=='string'||text.length>200||/[\r\n]/.test(text))return null;
   const s=text.trim().replace(HEAD,'').replace(/[.!?]+$/,'');
   const both=SIDES.exec(s);if(both)return {left:side(both[1],both[2]),right:side(both[3]||both[1],both[4])};
+  const put=PUT.exec(s)||TWO.exec(s);if(put)return {left:side('play',put[1]),right:side('play',put[2])};
+  // Two windows already open are arranged by the window rules, so only known websites count here.
+  const sites=PAIR.exec(s);if(sites&&SITE_NAMES.test(sites[1])&&SITE_NAMES.test(sites[2]))return {left:side('open',sites[1]),right:side('open',sites[2])};
   const split=SPLIT.exec(s);if(!split)return null;
   const before=s.slice(0,split.index),join=before.match(new RegExp(THEN.source+'$','i'));if(!join)return null;
   const first=before.slice(0,join.index),found=SEARCHED.exec(first),plain=!found&&new RegExp(PLAIN.source+'$','i').exec(first);

@@ -20,3 +20,10 @@ test('two new windows are placed, and a failure still says how',async()=>{
   const none=await side.open({...deps,exe:null});assert.match(none.message,/Windows \+ Left/);
   assert.match(side.url(pair.left,t=>interpretRequest(t,{messages:[]})),/youtube/);
 });
+
+test('everyday wordings reach the right place',()=>{
+  const {route}=require('../scripts/try-sentences.cjs');
+  for(const s of ['put krillion on one screen and airrack on the other','open two youtube videos side by side, airrack and krillion','open gmail and youtube side by side'])assert.match(route(s),/side by side/,s);
+  for(const s of ['send an email to George saying the meeting moved to 5','search airrack and play the first video and then full screen it','rename this folder to holidays'])assert.match(route(s),/^CLOUD ACTION/,s);
+  assert.doesNotMatch(route('find the biggest files on my computer'),/app-search/);
+});
