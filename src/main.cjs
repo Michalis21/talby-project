@@ -851,6 +851,13 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const steps=require('./core/learned-moves.cjs').chain(db.settings.learnedMoves,text);
       if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
+      // Two things on two halves of the screen needs no AI (CAT-A552).
+      const sides=require('./core/side-by-side.cjs'),pair=sides.parse(text);
+      if(pair&&['ai','clarify','blocked'].includes(intent.type)&&permissions.policies.search!=='blocked'){runtime.set('executing','Putting them side by side…');
+        const reply=await sides.open({pair,signal,urls:[pair.left,pair.right].filter(Boolean).map(p=>sides.url(p,w=>interpretRequest(w,{messages:[]}))),exe:process.platform==='win32'&&!smokeMode?sides.findBrowser():null,
+          start:(exe,args)=>{require('node:child_process').spawn(exe,args,{detached:true,stdio:'ignore'}).unref();},openExternal:async u=>{if(!smokeMode)await shell.openExternal(u);},
+          host:systemHost,talbyPid:process.pid,wait:ms=>new Promise(r=>setTimeout(r,ms))});
+        traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const mine=require('./core/learned-moves.cjs').named(db.settings.learnedMoves,text);
       const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{smart:freeCloud?.usable()===true||ownUp(),writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
       const maybe=!goal&&intent.type==='ai'&&!writingRequest(text)&&(freeCloud?.usable()===true||ownUp())&&db.settings.cloudActions===true&&require('./core/cloud-actions.cjs').mayBeTask(text);
@@ -859,7 +866,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         persistField('settings',{...db.settings,taskPairs:habit.pairs});if(habit.offer)reply.message+=`\n\n_You often do “${habit.offer[0]}” and then “${habit.offer[1]}”. Say “${habit.offer[0]}, then ${habit.offer[1]}” to do both at once._`;}
       if(reply){tallyAs=reply.used||null;delete reply.used;if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
     }
-    if(intent.type==='blocked')throw Object.assign(new Error(intent.message+(process.platform==='win32'&&freeCloud?.snapshot().connected===false&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&db.settings.cloudActions!==false&&require('./core/cloud-actions.cjs').cloudGoal(text,intent)?' Turning on Talby’s on-device AI lets me work out the steps in the app in front.':'')),{reason:intent.reason,notStarted:true});
+    if(intent.type==='blocked')throw Object.assign(new Error(intent.message+(process.platform==='win32'&&freeCloud?.snapshot().connected===false&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&db.settings.cloudActions!==false&&require('./core/cloud-actions.cjs').cloudGoal(text,intent)?' Turning on Talby’s on-device AI lets me work out the steps in the app in front.':'')+(['unsupported-action','incomplete-workflow','integration-unavailable'].includes(intent.reason)&&text.length<=120?`\n\nAnother way: say “search the web for how to ${text.trim().replace(/[.!?“”"]+/g,'')}”.`:'')),{reason:intent.reason,notStarted:true});
     if(intent.type==='calculation'){
       if(intent.error)throw Object.assign(new Error(intent.error),{reason:'validation',notStarted:true});
       traceOutcome='answered';
@@ -1360,7 +1367,8 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   if(find&&first.window&&controlGuide.matches(first.items,find).length===1)return null;
   const usable=!cloudOff&&freeCloud?.usable()===true,onDevice=showing&&!usable&&!boosted&&localAI?.installed()===true;if(!usable&&!boosted&&!known&&!onDevice)return null;
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
-  if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()&&!/\bthis (?:window|app|page|screen)\b/i.test(goal)?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
+  const bm=require('./core/blender-make.cjs');
+  if(!first.window&&!waiting&&!ca.namesApp(goal)&&!bm.wants(goal))return goal===text.trim()&&!/\bthis (?:window|app|page|screen)\b/i.test(goal)?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
   // Something that may only be chat (CAT-A535) is never refused, asked about or slowed down on a window it can't use.
   if(maybe&&(!first.window||ca.refusal(first.window)))return null;
   // A private window is refused at once, not after asking for a yes.
@@ -1371,6 +1379,12 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     else{await issueApproval(text,{window:first.window});cloudPause={kind:'consent',request:text,goal,at:Date.now()};return {message:ca.CONSENT,evidence:{state:'unchanged',method:'local-state'}};}
   }
   if(waiting?.kind==='words'&&wentAhead)persistField('settings',{...db.settings,cloudWords:true});
+  const sources=[usable&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},boosted&&{id:'accounts',tier:1,usable:()=>true,act:async(msgs,s,g)=>ownAccounts().act(msgs,g)}].filter(Boolean);
+  // “Make me a … in Blender” is measurements from the AI and Talby's own script, not clicking (CAT-A549). Only the words are sent.
+  if(bm.wants(goal)&&sources.length&&!showing){runtime.set('thinking','Working out the measurements…');
+    const made=await bm.make({request:goal,signal,exe:bm.findBlender(),dir:path.join(app.getPath('userData'),'blender'),ask:async(messages,schema)=>(await aiRouter.act(sources,messages,schema,signal)).reply,
+      start:async(exe,args)=>{if(!smokeMode)require('node:child_process').spawn(exe,args,{detached:true,stdio:'ignore'}).unref();},web:async url=>{if(!smokeMode)await shell.openExternal(url);}});
+    return {used:'cloud',...made};}
   const act=async step=>{const r=await executeLocal(step,signal);if(r?.evidence?.state==='unchanged')throw Object.assign(new Error(r.message||'That did nothing.'),{notStarted:true});return r;};
   // While showing, the person's own mouse is the point, so it never counts as taking over.
   pausableWorkflow=showing?null:{id:taskId,requested:false};syncHandsOff();let result;
@@ -1398,10 +1412,10 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
       ask:async(messages,schema)=>{
         // The person's own free AI first; when only showing, the model on this PC can stand in, since nothing gets pressed.
-        const sources=[usable&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},boosted&&{id:'accounts',tier:1,usable:()=>true,act:async(msgs,s,g)=>ownAccounts().act(msgs,g)},showing&&localAI?.installed()&&{id:'pc',tier:2,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}].filter(Boolean);
-        if(!sources.length)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});
+        const all=[...sources,showing&&localAI?.installed()&&{id:'pc',tier:2,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}].filter(Boolean);
+        if(!all.length)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});
         const early=onDevice?null:await planAhead?.take(messages,signal);if(early)return early;
-        return (await aiRouter.act(sources,messages,schema,signal)).reply;}});
+        return (await aiRouter.act(all,messages,schema,signal)).reply;}});
   }finally{if(showing)hideNumbers();if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
   if(result.run.moves.length||['question','answered'].includes(result.state))cloudRecent={chat:db.active,at:Date.now(),line:`they asked “${goal.slice(0,200)}”. Done then: ${result.run.done.filter(d=>!d.startsWith('(')).slice(-6).join('; ')||'nothing yet'}.`};
   if(result.state==='waiting'){cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
@@ -4137,9 +4151,9 @@ app.whenReady().then(async()=>{
     // The owned-window flow can require two genuine Windows clicks, each with
     // its own 60-second bound. Keep those within an explicit total budget,
     // rather than cancelling a later real AI check because the user waited.
-    const smokeStarted=performance.now(),smokeLimitMs=process.env.TALBY_SMOKE_AI_SUITE==='1'||process.env.TALBY_SMOKE_VOICE_SUITE==='1'?2100000:360000;
+    const smokeStarted=performance.now(),smokeLimitMs=process.env.TALBY_SMOKE_AI_SUITE==='1'||process.env.TALBY_SMOKE_VOICE_SUITE==='1'?2100000:540000;
     const report={version:app.getVersion(),sourceDigest:sourceDigest(__dirname),scope:'Actual isolated-profile Windows app. Picker selections, Chrome peer and Windows Forms targets are explicit owned fixtures; real local I/O, DPAPI, native window APIs, UI controls and optionally installed local language inference run. No human speech or arbitrary-app content automation is established.',timing:{limitMs:smokeLimitMs,scope:'Wall time includes up to two separately bounded 60-second physical Windows activation waits; not a product response-time target.'},checks:[],errors:[],voiceResets:smokeVoiceResets,observations:[]};const assert=(name,passed)=>{report.checks.push({name,passed,elapsedMs:Math.round(performance.now()-smokeStarted)});if(!passed)report.errors.push(name);};
-    let smokeFinished=false;const smokeDeadline=setTimeout(async()=>{if(smokeFinished)return;smokeFinished=true;closing=true;report.errors.push('Native verification exceeded its 360-second deadline, including physical activation waits.');commandAdmission?.abort();runtime.cancel();browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));app.exit(1);},smokeLimitMs);smokeDeadline.unref();
+    let smokeFinished=false;const smokeDeadline=setTimeout(async()=>{if(smokeFinished)return;smokeFinished=true;closing=true;report.errors.push('Native verification exceeded its 540-second deadline, including physical activation waits.');commandAdmission?.abort();runtime.cancel();browserBridge?.dispose();voice?.dispose();localAI?.dispose();globalShortcut.unregisterAll();await desktopBridge?.dispose().catch(()=>{});report.finalSourceDigest=sourceDigest(__dirname);fs.writeFileSync(path.join(app.getPath('userData'),'smoke-report.json'),JSON.stringify(report,null,2));app.exit(1);},smokeLimitMs);smokeDeadline.unref();
     setTimeout(async()=>{try{
       const rendererReady=await main.webContents.executeJavaScript(`window.talby.snapshot().then(value=>value.native===true)`);assert('Native renderer and isolated IPC bridge loaded',bridgeReady&&rendererReady);
       // Proof reel: spoken requests on a recorded desktop, instead of the full check list (TALBY_SMOKE_PROOF_REEL).
@@ -4498,6 +4512,14 @@ app.whenReady().then(async()=>{
                 listen:()=>{const said=[],was=db.settings.readAloud,real=speechEngine.speak;db.settings.readAloud=true;speechEngine.speak=async x=>{said.push(x.text);};return {said,stop:()=>{speechEngine.speak=real;db.settings.readAloud=was;}};},pause:text=>askInPause(text),tap:async name=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid}),b=items.find(i=>i.name===name).bounds;await desktopBridge.clickPoint({x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2),handle:window.handle},{talbyPid:process.pid});},planned:()=>Boolean(planAhead?.pending),swapLocal:fake=>{const real=localAI;localAI=Object.assign(Object.create(real),{installed:()=>true},fake);return ()=>{localAI=real;};},lookError:()=>cloudLookError,pointing:()=>!!numberOverlay,press:async name=>{const {window,items}=await desktopBridge.listFront({talbyPid:process.pid});await desktopBridge.clickRef(items.find(i=>i.name===name).ref,window.handle);},clearSettings:()=>{delete db.settings.cloudActions;db.settings.cloudWords=false;db.settings.cloudPictures=false;db.settings.learnedMoves=[];db.settings.appMap=[];save();}});}
               catch(error){assert('Cloud actions in a real window (CAT-A501) · '+error.message,false);}
               finally{selectedFile=file;db.settings.routeMode=mode;}
+              // Two real browser windows, placed on the two halves (CAT-A552). A throwaway browser profile, so no first-run pages.
+              try{const sides=require('./core/side-by-side.cjs'),exe=sides.findBrowser(),profile=path.join(app.getPath('userData'),'side-check'),mine=[];
+                const reply=await sides.open({pair:{left:{what:'left'},right:{what:'right'}},urls:['data:text/html,<title>Talby left check</title>','data:text/html,<title>Talby right check</title>'],exe,
+                  start:(x,args)=>{require('node:child_process').spawn(x,['--user-data-dir='+profile,'--no-first-run','--no-default-browser-check',...args],{detached:true,stdio:'ignore'}).unref();},
+                  openExternal:async()=>{},host:{available:systemHost?.available,call:async(packet,options)=>{const r=await systemHost.call(packet,options);if(packet.action==='window')mine.push(packet.target);return r;}},talbyPid:process.pid,wait:ms=>new Promise(r=>setTimeout(r,ms))});
+                assert('Two new browser windows are placed side by side (CAT-A552) · '+reply.message,reply.evidence.state==='verified');
+                for(const target of mine)await systemHost.call({action:'window',op:'close',target,talbyPid:process.pid},{timeout:5000}).catch(()=>{});}
+              catch(error){assert('Two new browser windows are placed side by side (CAT-A552) · '+error.message,false);}
               // A closed window leaves nothing in front, and Windows then only brings a fresh app forward.
               try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}
               await command('Open Notepad').catch(()=>{});await new Promise(r=>setTimeout(r,2000));}

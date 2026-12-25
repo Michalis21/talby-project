@@ -56,7 +56,7 @@ async function main(){
   spawnSync(process.execPath,[path.join(root,'scripts','build-window-fixture.cjs'),smokeProfile],{env:{...process.env,TALBY_TEST_WORK:work},stdio:'inherit'});
   started=Date.now();
   const smoke=spawn(exe,['--smoke-test'],{env:{...process.env,TALBY_SMOKE_PROFILE:smokeProfile,TALBY_SMOKE_UNATTENDED:'1',TALBY_TEST_WINDOW_FIXTURE:path.join(smokeProfile,'TalbyWindowFixture.exe')},stdio:'inherit'});
-  const smokeDone=await Promise.race([exited(smoke),wait(420000).then(()=>'timeout')]);
+  const smokeDone=await Promise.race([exited(smoke),wait(600000).then(()=>'timeout')]);
   if(smokeDone==='timeout')smoke.kill();
   report.timings.smokeMs=Date.now()-started;
   let smokeReport=null;try{smokeReport=JSON.parse(fs.readFileSync(path.join(smokeProfile,'smoke-report.json'),'utf8'));}catch{}

@@ -207,7 +207,7 @@ class FreeCloud extends EventEmitter{
     if(!this.models.length)throw new FreeCloudError('unavailable','No free AI model that keeps prompts private is available right now.');
     // Stricter than the on-device engine: no personal preferences and only the conversation text.
     let messages;
-    try{messages=contextMessages(text,history).map((m,i)=>i===0?{role:'system',content:'You are Talby, a helpful assistant. Answer clearly and concisely in the language of the question.'}:m);}
+    try{messages=contextMessages(text,history).map((m,i)=>i===0?{role:'system',content:'You are Talby, a helpful assistant. Answer clearly and concisely in the language of the question. Never stop at saying you can’t: give the closest thing you can do, then the steps for the rest.'}:m);}
     catch{throw new FreeCloudError('too_long','This question is too long for free AI.');}
     const models=this.models.map(m=>m.id);
     this.active=true;let started=false;

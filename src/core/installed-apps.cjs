@@ -12,7 +12,9 @@ function parseAppSearch(text){
   if((m=/^(?:is|are) (.{2,60}?) installed(?: on (?:my|this) (?:computer|pc|laptop))?$/i.exec(t))||(m=/^do i have (.{2,60}?) installed(?: on (?:my|this) (?:computer|pc|laptop))?$/i.exec(t))||
      (m=/^(?:find|search for|look for|locate) (?:the )?(?:app |application |program )?(.{2,60}?) (?:on|in) (?:my|this) (?:computer|pc|laptop)$/i.exec(t))||(m=/^(?:find|search for) (?:the )?(?:installed )?(?:app|application|program)s? (?:called |named )?(.{2,60})$/i.exec(t))||
      (m=/^(?:εχω|ειναι) (?:εγκατεστημενο |εγκατεστημενη )?(?:το |την |τον )?(.{2,60}?) (?:εγκατεστημενο|εγκατεστημενη|στον υπολογιστη)(?: μου)?$/i.exec(t.normalize('NFD').replace(/[̀-ͯ]/g,'')))||(m=/^εχω εγκατεστημενο (?:το |την |τον )?(.{2,60})$/i.exec(t.normalize('NFD').replace(/[\u0300-\u036f]/g,'')))||(m=/^βρες (?:το |την |τον )?(.{2,60}?) στον υπολογιστη(?: μου)?$/i.exec(t.normalize('NFD').replace(/[̀-ͯ]/g,''))))
-    return {type:'app-search',query:m[1].replace(/^(?:the|an?|το|την|τον)\s+/i,'').trim()};
+    // “Find the biggest files on my computer” is about files, not an app.
+    if(/\b(?:files?|folders?|photos?|pictures?|documents?|videos?)\b/i.test(m[1]))return null;
+    else return {type:'app-search',query:m[1].replace(/^(?:the|an?|το|την|τον)\s+/i,'').trim()};
   // Bare "Do I have Notepad?" asks about an app only when the name isn't an everyday noun.
   if((m=/^do i (?:have|got) ([A-Za-z][\w .+-]{1,40}?)(?: (?:on|in) (?:my|this) (?:computer|pc|laptop))?$/i.exec(t))&&!/^(?:any|some|a|an|the|my|to|time|plans?|homework|work|emails?|mail|messages?|events?|meetings?|appointments?|tasks?|reminders?|timers?|notes?|class(?:es)?|money|enough|anything|something|nothing|school|lunch|dinner|fever|covid|cancer|access|permission|internet|wifi|battery|space|storage|updates?|it|this|that|them|these|those|you|kids|children|doctor|dentist|exams?|tests?|tomorrow|today)\b/i.test(m[1]))
     return {type:'app-search',query:m[1].trim()};

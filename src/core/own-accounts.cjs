@@ -6,8 +6,8 @@ const PROVIDERS=Object.freeze({
   mistral:{name:'Mistral',base:'https://api.mistral.ai/v1',page:'https://console.mistral.ai/api-keys',key:/^[A-Za-z0-9]{32}$/,pickup:false,models:['mistral-small-latest'],eyes:[],note:'Turn training off in your Mistral privacy settings.'},
 });
 const fail=(message,code)=>Object.assign(new Error(message),{code});
-function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{}}){
-  let keys={},turn=0;const resting=new Map();
+function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs=2500}){
+  let keys={},turn=0;const resting=new Map(),pace=new Map();
   const save=async()=>{await store.write(Object.keys(keys).length?JSON.stringify(keys):'');changed();};
   const snapshot=()=>Object.entries(PROVIDERS).map(([id,p])=>({id,name:p.name,connected:Boolean(keys[id]),note:p.note||''}));
   return {
@@ -25,20 +25,39 @@ function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{}}){
     },
     async remove(id){delete keys[id];await save();return snapshot();},
     // Each model takes a turn, so no one allowance runs out first. One that is full rests; a refused key is forgotten.
+    // A model that is clearly slower goes later, and a reply that is slow to come is raced against the next one (CAT-A554).
     async act(messages,signal,{picture=false}={}){
       const all=Object.keys(keys).flatMap(id=>PROVIDERS[id][picture?'eyes':'models'].map(model=>({id,model,base:PROVIDERS[id].base})));
       const awake=all.filter(x=>(resting.get(x.id+x.model)||0)<=now()),first=turn++;
-      for(let i=0;i<Math.min(4,awake.length);i++){
-        const x=awake[(first+i)%awake.length];if(!keys[x.id])continue;
+      const took=x=>pace.get(x.id+x.model)||0,best=Math.min(...awake.map(took).filter(Boolean)),slow=x=>took(x)>best*2?1:0;
+      const queue=awake.map((_,i)=>awake[(first+i)%awake.length]).sort((x,y)=>slow(x)-slow(y)).slice(0,4);
+      const running=new AbortController();
+      const one=async x=>{
+        if(!keys[x.id])return '';
+        const started=now();
         try{
           const r=await fetcher(x.base+'/chat/completions',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+keys[x.id]},
-            body:JSON.stringify({model:x.model,temperature:0,max_tokens:1500,messages,response_format:{type:'json_object'},...(x.id!=='groq'?{}:x.model.includes('gpt-oss')?{reasoning_effort:'low'}:x.model.startsWith('qwen/')?{reasoning_effort:'none'}:{})}),signal:AbortSignal.any([signal||new AbortController().signal,AbortSignal.timeout(20000)])});
-          if(r.status===401){delete keys[x.id];await save();continue;}
-          if(!r.ok){const wait=Number(r.headers?.get('retry-after'));resting.set(x.id+x.model,now()+(r.status===429?Math.min(wait>0?wait:60,3600):600)*1000);continue;}
+            body:JSON.stringify({model:x.model,temperature:0,max_tokens:1500,messages,response_format:{type:'json_object'},...(x.id!=='groq'?{}:x.model.includes('gpt-oss')?{reasoning_effort:'low'}:x.model.startsWith('qwen/')?{reasoning_effort:'none'}:{})}),signal:AbortSignal.any([signal||new AbortController().signal,running.signal,AbortSignal.timeout(20000)])});
+          if(r.status===401){delete keys[x.id];await save();return '';}
+          if(!r.ok){const wait=Number(r.headers?.get('retry-after'));resting.set(x.id+x.model,now()+(r.status===429?Math.min(wait>0?wait:60,3600):600)*1000);return '';}
           const text=String((await r.json()).choices?.[0]?.message?.content||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
-          if(text)return text;
-        }catch(error){if(signal?.aborted)throw new Error('Task cancelled.');resting.set(x.id+x.model,now()+60000);}
-      }
+          if(text){const ms=now()-started;pace.set(x.id+x.model,took(x)?Math.round(took(x)*.6+ms*.4):ms);}
+          return text;
+        }catch{if(signal?.aborted)throw new Error('Task cancelled.');if(!running.signal.aborted)resting.set(x.id+x.model,now()+60000);return '';}
+      };
+      const text=await new Promise((resolve,reject)=>{
+        let next=0,live=0,timer=null,done=false;
+        const end=(fn,v)=>{if(done)return;done=true;clearTimeout(timer);running.abort();fn(v);};
+        const start=()=>{
+          clearTimeout(timer);if(done)return;
+          if(next>=queue.length){if(!live)end(resolve,'');return;}
+          const x=queue[next++];live++;
+          one(x).then(v=>{live--;if(v)end(resolve,v);else start();},e=>end(reject,e));
+          if(next<queue.length)timer=setTimeout(start,hedgeMs);
+        };
+        start();
+      });
+      if(text)return text;
       throw fail('Your free AI accounts are busy or used up right now. Say it again in a moment.','unavailable');
     },
   };
