@@ -90,3 +90,12 @@ body.dropping::after{content:'Drop to have Talby read it';position:fixed;inset:1
   html body.nocturne-app .welcome .welcome-say:hover .welcome-say-words{text-decoration:none}
 }
 @media (prefers-reduced-motion:reduce){html body.nocturne-app .welcome .welcome-say{transition:none}html body.nocturne-app .welcome .welcome-say:hover{transform:none}}
+/* Replies: time and Copy share one quiet line under the text, shown when you point at the message. */
+html body.nocturne-app .message.assistant .message-body::after{content:'';flex-basis:100%;order:1;height:0}
+html body.nocturne-app .message.assistant .message-body>:is(.message-route,.message-time,.message-copy){order:2}
+html body.nocturne-app .message.assistant .message-copy{align-self:baseline;margin-top:6px}
+@media (hover:hover){
+  html body.nocturne-app #thread .message .message-time{opacity:0;transition:opacity .2s}
+  html body.nocturne-app #thread .message:is(:hover,:focus-within,:last-of-type) .message-time{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){html body.nocturne-app #thread .message .message-time{transition:none}}
