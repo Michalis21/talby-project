@@ -35,3 +35,10 @@ test('messy spoken wordings',()=>{
   assert.doesNotMatch(route('get me directions to the airport'),/microsoft/);
   for(const s of ['zip the photos folder and email it','i wanna watch the new mr beast video'])assert.match(route(s),/^CLOUD ACTION/,s);
 });
+
+test('a window that moves itself is placed again',async()=>{
+  const {open}=require('../src/core/side-by-side.cjs');let calls=0,handle=0;
+  const reply=await open({pair:{left:{what:'left'},right:{what:'right'}},urls:['a','b'],exe:'chrome',start:async()=>{handle++;},openExternal:async()=>{},wait:async()=>{},talbyPid:1,
+    host:{available:true,call:async packet=>packet.action==='foreground'?{window:{handle,pid:handle,app:'chrome'}}:{verified:++calls>1}}});
+  assert.equal(reply.evidence.state,'verified');assert.equal(calls,3);
+});

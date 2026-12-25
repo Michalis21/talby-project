@@ -64,8 +64,12 @@ async function open({pair,urls,exe,start,openExternal,host,talbyPid,wait,signal,
       if(now&&now.handle!==was&&!used.has(now.handle)&&/^(?:chrome|msedge)$/i.test(now.app))w=now;}
     if(!w)continue;
     used.add(w.handle);
-    const done=await host.call({action:'window',op:half,target:{handle:w.handle,pid:w.pid},talbyPid},{signal}).catch(()=>null);
-    if(done?.verified)placed++;
+    // A browser that has only just opened may move itself after being placed, so placing gets a second go.
+    for(let go=0;go<3;go++){
+      if(go){await wait(400);signal?.throwIfAborted?.();}
+      const done=await host.call({action:'window',op:half,target:{handle:w.handle,pid:w.pid},talbyPid},{signal}).catch(()=>null);
+      if(done?.verified){placed++;break;}
+    }
   }
   return placed===halves.length?{message:halves.length>1?`${names} are side by side.`:`${names} is on the ${halves[0]}.`,kind:'window',evidence:{state:'verified',method:'win32-geometry'}}
     :{message:`I opened ${names}, but couldn’t place ${placed?'one of them':'them'}.${by}`,kind:'window',evidence:{state:'handoff',method:'shell-open'}};
