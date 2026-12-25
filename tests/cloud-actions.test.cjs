@@ -287,3 +287,9 @@ test('a menu letter ends the plan there instead of losing all of it (CAT-A569)',
   const reply=ca.parseReply({steps:[click(1),{do:'key',combo:'alt+v'},{do:'key',combo:'w'},{do:'key',combo:'ctrl+s'}],finished:true,expect:'x',say:''},3);
   assert.deepEqual(reply.steps,[{do:'click',n:1},{do:'key',combo:'alt+v'}]);assert.equal(reply.finished,false);
 });
+
+test('arrow keys are not pressed blind into a menu that just opened (CAT-A570)',async()=>{
+  const {state,deps}=desk({controls:['New','View'],on:{New:s=>{s.controls=['New','View','Folder','Shortcut'];}}});
+  await ca.runCloudAction({goal:'make a folder',ask:model({steps:[click(1),{do:'key',combo:'down'},{do:'key',combo:'enter'}],finished:true,expect:'x'},{}),...deps});
+  assert.deepEqual(state.did,['click New']);
+});
