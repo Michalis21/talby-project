@@ -1362,7 +1362,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   // Any wording of a taught task (CAT-A564): the rules found nothing, so an AI is asked which one this is, and asked again
   // whether it is exactly that. Both must agree. What then works is remembered and never asked about again.
   let judged=null;
-  if(!known&&!waiting&&!mine&&first.window&&!ca.isGame(goal)&&!ca.parseShow(goal)&&!ca.refusal(first.window)){
+  if(!known&&!waiting&&!mine&&!showing&&first.window&&!ca.isGame(goal)&&!ca.refusal(first.window)){
     const online=db.settings.cloudActions===true&&!cloudOff;
     const judges=[...cloudSources(online&&freeCloud?.usable()===true,online&&ownUp()),...(localAI?.installed()===true?[{id:'pc',tier:2,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}]:[])];
     const match=require('./core/taught-match.cjs'),mineHere=judges.length?moves.choices(db.settings.learnedMoves,first.window.app,goal):[];
@@ -1373,7 +1373,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
       runtime.set('thinking','Checking what you’ve taught me…');
       const limit=AbortSignal.any([signal,AbortSignal.timeout(judges.some(j=>j.id!=='pc')?4000:8000)]);
       // The plan for a new task is asked for at the same time, so checking never makes a new task wait (CAT-A565).
-      const cloud=judges.filter(j=>j.id!=='pc'),early=Boolean(cloud.length&&planAhead&&!planAhead.pending&&db.settings.cloudActions===true&&freeCloud?.usable()===true&&freeCloud.snapshot().remaining>10);
+      const cloud=judges.filter(j=>j.id!=='pc'),early=Boolean(!maybe&&cloud.length&&planAhead&&!planAhead.pending&&db.settings.cloudActions===true&&freeCloud?.usable()===true&&freeCloud.snapshot().remaining>10);
       if(early){const messages=ca.buildMessages(goal,{window:first.window,items:ca.fit(first.items,ca.LIMITS.controls)},[],false,require('./core/app-map.cjs').hints(fullMap(),first.window.app,goal),true,justBefore());
         planAhead.start(messages,stop=>aiRouter.act(cloud,messages,ca.SCHEMA,stop).then(got=>got.reply));}
       let sentOut=false;

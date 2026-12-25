@@ -1,6 +1,6 @@
 'use strict';
 // The question “which taught task is this?” (CAT-A564) is answered “none” and is not one of the requests counted below.
-const matching=messages=>String(messages[0]?.content).startsWith('You match a new request'),NO_MATCH='{"n":0,"value":""}';
+const matching=messages=>/^(?:You match a new request|A person asked for something\. Talby is about)/.test(String(messages[0]?.content)),NO_MATCH='{"n":0,"value":"","same":false}';
 // Real Windows proof for cloud actions (CAT-A501, CAT-A502). A small window of its own, built here with Windows' own compiler, is worked
 // through the real helper: real control names, real presses, and the result read back by the window itself. Only the AI's reply is
 // written here (no account and no paid credit in CI), so this proves the hands, the checks and the privacy, not how clever a model is.
