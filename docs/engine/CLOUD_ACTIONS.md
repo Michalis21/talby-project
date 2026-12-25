@@ -158,3 +158,9 @@ The rebuilt Windows helper reads a window's controls in one cached UI Automation
 ## CAT-A548: the sentence tester
 
 `node scripts/try-sentences.cjs "…"` shows which part takes each sentence: on this PC, cloud action or answer. Its first run sent "who sent this email" and "translate this page" to chat, and "get rid of these pop ups" to uninstalling; all three are fixed.
+
+## CAT-A549 and A550: make it in Blender
+
+"Make me a … in Blender" asks the AI for solid parts in millimetres, which Talby's own fixed script (`src/core/blender-build.py`) builds. No AI-written code runs. The script was checked with Blender 5.3's Python module on a hand-written phone case spec (watertight). Not yet tried: a real AI's measurements, or Blender on a PC.
+
+Without Blender installed, Talby says it has no browser version, opens Tinkercad and lists the shapes and sizes. The planner is also told to use a website when an app is missing, and to stop at any sign-in.

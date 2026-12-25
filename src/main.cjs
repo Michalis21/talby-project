@@ -1360,7 +1360,8 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   if(find&&first.window&&controlGuide.matches(first.items,find).length===1)return null;
   const usable=!cloudOff&&freeCloud?.usable()===true,onDevice=showing&&!usable&&!boosted&&localAI?.installed()===true;if(!usable&&!boosted&&!known&&!onDevice)return null;
   // Typed in Talby itself, no app is in front: only a request that names its app can still be done (it is opened first).
-  if(!first.window&&!waiting&&!ca.namesApp(goal))return goal===text.trim()&&!/\bthis (?:window|app|page|screen)\b/i.test(goal)?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
+  const bm=require('./core/blender-make.cjs');
+  if(!first.window&&!waiting&&!ca.namesApp(goal)&&!bm.wants(goal))return goal===text.trim()&&!/\bthis (?:window|app|page|screen)\b/i.test(goal)?null:{message:'I can’t see an app in front. Click into the one you mean, then say it again by voice.',evidence:{state:'unchanged',method:'uia-read'}};
   // Something that may only be chat (CAT-A535) is never refused, asked about or slowed down on a window it can't use.
   if(maybe&&(!first.window||ca.refusal(first.window)))return null;
   // A private window is refused at once, not after asking for a yes.
@@ -1371,6 +1372,12 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     else{await issueApproval(text,{window:first.window});cloudPause={kind:'consent',request:text,goal,at:Date.now()};return {message:ca.CONSENT,evidence:{state:'unchanged',method:'local-state'}};}
   }
   if(waiting?.kind==='words'&&wentAhead)persistField('settings',{...db.settings,cloudWords:true});
+  const sources=[usable&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},boosted&&{id:'accounts',tier:1,usable:()=>true,act:async(msgs,s,g)=>ownAccounts().act(msgs,g)}].filter(Boolean);
+  // “Make me a … in Blender” is measurements from the AI and Talby's own script, not clicking (CAT-A549). Only the words are sent.
+  if(bm.wants(goal)&&sources.length&&!showing){runtime.set('thinking','Working out the measurements…');
+    const made=await bm.make({request:goal,signal,exe:bm.findBlender(),dir:path.join(app.getPath('userData'),'blender'),ask:async(messages,schema)=>(await aiRouter.act(sources,messages,schema,signal)).reply,
+      start:async(exe,args)=>{if(!smokeMode)require('node:child_process').spawn(exe,args,{detached:true,stdio:'ignore'}).unref();},web:async url=>{if(!smokeMode)await shell.openExternal(url);}});
+    return {used:'cloud',...made};}
   const act=async step=>{const r=await executeLocal(step,signal);if(r?.evidence?.state==='unchanged')throw Object.assign(new Error(r.message||'That did nothing.'),{notStarted:true});return r;};
   // While showing, the person's own mouse is the point, so it never counts as taking over.
   pausableWorkflow=showing?null:{id:taskId,requested:false};syncHandsOff();let result;
@@ -1398,10 +1405,10 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
       ask:async(messages,schema)=>{
         // The person's own free AI first; when only showing, the model on this PC can stand in, since nothing gets pressed.
-        const sources=[usable&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},boosted&&{id:'accounts',tier:1,usable:()=>true,act:async(msgs,s,g)=>ownAccounts().act(msgs,g)},showing&&localAI?.installed()&&{id:'pc',tier:2,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}].filter(Boolean);
-        if(!sources.length)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});
+        const all=[...sources,showing&&localAI?.installed()&&{id:'pc',tier:2,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}].filter(Boolean);
+        if(!all.length)throw Object.assign(new Error('The steps I remembered didn’t work here, and free AI isn’t available right now.'),{code:'unavailable'});
         const early=onDevice?null:await planAhead?.take(messages,signal);if(early)return early;
-        return (await aiRouter.act(sources,messages,schema,signal)).reply;}});
+        return (await aiRouter.act(all,messages,schema,signal)).reply;}});
   }finally{if(showing)hideNumbers();if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
   if(result.run.moves.length||['question','answered'].includes(result.state))cloudRecent={chat:db.active,at:Date.now(),line:`they asked “${goal.slice(0,200)}”. Done then: ${result.run.done.filter(d=>!d.startsWith('(')).slice(-6).join('; ')||'nothing yet'}.`};
   if(result.state==='waiting'){cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}

@@ -74,4 +74,6 @@ Controller identity; minimum age (Greece sets 15 for consent to online services,
 ## Your own free AI accounts, and shopping (CAT-A533, A534)
 
 - `api.groq.com`, `api.mistral.ai`: only when you have connected your own account there. Your request, the window title and the button names go straight to that service, with your key. No Talby server sees them. `console.groq.com` and `console.mistral.ai` open in your browser to get a key. Keys are stored encrypted on this PC.
+- `www.tinkercad.com`: opened in your browser only when you ask for something in Blender and Blender isn’t installed. Nothing is sent to it by Talby.
+- A “make it in Blender” request: only your words go to the AI, which returns measurements. Talby’s own script builds them.
 - “Find me an affordable …” opens an Amazon search in the browser: `www.amazon.com`, `www.amazon.de` or the country's own Amazon, chosen from the PC's region setting. No location is read.

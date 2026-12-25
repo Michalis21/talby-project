@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const {interpretRequest}=require('../src/core/request-routing.cjs'),ca=require('../src/core/cloud-actions.cjs');
 function route(text){
   const intent=interpretRequest(text,{messages:[]}),goal=ca.cloudGoal(text,intent,{smart:true});
+  if(['ai','blocked'].includes(intent.type)&&require('../src/core/blender-make.cjs').wants(text))return 'BLENDER  measurements from the AI, built by Talby’s own script';
   if(goal)return `CLOUD ACTION  ${goal===text.trim()?'':'→ '+goal}`;
   if(intent.type==='ai')return ca.mayBeTask(text)?'ANSWER, or an action if the planner sees one':'ANSWER';
   if(intent.type==='clarify')return 'ASKS YOU  '+intent.message;
