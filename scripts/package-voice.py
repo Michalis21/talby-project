@@ -20,7 +20,7 @@ if sys.version_info[:2] != (3, 12):
 ignore = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", "tests", "test", "av", "av.libs", "av-*.dist-info",
     # Nothing at run time reads these: the wake word uses a key phrase (no language model), Talby never
     # downloads through hf_xet, and headers and type stubs are for developers.
-    "*.lm.bin", "hf_xet", "hf_xet-*.dist-info", "*.h", "*.hpp", "*.lib", "*.pyi", "*.pxd", "*.pyx")
+    "*.lm.bin", "hf_xet", "hf_xet-*.dist-info", "pip", "pip-*.dist-info", "*.h", "*.hpp", "*.lib", "*.pyi", "*.pxd", "*.pyx")
 dest.mkdir(exist_ok=True)
 # Remove the obsolete codec dependency from previous local builds, only inside this runtime.
 for old in (dest/'Lib/site-packages').glob('av*') if (dest/'Lib/site-packages').exists() else []:
