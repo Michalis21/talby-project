@@ -174,7 +174,7 @@ Without Blender installed, Talby says it has no browser version, opens Tinkercad
 
 ## CAT-A554: less waiting
 
-With your own free accounts, a reply that takes over 2.5 seconds is raced against the next model, and a clearly slower model goes later in the turn. The hedge spends one extra free request only when the first is slow. Window placing checks every 80 ms instead of 250.
+With your own free accounts, a reply that takes over 1.2 seconds (CAT-A596) is raced against the next model, and a clearly slower model goes later in the turn. The hedge spends one extra free request only when the first is slow. Window placing checks every 80 ms instead of 250.
 
 ## CAT-A552: two things side by side
 
