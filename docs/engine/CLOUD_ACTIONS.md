@@ -224,3 +224,7 @@ When the last step is a key press and the window reads the same afterwards, Talb
 ## A menu letter does not lose the plan (CAT-A569)
 
 A bare letter key inside a plan is not pressed. The steps before it run, the rest is dropped, and Talby looks again.
+
+## No blind arrow keys (CAT-A570)
+
+When a press opens something new, planned arrow keys are not sent. Talby looks at what opened and plans again.

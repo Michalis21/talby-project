@@ -206,6 +206,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         if(!item)return {lost:true};}
       // Something opened partway through a plan: the model hasn't seen it, so its next click is a guess. Look and ask again.
       if(run.planned&&run.acted&&unseen(screen.items,run.planned)>=2)return {lost:true};}
+    // Arrow keys into a menu the model has not seen are a guess: it looks first (CAT-A570).
+    if(step.do==='key'&&/^(?:up|down|left|right)$/.test(step.combo)&&run.planned&&run.acted&&unseen(screen.items,run.planned)>=2)return {lost:true};
     if(step.do==='drag'){const target=sameControl(screen.items,step.wantTo);if(!target)return {lost:true};step={...step,target};}
     // Nothing is pressed while something loads; the next look sees what has appeared.
     if(step.do==='wait'){say('Waiting for it to load…');await wait(settle*12,signal);run.done.push(describe(step,item));run.moves.push({do:'wait'});return {};}
