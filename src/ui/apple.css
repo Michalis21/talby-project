@@ -108,3 +108,6 @@ html:root body.nocturne-app.calm #modal #settings-section-0{position:absolute;wi
   html body.nocturne-app .welcome .welcome-hint{display:none}
   html body.nocturne-app .welcome #welcome-line{font-size:calc(13px + var(--refine-step));color:var(--refine-quiet);text-align:center}
 }
+/* No decorative dots: the title and the resting privacy line stand on their own. */
+html body.nocturne-app .welcome #welcome-say-title::before{content:none}
+html body.nocturne-app .intelligence-chip[data-place=idle] .place-dot{display:none}
