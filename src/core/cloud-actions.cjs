@@ -48,7 +48,7 @@ Steps, at most ${LIMITS.batch}, run in order:
 {"do":"scroll","direction":"down"}
 {"do":"open","name":"Notepad"} opens an app or a well-known website
 Plan as many steps as you are sure of in one reply; requests are limited. When a step opens something whose controls you can't see yet, stop there and set "finished" to false.
-Set "finished" to true when the request is complete after these steps. "expect" is then a short word or phrase that will be visible on the screen as proof, else "".
+To get something off the screen, minimise it; close only when asked to close. Set "finished" to true when the request is complete after these steps. "expect" is then a short word or phrase that will be visible on the screen as proof, else "".
 What you need is often not in the list yet. It may be inside another control (Menu, More, View, Settings, Preferences, a profile button): press that one and you will be shown what is inside. It may be further down: scroll. Shortcuts work even when no control shows them (ctrl+plus zooms in, ctrl+f finds, ctrl+p prints).
 Never guess the number of a control that will only appear after a step.
 If it can't be done here (the window is clearly the wrong kind of app), reply with no steps, "finished" false and the reason in "say". "say" is one short plain sentence for the person.
@@ -61,7 +61,7 @@ const looksLikeDoing=goal=>DOING.test(fold(goal));
 const SHOW_ME='I’d do this one best after you show me. Say watch me, do it once, and from then on I do it with no AI. Or connect a free AI account in Settings and just ask again.';
 // Words alone can't tell “my eyes are dying” from chat, so with a capable model connected the model decides (CAT-A535).
 // Questions the person can't or shouldn't answer: the list's own numbers, or asking them to do the step (CAT-A540).
-const OWN_WORK=/\b(?:control|item|element|button|checkbox|option)(?: \w+)? number\b|\bnumber (?:is|of|for) (?:the )?[^?]{0,40}\b(?:button|checkbox|option|menu|control|item)\b|\b(?:could|can|would) you (?:please )?(?:click|scroll|open|check|press)\b|\bwhich (?:app|window|program)\b|\bwhich number is\b|\bnot listed\b/i;
+const OWN_WORK=/\b(?:control|item|element|button|checkbox|option)(?: \w+)? number\b|\bnumber (?:is|of|for) (?:the )?[^?]{0,40}\b(?:button|checkbox|option|menu|control|item)\b|\b(?:could|can|would) you (?:please )?(?:click|scroll|open|check|press)\b|\bwhich (?:app|window|program)\b|\bwhich number is\b|\bnot listed\b|\bcontrol \d+\b/i;
 // A long list must not crowd the buttons out of what the planner sees (CAT-A545): rows give way first.
 function fit(items,max){
   if(items.length<=max)return items;
@@ -114,7 +114,8 @@ function parseReply(raw,count){
     // A bare menu letter (“w” after alt+v) is not a key Talby presses. The steps before it still run, then it looks again (CAT-A569).
     if(s.do==='key'&&steps.length&&typeof s.combo==='string'&&/^[a-z0-9]$/i.test(s.combo.trim())){cut=true;break;}
     if(s.do==='drag'){if(![s.n,s.to].every(v=>Number.isInteger(v)&&v>=1&&v<=count)||s.n===s.to)return null;steps.push({do:'drag',n:s.n,to:s.to});}
-    else if(onControl(s)){if(!Number.isInteger(s.n)||s.n<1||s.n>count)return null;steps.push({do:s.do,n:s.n});}
+    // A number past the list is a guess about the next screen: the steps before it still run (CAT-A573).
+    else if(onControl(s)){if(!Number.isInteger(s.n)||s.n<1||s.n>count){if(!steps.length||!Number.isInteger(s.n)||s.n<1)return null;cut=true;break;}steps.push({do:s.do,n:s.n});}
     else if(s.do==='search'){const text=typeof s.text==='string'?s.text.trim():'';if(!text||text.length>120||/[\x00-\x1f\x7f]/.test(text))return null;steps.push({do:'search',text});}
     else if(s.do==='wait')steps.push({do:'wait'});
     else if(s.do==='type'){
@@ -261,7 +262,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const want=fold(run.expect);if(!want||run.before?.includes(` ${want} `))return false;
     // A slow PC can take seconds to show the result, so the reads spread out to about five; a quick one returns at the first.
     for(const pause of [2,3,5,8,11,0]){screen=await (run.sight?lookWithWords():look());
-      const read=await visible();if(read!==run.still&&read.includes(` ${want} `))return true;
+      const read=await visible();
+      // A menu that just opened offers the words; offering them is not having done it (CAT-A576).
+      const opened=run.seen?namesOf(screen.items).filter(n=>!run.seen.includes(n)):[];
+      if(opened.length>=2&&opened.some(n=>fold(n)===want))return false;
+      if(read!==run.still&&read.includes(` ${want} `))return true;
       if(pause)await wait(settle*pause,signal);}
     return false;
   };
@@ -270,7 +275,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   // A window that is only drawn keeps its own second way: the picture (CAT-A521).
   // It is asked once more, and picks the app or site itself: a search forced on every dead end made it score worse (CAT-A556).
   const another=()=>{
-    if(run.detoured||run.sight||!capable||game||show||local||maybe||run.requests-from.requests>=most.requests)return false;
+    if(run.detoured||/\bhere\b/i.test(goal)||run.sight||!capable||game||show||local||maybe||run.requests-from.requests>=most.requests)return false;
     Object.assign(run,{detoured:true,last:''});
     run.done.push('(Do not stop here. If another app or a website does this job, open it or search for it now. Only if nothing can, reply with no steps.)');
     return true;
@@ -300,9 +305,14 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     };
     // The title bar's own buttons say nothing about what the app can do.
     if(!items.some(i=>!/^(?:minimi[sz]e|maximi[sz]e|restore|close|system|application)$/i.test(i.name.trim()))||game){const out=await blind();if(out)return out;if(out===false)continue;}
+    // The model remembers nothing between asks, so it is told what its last steps did (CAT-A572).
+    const names=namesOf(items);let note=null;
+    if(!game&&run.moves.length>(run.movesAt||0)&&run.names){const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!run.names.includes(fold(i.name))).slice(0,8).map(i=>i.name);
+      note=fresh.length?`(Those steps brought up: ${fresh.map(n=>`“${n.slice(0,30)}”`).join(', ')}.)`:'(Those steps brought up nothing new. If the job is done, say finished; a reload or a save often shows nothing. If not, try a different control, not the same one.)';}
+    run.names=names;run.movesAt=run.moves.length;
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
-    try{const messages=buildMessages(goal,{...screen,items},run.done,game,appMap.hints(map,screen.window?.app,goal),capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};raw=await ask(messages,SCHEMA);}
+    try{const messages=buildMessages(goal,{...screen,items},note?[...run.done,note]:run.done,game,appMap.hints(map,screen.window?.app,goal),capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};raw=await ask(messages,SCHEMA);}
     // The free AI is busy, offline or used up: nothing done so far is hidden, and nothing more is tried.
     catch(error){if(signal?.aborted||!error?.code)throw error;
       return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code,ask:goal});}
@@ -325,7 +335,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(capable&&!reply.steps.length&&reply.finished&&/^answer:/i.test(reply.say.trim()))return end('answered',withProof(reply.say.trim().slice(7).trim(),[screen.window?.title,...screen.items.map(x=>x.name),screen.window?await words(screen.window):'',screen.text]));
     if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
     // Nothing was tried yet and something here may hold what it was looking for: asked to look once, never twice.
-    if(!reply.steps.length&&!reply.finished&&!game&&!run.urged&&!run.done.length&&run.requests-from.requests<most.requests){
+    if(!reply.steps.length&&!reply.finished&&!game&&!run.urged&&!run.moves.length&&run.requests-from.requests<most.requests){
       const openers=openersOf(items);if(openers.length){run.urged=true;run.done.push(`(Before giving up: it may be inside ${openers.map(n=>`“${n}”`).join(' or ')}, or further down. Press one or scroll to see. If this is clearly the wrong kind of app, reply with no steps again.)`);continue;}
     }
     // The model on this PC gives up too early even when asked twice, so Talby looks for itself (CAT-A527): it opens one

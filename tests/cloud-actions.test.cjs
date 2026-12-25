@@ -293,3 +293,14 @@ test('arrow keys are not pressed blind into a menu that just opened (CAT-A570)',
   await ca.runCloudAction({goal:'make a folder',ask:model({steps:[click(1),{do:'key',combo:'down'},{do:'key',combo:'enter'}],finished:true,expect:'x'},{}),...deps});
   assert.deepEqual(state.did,['click New']);
 });
+
+test('the model hears what its steps brought up, and a menu offering the words is not “Done” (CAT-A572, A576)',async()=>{
+  const {state,deps}=desk({controls:['Home','My status'],on:{'My status':s=>{s.controls=['Online','Idle','Do Not Disturb'];},'Do Not Disturb':s=>{s.controls=['Home','My status'];s.texts.push('Do Not Disturb on');}}});
+  const ask=model({steps:[click(2)],finished:true,expect:'Do Not Disturb'},{steps:[click(3)],finished:true,expect:'Do Not Disturb on'});
+  const result=await ca.runCloudAction({goal:'turn on do not disturb',...deps,ask,capable:true});
+  assert.equal(result.state,'done');assert.deepEqual(state.did,['click My status','click Do Not Disturb']);assert.match(ask.seen[1][1].content,/brought up: “Online”/);
+});
+test('a guessed number for the next screen keeps the steps before it (CAT-A573)',()=>{
+  const reply=ca.parseReply({steps:[click(2),click(9)],finished:true,expect:'x',say:''},3);
+  assert.deepEqual(reply.steps,[{do:'click',n:2}]);assert.equal(reply.finished,false);
+});
