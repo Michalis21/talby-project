@@ -176,7 +176,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     wanted={steps:()=>[{do:'open',name:'notepad'}],expect:''};const openedApp=await say('On my screen, get me somewhere to jot this');let there=null;
     for(let i=0;i<40&&!/notepad/i.test(there?.app||'');i++){await wait(200);there=await front().catch(()=>null);}
     const running=/notepad/i.test(String(execFileSync('tasklist',['/fi','imagename eq notepad.exe'],{windowsHide:true})));
-    assert('Cloud actions start an app (CAT-A543) · running '+running+' · front '+(there?.app||'none')+' · '+openedApp.replace(/\s+/g,' ').slice(0,160),running);
+    assert('Cloud actions start an app (CAT-A543) · running '+running+' · front '+(there?.app||'none')+' · '+openedApp.replace(/\s+/g,' ').slice(0,160),running&&/notepad/i.test(there?.app||''));
     try{execFileSync('taskkill',['/im','notepad.exe','/f'],{windowsHide:true,stdio:'ignore'});}catch{}
 
     const count=sent.length,off=await say('Turn off cloud actions');

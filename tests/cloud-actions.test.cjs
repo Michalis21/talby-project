@@ -310,3 +310,18 @@ test('a press that brought nothing is remembered, so another is tried (CAT-A580)
   await ca.runCloudAction({goal:'turn on word wrap',...deps,ask,capable:true});
   assert.match(ask.seen[1][1].content,/Pressed already with nothing to show for it: “Help”/);
 });
+
+test('nothing is typed into a menu that just opened, and hiding minimises (CAT-A582, A583)',async()=>{
+  const menu=desk({controls:['New','View'],on:{New:s=>{s.controls=['New','View','Folder','Shortcut'];}}});
+  await ca.runCloudAction({goal:'make a folder',ask:model({steps:[click(1),{do:'type',text:'Folder'}],finished:true,expect:'x'},{}),...menu.deps});
+  assert.deepEqual(menu.state.did,['click New']);
+  const hide=desk({controls:['Back','Minimize','Close']});
+  await ca.runCloudAction({goal:'my boss is coming, get this off my screen',ask:model({steps:[click(3)],finished:true,expect:''},{}),...hide.deps});
+  assert.deepEqual(hide.state.did,['click Minimize']);
+});
+
+test('every unfinished task ends with something to do next (CAT-A585)',()=>{
+  const stuck=message=>ca.report({state:'stuck',message,requests:0,run:{done:[],moves:[],goal:'sort it'}});
+  for(const m of ['I tried that and nothing changed, so I stopped.','This is taking too long, so I stopped.','The free AI couldn’t plan this one.','That step didn’t work. Nothing was changed.'])assert.match(stuck(m),/watch me/,m);
+  assert.equal((stuck('Click into the app you want first, then say it again by voice.').match(/watch me/g)||[]).length,0);
+});

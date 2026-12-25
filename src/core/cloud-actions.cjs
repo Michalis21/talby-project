@@ -97,6 +97,8 @@ const unseen=(items,known)=>{const had=new Set(known);return new Set(namesOf(ite
 
 // Controls that usually hold more inside. A small model often says a thing can't be done without pressing any of them.
 const OPENER=/^(?:(?:main )?menu|more(?: options| actions)?|see more|view|settings|settings and more|preferences|options|tools|profile|user settings|account|my status)$/i;
+const OPENER_MENU=/^(?:new|file|edit|view|insert|format|tools|sort|menu|options|more(?: options| actions)?)$/i;
+const HIDING=/\b(?:off (?:my|the) screen|out of (?:the )?(?:way|sight)|hide (?:this|it|that)|boss)\b/i;
 const openersOf=items=>items.map(labelOf).filter(n=>OPENER.test(n)).slice(0,4);
 
 // “Make a folder called Holiday” and “rename this to Summer” end in a name box, which a small model opens and then leaves
@@ -211,6 +213,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       if(run.planned&&run.acted&&unseen(screen.items,run.planned)>=2)return {lost:true};}
     // Arrow keys into a menu the model has not seen are a guess: it looks first (CAT-A570).
     if(step.do==='key'&&/^(?:up|down|left|right)$/.test(step.combo)&&run.planned&&run.acted&&unseen(screen.items,run.planned)>=2)return {lost:true};
+    // Nor is anything typed into a menu that just opened and was never looked at (CAT-A582).
+    if(step.do==='type'&&run.planned&&run.moves.at(-1)?.do==='click'&&OPENER_MENU.test(run.moves.at(-1).name||'')&&unseen(screen.items,run.planned)>=2)return {lost:true};
     if(step.do==='drag'){const target=sameControl(screen.items,step.wantTo);if(!target)return {lost:true};step={...step,target};}
     // Nothing is pressed while something loads; the next look sees what has appeared.
     if(step.do==='wait'){say('Waiting for it to load…');await wait(settle*12,signal);run.done.push(describe(step,item));run.moves.push({do:'wait'});return {};}
@@ -227,6 +231,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       waited+=now()-since;run.acted=true;run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
       return {};
     }
+    // Asked to get something out of sight, Talby minimises: closing would lose it (CAT-A583).
+    if(step.do==='click'&&/^close$/i.test(item.name)&&HIDING.test(run.goal)&&!/\b(?:close|quit|exit|shut)\b/i.test(run.goal)){const low=screen.items.find(i=>/^minimi[sz]e$/i.test(i.name));if(low)item=low;}
     const why=needsYes(step,item,{window:screen.window,typed:run.typed,tabbed:run.tabbed,items:screen.items});
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
     say(onControl(step)?`${step.do==='double'?'Double-clicking':step.do==='right'?'Right-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
@@ -310,7 +316,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // The model remembers nothing between asks, so it is told what its last steps did (CAT-A572).
     const names=namesOf(items);let note=null;
     if(!game&&run.moves.length>(run.movesAt||0)&&run.names){const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!run.names.includes(fold(i.name))).slice(0,8).map(i=>i.name);
-      note=fresh.length?`(Those steps brought up: ${fresh.map(n=>`“${n.slice(0,30)}”`).join(', ')}.)`:'(Those steps brought up nothing new. If the job is done, say finished; a reload or a save often shows nothing. If not, try a different control, not the same one.)';
+      note=fresh.length?`(Those steps brought up: ${fresh.map(n=>`“${n.slice(0,30)}”`).join(', ')}. If opening this was the whole request, say finished with no steps.)`:'(Those steps brought up nothing new. If the job is done, say finished; a reload or a save often shows nothing. If not, try a different control, not the same one.)';
       if(!fresh.length)for(const m of run.moves.slice(run.movesAt||0))if(m.do==='click'&&m.name&&!(run.dead||(run.dead=[])).includes(m.name))run.dead.push(m.name);}
     if(run.dead?.length&&!game)note=`${note?note+' ':''}(Pressed already with nothing to show for it: ${run.dead.slice(-4).map(n=>`“${n.slice(0,30)}”`).join(', ')}.)`;
     run.names=names;run.movesAt=run.moves.length;
@@ -400,7 +406,9 @@ function report(result,{remaining=null}={}){
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${safe}${cost}`;
   if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${safe}${cost}`;
   const next=result.state==='stuck'&&result.run.detoured?`\n\nAnother way: say “search the web for ${result.run.goal.slice(0,120)}”, or say watch me and do it once.`:result.reason&&result.ask&&!result.run.local&&!result.run.game?`\n\nAnother way: say “search the web for ${result.ask.slice(0,120)}”.`:'';
-  return `${result.message}${list}${next}${cost}`;
+  // No unfinished task ends without something the person can do next (CAT-A585). Not where a next step is already named.
+  const way=next||(result.state==='stuck'&&!result.run.game&&!/“[^”]+”|watch me|show me|ask again|try (?:it )?(?:in|again)|click into/i.test(result.message)?'\n\nAnother way: say watch me and do it once, and I’ll learn it.':'');
+  return `${result.message}${list}${way}${cost}`;
 }
 const CONSENT='I can work this out with your free AI. It would get your request, the name of this window and the names of its buttons, never a picture and never what’s written in your fields. Say “Go ahead” to allow cloud actions from now on, or “Turn off cloud actions” at any time.';
 function parseCloudActions(text){

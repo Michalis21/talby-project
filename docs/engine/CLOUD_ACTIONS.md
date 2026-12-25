@@ -243,3 +243,13 @@ When a press opens something new, planned arrow keys are not sent. Talby looks a
 - Casual wording is read by what the person wants to end up with; “this” is what is open.
 - A wrong menu is backed out of with Escape, and presses that led nowhere are remembered.
 - An app opened for a task is brought to the front before the next look.
+
+## Meaning kept safe (CAT-A582 to A584)
+
+- Nothing is typed into a menu that just opened and has not been looked at.
+- Asked to get something out of sight, a planned “Close” becomes “Minimize”.
+- The planner is told that opening something may be the whole job.
+
+## Never a dead end (CAT-A585)
+
+A task that stops says what to do next; if its own words name nothing, it offers “watch me” and learns from you.
