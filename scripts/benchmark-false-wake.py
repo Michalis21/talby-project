@@ -83,6 +83,7 @@ def main():
     summary = {"voices": voices, "sentences": len(clips), "near_misses": len(NEAR_MISSES), "speech_minutes": round(minutes, 2),
                "false_wakes": len(woke), "per_minute": round(len(woke) / minutes, 3) if minutes else None,
                "woke_on": woke, "decode_seconds": round(time.perf_counter() - began, 1)}
+    sys.stdout.reconfigure(errors="replace")  # a heard word can hold a character the Windows console cannot show
     print(json.dumps(summary))
     for row in rows:
         print(("WOKE  " if row["woke"] else "ok    ") + row["said"] + "  ->  " + row["heard"])
