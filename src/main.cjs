@@ -1331,8 +1331,8 @@ const ownUp=()=>!smokeMode&&db.settings.cloudActions!==false&&!privateActive()&&
 // After “Get my key”, a copied Groq key is picked up by itself. Its shape is unmistakable, and watching ends in three minutes.
 function watchForKey(id){
   clearInterval(pickup);const p=require('./core/own-accounts.cjs').PROVIDERS[id];if(!p?.pickup)return;
-  const until=Date.now()+180000,before=clipboard.readText();
-  pickup=setInterval(()=>{const text=clipboard.readText().trim();if(Date.now()>until)return clearInterval(pickup);if(text===before.trim()||!p.key.test(text))return;clearInterval(pickup);ownAccounts().connect(id,text).then(()=>{clipboard.clear();}).catch(()=>{});},1000);
+  const until=Date.now()+180000,before=clip.readText();
+  pickup=setInterval(async()=>{const text=(await clip.readText()).trim();if(Date.now()>until)return clearInterval(pickup);if(text===(await before).trim()||!p.key.test(text))return;clearInterval(pickup);ownAccounts().connect(id,text).then(()=>{clipboard.clear();}).catch(()=>{});},1000);
   pickup.unref?.();
 }
 // The task just done, kept only until the next request, so “undo that” means it (CAT-A588).
@@ -3259,7 +3259,7 @@ async function runBlindFill({signal,scope,taskId}){
   const no=require('./core/cloud-actions.cjs').refusal(window);if(no)return unchanged(no);
   const online=db.settings.cloudActions===true&&!['local','manual'].includes(normalizeMode(db.settings.routeMode)),sources=cloudSources(online&&freeCloud?.usable()===true,online&&ownUp());
   runtime.set('executing','Filling the form…');
-  const done=await require('./core/blind-fill.cjs').run({window,items,text:clipboard.readText(),signal,
+  const done=await require('./core/blind-fill.cjs').run({window,items,text:await clip.readText(),signal,
     read:at=>desktopBridge.pointElement(at,{signal}),
     click:async(box,handle)=>{const action={type:'click',name:box.name.trim().slice(0,80)};
       const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label:action.name}}):null;
@@ -5537,7 +5537,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       if(localAI.installed()){await command('Answer with just the number: What is 12 plus 15?');assert('Actual on-device AI answers without sign-in',currentChat().messages.at(-1).kind==='ai-local'&&currentChat().messages.at(-1).text.trim()==='27');
         // Everyday AI requests with the exact model Talby ships, on this PC's processor (TALBY_SMOKE_AI_SUITE).
         if(process.env.TALBY_SMOKE_AI_SUITE==='1'){
-          const ask=async(request,copied)=>{if(copied!==undefined)clipboard.writeText(copied);const begun=performance.now();await command(request);const reply=currentChat().messages.at(-1);return {text:String(reply.text||''),local:reply.kind==='ai-local',s:((performance.now()-begun)/1000).toFixed(1)};};
+          const ask=async(request,copied)=>{if(copied!==undefined)await clip.writeText(copied);const begun=performance.now();await command(request);const reply=currentChat().messages.at(-1);return {text:String(reply.text||''),local:reply.kind==='ai-local',s:((performance.now()-begun)/1000).toFixed(1)};};
           // A failed check prints the whole answer (up to 400 characters) so the log shows why.
           const show=r=>` · ${r.s} s · ${r.text.length} chars · ${r.text.replace(/\s+/g,' ').slice(0,110)}`,aiCheck=(label,r,ok)=>assert(label+(ok?show(r):show(r).replace(/ · [^·]*$/,' · '+r.text.replace(/\s+/g,' ').slice(0,400))+(r.local?'':' · not on-device')),ok);
           let r=await ask('Fix the grammar in what I copied','we has a meeting tomorow and Anna will sends the slides by friday.');

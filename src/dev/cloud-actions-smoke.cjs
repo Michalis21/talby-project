@@ -193,12 +193,12 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     await say('Turn on line wrapping in this window');const settled=did();await say('On my screen, make these lines wrap for me');
     assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);
     // Copied details fill a form, with no AI and nothing sent (CAT-A591).
-    const {clipboard}=require('electron'),was=clipboard.readText();
+    const {clipboard}=require('electron'),was=await clipboard.readText();
     try{
       child.kill();await wait(300);child=spawn(exe,[log,'signup'],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Signup check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
-      clipboard.writeText('Maria Papadopoulos\nAcme Trading Ltd\nmaria@acme.example');const n=sent.length,filled=await say('Fill this form from what I copied');
+      await clipboard.writeText('Maria Papadopoulos\nAcme Trading Ltd\nmaria@acme.example');const n=sent.length,filled=await say('Fill this form from what I copied');
       assert('Copied details fill a real form, each box read back, with nothing sent (CAT-A591) · '+filled.replace(/\s+/g,' ').slice(0,220)+' · '+did().slice(-120),/^Filled 4 boxes/.test(filled)&&/Email address=maria@acme\.example/.test(did())&&!/City=/.test(did())&&sent.length===n);
-    }finally{clipboard.writeText(was);}
+    }finally{await clipboard.writeText(String(was||''));}
     // The same on an app Talby didn't build: Windows' own Notepad and its View menu (CAT-A519).
     const note=spawn('notepad.exe',[],{stdio:'ignore'});
     try{

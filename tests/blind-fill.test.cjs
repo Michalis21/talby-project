@@ -21,3 +21,8 @@ test('boxes are filled on this PC, read back, and the AI sees names only (CAT-A5
 test('with nothing useful copied it says what to copy (CAT-A591)',async()=>{
   assert.match((await fill.run({...form(['Name']).deps,text:'hello there'})).message,/Copy something like/);
 });
+
+test('main reads the clipboard only through the async wrapper (CAT-A591)',()=>{
+  const main=require('node:fs').readFileSync(require('node:path').join(__dirname,'../src/main.cjs'),'utf8');
+  assert.doesNotMatch(main,/\bclipboard\.(?:readText|writeText)\(/);
+});
