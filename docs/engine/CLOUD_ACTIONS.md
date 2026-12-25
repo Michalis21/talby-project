@@ -179,3 +179,7 @@ With your own free accounts, a reply that takes over 2.5 seconds is raced agains
 ## CAT-A552: two things side by side
 
 “Search X and play the first video, then split my screen and on the other play Y” runs on the PC with no AI: two new Chrome or Edge windows, placed left and right. Without either browser, or if a window can’t be placed, both still open and the reply says which keys place them.
+
+## CAT-A555: wordings that did the wrong thing
+
+“Kill the audio”, “move on to another tune”, “capture what I’m seeing” and similar now do what they say, and a request for advice never closes a window. These were found with tests/fixtures/odd-phrasings.json, so that set is no longer unseen for them.

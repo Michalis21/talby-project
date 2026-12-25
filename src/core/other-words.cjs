@@ -149,7 +149,16 @@ const FIRST=[
   [/^(?:give me|start|do|run) (?:an? )?([\w-]+)[ -](second|minute|hour) (?:countdown|timer)[.!?]*$/i,'set a timer for $1 $2s'],
   [/^shut (?:it all|everything) down (in .+?)[.!?]*$/i,'shut down $1'],
   [/^get rid of (?:the |my )?(.+?) window([.!?]*)$/i,'close $1$2'],
-  [/^(?:bring back|reopen|restore) (?:the |that )?tab (?:that )?i (?:just )?(?:shut|closed)[.!?]*$/i,'reopen closed tab']
+  [/^(?:bring back|reopen|restore) (?:the |that )?tab (?:that )?i (?:just )?(?:shut|closed)[.!?]*$/i,'reopen closed tab'],
+  // Wordings that did something else than asked (CAT-A555): “kill the audio” closed a window, “move on to another tune” moved a file.
+  [/^(?:(?:please )?(?:kill|cut) (?:the )?(?:audio|sound)|no sound,? please|i need silence(?: right now)?)([.!]*)$/i,'mute$1'],
+  [/^(?:move on|skip|jump) (?:on )?to (?:another|the next) (?:tune|song|track)([.!]*)$/i,'next song$1'],
+  [/^capture what (?:i'm|i am|im) (?:seeing|looking at)([.!]*)$/i,'take a screenshot$1'],
+  [/^(bring up|open|start|launch) (?:the )?(notepad|calculator|paint) thing(?:y|ie)?([.!]*)$/i,'open $2$3'],
+  [/^(?:highlight|select) (?:the )?(?:entire|whole) (?:thing|lot)([.!]*)$/i,'select all$1'],
+  [/^duplicate (?:the |my )?selection(?: (?:to|into) (?:the )?(?:memory|clipboard))?([.!]*)$/i,'copy$1'],
+  [/^show me (?:my )?downloaded (?:files|stuff)([.!]*)$/i,'open downloads$1'],
+  [/^(?:switch|change|go) to (?:the )?(?:night|dark) (?:look|theme)([.!]*)$/i,'turn on dark mode$1']
 ];
 const readFirst=text=>FIRST.reduce((out,[from,to])=>out.replace(from,to),text);
 

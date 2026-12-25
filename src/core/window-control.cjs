@@ -42,6 +42,8 @@ function labelFor(processName){
 }
 const THIS='(?:this|that|the current|the|my current|current)(?: active)? window|it|this|that|το παραθυρο(?: αυτο)?|αυτο(?: το παραθυρο)?';
 function parseWindowCommand(s){
+  // Asking for advice is not an order: “close the deal with the client, what should I say” (CAT-A555).
+  if(/\b(?:what|how) (?:should|do|can|could|would) i\b/.test(s))return null;
   s=s.replace(/[.!?;]+$/,'').trim();
   const only=require('./only-this.cjs').parseOnly(s,processesFor);if(only)return only;
   // "Hide all windows except this one", "close all other windows": never guessed as an app called "all other windows".
