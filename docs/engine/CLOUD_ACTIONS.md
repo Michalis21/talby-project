@@ -135,3 +135,7 @@ The model on the PC often says a thing cannot be done without opening any menu. 
 ## CAT-A539: act rather than ask
 
 Hard test, gpt-oss-20b run as the cloud path on a CPU runner: 30/48, against 36/48 when it ran without the ask rule. Most new failures were it asking a question instead of opening the menu or settings that held the thing. The prompt now says that something not visible yet is never a reason to ask. The bench prints any question that fails a task.
+
+## CAT-A540: no questions about its own workings
+
+The second hard test scored 33/48. Several misses were questions such as "Which menu item number is Word Wrap?" or "Could you scroll?". Those are now sent back to the model once and never shown to the person.
