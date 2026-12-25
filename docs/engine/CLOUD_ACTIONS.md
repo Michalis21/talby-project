@@ -273,3 +273,7 @@ The planner is given the keyboard shortcuts of the window in front (src/core/sho
 ## Do the same for … (CAT-A590)
 
 After a task with one typed name, “do the same for Maria, John and Eleni” runs it for each, checked on screen, with no AI. It stops at the first one that doesn’t prove itself.
+
+## Fill this form from what I copied (CAT-A591)
+
+Details are read from the clipboard and matched to empty boxes on this PC, then read back. An AI, when cloud actions are on, is sent box and detail names only, never the details. Passwords, cards and account numbers are skipped, and nothing is submitted.
