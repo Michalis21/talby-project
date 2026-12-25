@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Talby island</title><link rel="stylesheet" href="island.css"></head>
+<body><main class="island" id="island" data-view="rest" aria-label="Talby island">
+  <span class="aurora" aria-hidden="true"></span>
+  <div class="rest" id="rest"><span class="orb" aria-hidden="true"></span><span class="rest-text" id="rest-text">Talby</span><span class="rest-ring" id="rest-ring" hidden aria-hidden="true"></span></div>
+  <div class="glance" id="glance">
+    <div class="when"><strong id="clock"></strong><span id="date"></span></div>
+    <div class="rings" id="rings"></div>
+    <div class="actions"><button type="button" data-do="speak">Speak</button><button type="button" data-do="timer">5 min timer</button><button type="button" data-do="screen">Read screen</button><button type="button" data-do="open">Open</button></div>
+  </div>
+  <div class="proof" id="proof" role="status">
+    <svg class="tick" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" pathLength="1"/><path d="M8.5 14.5l3.8 3.8 7.4-8" pathLength="1"/></svg>
+    <span class="proof-text" id="proof-text"></span>
+    <button type="button" id="undo">Undo</button>
+  </div>
+</main><script src="island.js"></script></body></html>
