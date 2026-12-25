@@ -13,6 +13,7 @@
   function look(point){
     gaze=point;moved=Date.now();
     const box=face.getBoundingClientRect(),dx=point.x-(box.left+box.width/2),dy=point.y-(box.top+box.height/2),far=Math.hypot(dx,dy)||1,reach=Math.min(1,far/140);
+    island.style.setProperty('--gx',`${Math.max(-90,Math.min(90,(point.x-innerWidth/2)*.25)).toFixed(0)}px`);
     face.style.setProperty('--x',`${(dx/far*reach*3).toFixed(2)}px`);face.style.setProperty('--y',`${(dy/far*reach*3.4).toFixed(2)}px`);
     mood();
   }
@@ -31,7 +32,7 @@
     island.dataset.view=view;mood();
     const next=running[0],time=window.Intl.DateTimeFormat([],{hour:'numeric',minute:'2-digit'}).format(now);
     $('rest-text').textContent=next?mmss(left(next)):'';
-    $('rest-ring').hidden=!next;if(next)$('rest-ring').style.setProperty('--p',share(next));
+    $('rest-ring').hidden=!next;$('horizon').hidden=!next||view==='proof';if(next)$('horizon').style.setProperty('--p',share(next));if(next)$('rest-ring').style.setProperty('--p',share(next));
     if(view!=='glance'){painted='';return;}
     $('clock').textContent=time;$('date').textContent=window.Intl.DateTimeFormat([],{weekday:'long',day:'numeric',month:'long'}).format(now);
     const cloud=state?.freeCloud,list=running.map(t=>[mmss(left(t)),t.label||'Timer',share(t)]);
@@ -71,6 +72,8 @@
   const run=text=>talby?.command(text).catch(()=>{});
   const does={speak:()=>talby?.activate(),timer:()=>run('Set a timer for 5 minutes'),screen:()=>run('Read my screen'),open:()=>talby?.show()};
   for(const button of document.querySelectorAll('[data-do]'))button.onclick=()=>{does[button.dataset.do]();hover(false);};
+  // Tap the eyes to talk: a wink says it heard you.
+  face.onclick=()=>{face.classList.add('wink');setTimeout(()=>{face.classList.remove('wink');does.speak();hover(false);},330);};
   $('undo').onclick=()=>{proofUntil=0;run('Undo that');paint();};
   $('proof-text').onclick=()=>talby?.show();
   talby?.subscribe?.(apply);talby?.snapshot?.().then(apply).catch(()=>{});

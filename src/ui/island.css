@@ -13,6 +13,20 @@ html,body{background:transparent;overflow:hidden;font:14px/1.3 "Segoe UI Variabl
 .island[data-view=glance] .turtle{top:30px;width:92px;height:34px}
 .island[data-view=glance]{width:540px;height:168px;border-radius:0 0 22px 22px}
 .island[data-view=proof]{width:520px;height:96px;border-radius:0 0 20px 20px}
+/* The live light: it breathes, leans toward your pointer and sweeps when something gets done. */
+.aurora{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:-1;pointer-events:none}
+.aurora::before{content:'';position:absolute;left:-30%;right:-30%;bottom:-70%;height:120%;opacity:.5;filter:blur(18px);transform:translateX(var(--gx,0px));transition:transform .5s ease-out;animation:drift 7s ease-in-out infinite alternate;
+  background:radial-gradient(40% 60% at 30% 50%,#1f8f68,transparent 70%),radial-gradient(35% 55% at 68% 55%,#4b6fd1,transparent 70%),radial-gradient(30% 50% at 52% 40%,#5cf0b0,transparent 70%)}
+.island[data-mood=alert] .aurora::before{animation-duration:1.2s;opacity:.85}
+.island[data-mood=sleep] .aurora::before{animation-play-state:paused;opacity:.2}
+.island[data-view=proof] .aurora::before{animation:sweep 1.1s ease-out both}
+@keyframes drift{from{translate:-8% 0}to{translate:8% -6%}}
+@keyframes sweep{from{translate:-60% 0;opacity:0}40%{opacity:.95}to{translate:0 0;opacity:.45}}
+/* A timer's time left, drawn as the notch's own rim draining toward the middle. */
+.horizon{position:absolute;left:20px;right:20px;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--mint) 18%,#b6ffd9 50%,var(--mint) 82%,transparent);transform:scaleX(var(--p,1));transition:transform 1s linear}
+.horizon[hidden]{display:none}
+.wink .ball:last-of-type{transform-box:fill-box;transform-origin:center;animation:wink .35s ease-in-out}
+@keyframes wink{50%{transform:scaleY(.08)}}
 .rest,.glance,.proof{position:absolute;inset:0;opacity:0;visibility:hidden;scale:.92;filter:blur(8px);transition:opacity .18s,scale .45s var(--spring),filter .25s,visibility 0s .18s}
 .island:is([data-view=rest],[data-view=timer]) .rest,.island[data-view=glance] .glance,.island[data-view=proof] .proof{opacity:1;visibility:visible;scale:1;filter:none;transition-delay:.08s,.05s,.08s,0s}
 #rest-text:empty{display:none}
