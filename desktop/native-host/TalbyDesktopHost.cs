@@ -432,10 +432,16 @@ internal static class TalbyDesktopHost {
                     items.Add(new {@ref=String.Join(".",Array.ConvertAll(e.GetRuntimeId(),i=>i.ToString(CultureInfo.InvariantCulture))),name=(c.Name??"").Length>80?c.Name.Substring(0,80):(c.Name??""),kind=c.ControlType.ProgrammaticName.Replace("ControlType.",""),popup=true,bounds=new {x=(int)r.X,y=(int)r.Y,width=(int)r.Width,height=(int)r.Height}});}catch{}
             }}catch{}}
         }
-        foreach(AutomationElement e in root.FindAll(TreeScope.Descendants,ClickableCondition())){
+        // One call brings back every property, instead of one trip to the app for each, and says what is on, chosen or being typed in (CAT-A546).
+        var cache=new CacheRequest();
+        foreach(var p in new AutomationProperty[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsPasswordProperty,AutomationElement.HasKeyboardFocusProperty,TogglePattern.ToggleStateProperty,SelectionItemPattern.IsSelectedProperty})cache.Add(p);
+        AutomationElementCollection found;using(cache.Activate()){found=root.FindAll(TreeScope.Descendants,ClickableCondition());}
+        foreach(AutomationElement e in found){
             if(++scanned>2000||items.Count>=99)break;
-            try{var c=e.Current;if(c.IsPassword)continue;var r=c.BoundingRectangle;if(r.IsEmpty||r.Width<4||r.Height<4)continue;
-                items.Add(new {@ref=String.Join(".",Array.ConvertAll(e.GetRuntimeId(),i=>i.ToString(CultureInfo.InvariantCulture))),name=(c.Name??"").Length>80?c.Name.Substring(0,80):(c.Name??""),kind=c.ControlType.ProgrammaticName.Replace("ControlType.",""),bounds=new {x=(int)r.X,y=(int)r.Y,width=(int)r.Width,height=(int)r.Height}});}catch{}
+            try{var c=e.Cached;if(c.IsPassword)continue;var r=c.BoundingRectangle;if(r.IsEmpty||r.Width<4||r.Height<4)continue;
+                object toggled=e.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true),chosen=e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true);
+                string state=toggled is ToggleState?((ToggleState)toggled==ToggleState.On?"on":"off"):chosen is bool&&(bool)chosen?"selected":c.HasKeyboardFocus?"focused":"";
+                items.Add(new {@ref=String.Join(".",Array.ConvertAll(e.GetRuntimeId(),i=>i.ToString(CultureInfo.InvariantCulture))),name=(c.Name??"").Length>80?c.Name.Substring(0,80):(c.Name??""),kind=c.ControlType.ProgrammaticName.Replace("ControlType.",""),state=state,bounds=new {x=(int)r.X,y=(int)r.Y,width=(int)r.Width,height=(int)r.Height}});}catch{}
         }
         return new {window=described,items=items};
     }

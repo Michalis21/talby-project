@@ -37,7 +37,7 @@ class Yard:Form{
   var token=new Button{Text="Red disc",Location=new Point(260,30),Size=new Size(160,34)};var tray=new Button{Text="Finished tray",Location=new Point(260,180),Size=new Size(160,60)};
   token.MouseUp+=(s,e)=>{if(!tray.RectangleToScreen(tray.ClientRectangle).Contains(Cursor.Position))return;state.Text="Disc is in the tray";File.AppendAllText(log,"dragged\\n");};
   var seen=false;var t=new Timer{Interval=60};t.Tick+=(s,e)=>{if(seen||list.TopIndex==0)return;seen=true;state.Text="List moved down";File.AppendAllText(log,"scrolled\\n");};t.Start();
-  Controls.Add(list);Controls.Add(token);Controls.Add(tray);Controls.Add(state);
+  Controls.Add(new CheckBox{Text="Night mode",Checked=true,Location=new Point(260,90),Width=160});Controls.Add(list);Controls.Add(token);Controls.Add(tray);Controls.Add(state);
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();keybd_event(0x1B,0,0,UIntPtr.Zero);keybd_event(0x1B,0,2,UIntPtr.Zero);list.Focus();};}
 }`;
 // A window that only paints its words, like a game: Windows knows no button in it.
@@ -163,6 +163,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     child.kill();await wait(300);child=spawn(exe,[log,'yard'],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Yard check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
     wanted={steps:()=>[{do:'scroll',direction:'down'}],expect:'List moved down'};const scrolled=await say('On my screen, take me further along that list');
     assert('Cloud actions scroll a real list (CAT-A543) · '+scrolled.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-20),/^Done\./.test(scrolled)&&/scrolled/.test(did()));
+    assert('The planner is told that a ticked box is on (CAT-A546)',/Night mode \[on\]/.test(String(sent.at(-1))));
     wanted={steps:n=>[{do:'drag',n:n('Red disc'),to:n('Finished tray')}],expect:'Disc is in the tray'};const dragged=await say('On my screen, file the red disc under finished');
     assert('Cloud actions drag one thing onto another in a real window (CAT-A543) · '+dragged.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-20)+' · saw '+String(sent.at(-1)).split('Controls').slice(1).join(' ').replace(/\s+/g,' ').slice(0,400),/^Done\./.test(dragged)&&/dragged/.test(did()));
     wanted={steps:()=>[{do:'open',name:'notepad'}],expect:''};const openedApp=await say('On my screen, get me somewhere to jot this');let there=null;
