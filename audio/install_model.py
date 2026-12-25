@@ -33,13 +33,14 @@ from quality import digest, trusted_manifest, verified_files
 
 STANDARD_MANIFEST_SHA256 = "c809fce123d038bd638bcc468e733c86de9354ac041acd15801802cf7b5857d8"
 DEFAULT_MANIFEST = Path(__file__).parent / "speech-standard-manifest.json"
-ENGLISH_MANIFEST_SHA256 = "1dff5fcb352332c3b62d175d59c657f9b0314d92b1294950fdd294b237875df4"
+ENGLISH_MANIFEST_SHA256 = "e0eda349134dcf6888bf139eda7c4d3f75de99c5c4a141165ae91fb025b933ca"
 MODELS = {"standard": (DEFAULT_MANIFEST, STANDARD_MANIFEST_SHA256),
           "english": (Path(__file__).parent / "speech-english-manifest.json", ENGLISH_MANIFEST_SHA256)}
 MEANING_MANIFEST_SHA256 = "9f96b42ad8edbb90c4149257a4db6b030b45cc442504a3c3b68863f80fe9dae9"
 MODELS["meaning"] = (Path(__file__).parent / "meaning-manifest.json", MEANING_MANIFEST_SHA256)
 DEFAULT_DESTINATION = Path(__file__).parent / "models"  # worker.py's --model-cache default
 ALLOWED_HOSTS = {"huggingface.co"}
+RELEASES = "/Michalis21/talby-project/releases/download/"  # Talby's own smaller copies, still pinned by SHA-256
 CHUNK = 1024 * 1024
 DISK_MARGIN = 64 * 1024 * 1024
 
@@ -85,12 +86,19 @@ def checked_entries(manifest):
         if relative.name.casefold() in names:
             raise ValueError("Duplicate speech model file.")
         names.add(relative.name.casefold())
-        if not isinstance(item["bytes"], int) or item["bytes"] < 1 or len(item["sha256"]) != 64:
-            raise ValueError("Invalid speech model identity.")
-        url = urlsplit(item["url"])
-        if url.scheme != "https" or url.hostname not in ALLOWED_HOSTS or url.username or url.password or url.port or revision not in url.path:
-            raise ValueError("Invalid speech model download source.")
+        for source in (item, *([item["original"]] if "original" in item else [])):
+            checked_source(source, revision)
     return manifest["files"]
+
+
+def checked_source(source, revision):
+    if not isinstance(source["bytes"], int) or source["bytes"] < 1 or len(source["sha256"]) != 64:
+        raise ValueError("Invalid speech model identity.")
+    url = urlsplit(source["url"])
+    ours = url.hostname == "github.com" and url.path.startswith(RELEASES)
+    pinned = url.hostname in ALLOWED_HOSTS and revision in url.path
+    if url.scheme != "https" or url.username or url.password or url.port or ".." in url.path or not (ours or pinned):
+        raise ValueError("Invalid speech model download source.")
 
 
 def regular_directory(path):
@@ -109,12 +117,12 @@ def already_valid(target, item):
     return info.st_size == item["bytes"] and digest(target) == item["sha256"]
 
 
-def partial_path(target):
-    return target.with_name(target.name + ".talby-download.part")
+def partial_path(target, source=""):
+    return target.with_name(target.name + source + ".talby-download.part")
 
 
 def fetch(item, target, opener, progress):
-    temp = partial_path(target)
+    temp = partial_path(target, item.get("part", ""))
     written, hasher = 0, hashlib.sha256()
     if temp.exists() or temp.is_symlink():
         info = temp.lstat()
@@ -163,6 +171,22 @@ def fetch(item, target, opener, progress):
     os.replace(temp, target)
 
 
+def fetch_or_original(item, target, opener, progress):
+    """Get the smaller copy; if it isn't there or isn't right, get the publisher's original. Returns what was saved."""
+    original = item.get("original")
+    try:
+        fetch(item, target, opener, progress)
+        return item
+    except (HTTPError, ChecksumFailed, URLError) as error:
+        # A dropped connection keeps the part file and resumes; only an unreachable or wrong copy falls back.
+        if not original or (not isinstance(error, (HTTPError, ChecksumFailed)) and partial_path(target).exists()):
+            raise
+    partial_path(target).unlink(missing_ok=True)
+    original = {**original, "file": item["file"], "part": ".original"}
+    fetch(original, target, opener, progress)
+    return original
+
+
 def install(destination=DEFAULT_DESTINATION, manifest_file=DEFAULT_MANIFEST, expected=STANDARD_MANIFEST_SHA256,
             opener=None, verify_only=False, progress=None):
     manifest = trusted_manifest(manifest_file, expected)
@@ -172,17 +196,19 @@ def install(destination=DEFAULT_DESTINATION, manifest_file=DEFAULT_MANIFEST, exp
     if opener is None:
         context = ssl_context()
         opener = lambda request: urlopen(request, timeout=60, context=context)
-    fetched = []
+    fetched, saved = [], []
     for item in entries:
         target = root / item["file"]
-        if already_valid(target, item):
-            continue
-        if verify_only:
-            raise ValueError("Standard speech model is missing or damaged.")
-        fetch(item, target, opener, progress)
-        fetched.append(item["file"])
+        # A PC that already has either copy keeps it.
+        have = next((copy for copy in (item, item.get("original")) if copy and already_valid(target, {**copy, "file": item["file"]})), None)
+        if not have:
+            if verify_only:
+                raise ValueError("Standard speech model is missing or damaged.")
+            have = fetch_or_original(item, target, opener, progress)
+            fetched.append(item["file"])
+        saved.append({**have, "file": item["file"]})
     # Final pass with quality.py's own checks (links, junctions, size, digest).
-    verified_files(root, entries)
+    verified_files(root, saved)
     return {"installed": True, "model": manifest["model"], "revision": manifest["revision"],
             "downloaded": fetched, "files": [item["file"] for item in entries]}
 

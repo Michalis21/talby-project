@@ -154,8 +154,11 @@ test('the installer is told which model, and the English manifest is the one it 
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),source.match(/ENGLISH_MANIFEST_SHA256 = "([a-f0-9]{64})"/)[1]);
   const manifest=JSON.parse(fs.readFileSync(file,'utf8'));
   assert.equal(manifest.model,'Systran/faster-whisper-small.en');assert.equal(manifest.license,'MIT');
-  for(const f of manifest.files)assert.match(f.url,new RegExp(`^https://huggingface\\.co/Systran/faster-whisper-small\\.en/resolve/${manifest.revision}/`));
-  assert.ok(manifest.files.some(f=>f.file==='model.bin'&&f.bytes>400e6)&&manifest.files.some(f=>f.file==='tokenizer.json'));
+  for(const f of manifest.files)assert.match((f.original||f).url,new RegExp(`^https://huggingface\\.co/Systran/faster-whisper-small\\.en/resolve/${manifest.revision}/`));
+  const weights=manifest.files.find(f=>f.file==='model.bin');
+  // Talby's own smaller copy (checked on 300 LibriSpeech clips), with the publisher's original behind it.
+  assert.match(weights.url,/^https:\/\/github\.com\/Michalis21\/talby-project\/releases\/download\//);assert.ok(weights.bytes<260e6);
+  assert.ok(manifest.files.some(f=>f.file==='model.bin'&&f.original.bytes>400e6)&&manifest.files.some(f=>f.file==='tokenizer.json'));
   const main=fs.readFileSync(path.join(__dirname,'..','src','main.cjs'),'utf8');
   assert.match(main,/english:speechModel\(\{model:'english',manifest:path\.join\(audioDir,'speech-english-manifest\.json'\)/);
   assert.ok(require('../package.json').build.extraResources.some(r=>r.from==='audio'&&r.filter.includes('speech-english-manifest.json')));

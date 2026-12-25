@@ -4,7 +4,7 @@
   "model": "Systran/faster-whisper-small.en",
   "revision": "d1d751a5f8271d482d14ca55d9e2deeebbae577f",
   "license": "MIT",
-  "downloadBytes": 486098798,
+  "downloadBytes": 250756457,
   "files": [
     {
       "file": "config.json",
@@ -14,9 +14,14 @@
     },
     {
       "file": "model.bin",
-      "bytes": 483545366,
-      "sha256": "62b2a45b05ee59acb4a5341b33ee35e041395d378d418a18acfe4c9e768ee37a",
-      "url": "https://huggingface.co/Systran/faster-whisper-small.en/resolve/d1d751a5f8271d482d14ca55d9e2deeebbae577f/model.bin"
+      "bytes": 248203025,
+      "sha256": "d543950bad3a1e63b5bea4defe4d1cf0df707b5483ea4078b51c5ae9f5826492",
+      "url": "https://github.com/Michalis21/talby-project/releases/download/speech-small-en-int8-1/whisper-small-en-int8.bin",
+      "original": {
+        "bytes": 483545366,
+        "sha256": "62b2a45b05ee59acb4a5341b33ee35e041395d378d418a18acfe4c9e768ee37a",
+        "url": "https://huggingface.co/Systran/faster-whisper-small.en/resolve/d1d751a5f8271d482d14ca55d9e2deeebbae577f/model.bin"
+      }
     },
     {
       "file": "tokenizer.json",

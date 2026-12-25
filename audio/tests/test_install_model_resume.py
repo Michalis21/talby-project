@@ -1,6 +1,7 @@
 """Resumable, verified speech model download (no network: a fake opener serves bytes)."""
 import hashlib
 import io
+import json
 from urllib.error import HTTPError, URLError
 
 import pytest
@@ -94,3 +95,49 @@ def test_errors_are_classified_without_paths():
     assert im.classify(URLError("offline")) == "network"
     assert im.classify(TimeoutError()) == "network"
     assert im.classify(ValueError("x")) == "other"
+
+
+SMALL = DATA[::-1][:1_000_000]  # stands for Talby's smaller copy
+
+
+def two_copies(tmp_path):
+    def entry(body, url):
+        return {"bytes": len(body), "sha256": hashlib.sha256(body).hexdigest(), "url": url}
+    small = entry(SMALL, "https://github.com/Michalis21/talby-project/releases/download/tag/model.bin")
+    manifest = {"schema": 1, "model": "x", "revision": "rev", "files": [
+        {"file": "model.bin", **small, "original": entry(DATA, "https://huggingface.co/x/resolve/rev/model.bin")}]}
+    path = tmp_path / "m.json"
+    path.write_bytes(json.dumps(manifest).encode())
+    return path, hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def sources(small=SMALL, asked=None):
+    def opener(request):
+        if asked is not None:
+            asked.append(request.host)
+        if request.host != "github.com":
+            return Response(DATA)
+        if isinstance(small, Exception):
+            raise small
+        return Response(small)
+    return opener
+
+
+@pytest.mark.parametrize("broken", [HTTPError("u", 404, "gone", {}, None), URLError("blocked"), b"x" * len(SMALL)])
+def test_a_missing_or_wrong_small_copy_falls_back_to_the_original(tmp_path, broken):
+    manifest, pin = two_copies(tmp_path)
+    im.install(tmp_path / "models", manifest, pin, sources(broken))
+    assert (tmp_path / "models" / "model.bin").read_bytes() == DATA
+    assert not list((tmp_path / "models").glob("*.part"))
+    asked = []
+    assert im.install(tmp_path / "models", manifest, pin, sources(asked=asked))["downloaded"] == [] and not asked
+
+
+def test_the_small_copy_is_used_when_it_is_right_and_a_dropped_line_resumes_it(tmp_path):
+    manifest, pin = two_copies(tmp_path)
+    with pytest.raises(ConnectionError):
+        im.install(tmp_path / "models", manifest, pin, sources(SMALL[:400_000]))
+    assert im.partial_path(tmp_path / "models" / "model.bin").stat().st_size == 400_000
+    asked = []
+    im.install(tmp_path / "models", manifest, pin, sources(SMALL, asked))
+    assert (tmp_path / "models" / "model.bin").read_bytes() == SMALL and asked == ["github.com"]
