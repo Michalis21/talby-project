@@ -1371,10 +1371,15 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     const cands=[...mineHere,...theirs].slice(0,match.MAX);
     if(cands.length){
       runtime.set('thinking','Checking what you’ve taught me…');
-      const limit=AbortSignal.any([signal,AbortSignal.timeout(8000)]);
+      const limit=AbortSignal.any([signal,AbortSignal.timeout(judges.some(j=>j.id!=='pc')?4000:8000)]);
+      // The plan for a new task is asked for at the same time, so checking never makes a new task wait (CAT-A565).
+      const cloud=judges.filter(j=>j.id!=='pc'),early=Boolean(cloud.length&&planAhead&&!planAhead.pending&&db.settings.cloudActions===true&&freeCloud?.usable()===true&&freeCloud.snapshot().remaining>10);
+      if(early){const messages=ca.buildMessages(goal,{window:first.window,items:ca.fit(first.items,ca.LIMITS.controls)},[],false,require('./core/app-map.cjs').hints(fullMap(),first.window.app,goal),true,justBefore());
+        planAhead.start(messages,stop=>aiRouter.act(cloud,messages,ca.SCHEMA,stop).then(got=>got.reply));}
       let sentOut=false;
       const hit=await match.judge(async(messages,schema)=>{const got=await aiRouter.act(judges,messages,schema,limit);sentOut||=got.source!=='pc';return got.reply;},goal,cands).catch(error=>{if(signal.aborted)throw error;return null;});
       const picked=hit&&cands[hit.index];
+      if(picked&&early)planAhead.drop();
       if(picked?.entry){known=moves.filled(picked.entry,hit.value);
         if(!(waiting?.kind==='shared'&&wentAhead)){await issueApproval(text,{window:first.window});cloudPause={kind:'shared',request:text,goal,found:known,at:Date.now()};
           return {message:`Other PCs learned this one:\n\n${require('./core/task-file.cjs').steps(known.moves)}\n\nSay “Go ahead” and I’ll do it here.`,evidence:{state:'unchanged',method:'local-state'}};}}

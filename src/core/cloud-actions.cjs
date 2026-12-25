@@ -446,4 +446,4 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press|freeze|block|report|snooze|react|raise|lower|blur|skip|empty|collapse|unfold|expand|lock|unlock|group|ungroup|resolve|invite)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open|share|crop|resize|rotate|increase|decrease|apply)\b.*\b(?:the|my)\b/.test(s)?text.trim():null;
 }
 const namesApp=text=>IN_APP.test(fold(text));
-module.exports={looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};
+module.exports={fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};

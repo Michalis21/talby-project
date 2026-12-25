@@ -19,6 +19,8 @@ class PlanAhead{
   #waste(){if(++this.wasted>=WASTED_MOST){this.wasted=0;this.restUntil=this.now()+REST;}}
   // Stops an unused plan and waits until it has let go of the connection.
   async cancel(){const p=this.pending;if(!p)return;this.pending=null;p.stop.abort();this.#waste();await p.reply.catch(()=>{});}
+  // Set aside because it was not needed, not because the words were wrong, so it is not counted against planning ahead.
+  drop(){const p=this.pending;if(!p)return;this.pending=null;p.stop.abort();}
   // The reply for exactly these messages, or null. A failed early plan is simply asked again the usual way.
   async take(messages,signal){
     const p=this.pending;if(!p)return null;

@@ -204,3 +204,7 @@ The same words in another order, with only empty ones added (get, for me, go ahe
 ## Any wording (CAT-A564)
 
 When the rules find nothing and a taught or shared task exists for the app in front, an AI picks which one the request means and is asked again whether doing it is exactly what was asked. Both must agree; numbers, “on/off” and “not” must too, and a new word must be the person’s own. A wording that then works is kept, and runs on the PC with no AI. Sent: the request and the taught tasks’ words, only with cloud actions agreed to; the on-PC model is used otherwise, and with no AI at all only the rules apply. Measured by `scripts/wording-bench.cjs`.
+
+## Speed (CAT-A565)
+
+A kept wording runs with no AI. For a new wording, the likeliest task is checked while the AI is still picking, so a right guess is one round trip, and the plan for a new task is asked for at the same time, so a miss adds no wait. The check gives up after 4 s online (8 s on the PC). Times with a real provider are not measured.

@@ -2,7 +2,8 @@ const test=require('node:test');
 const assert=require('node:assert');
 const {judge}=require('../src/core/taught-match.cjs');
 const moves=require('../src/core/learned-moves.cjs');
-const answers=(...list)=>{const asked=[];const ask=async messages=>{asked.push(messages);return JSON.stringify(list.shift());};return {ask,asked};};
+// The first question is answered by its schema, so the order the two are asked in does not matter.
+const answers=(pick,check)=>{const asked=[];const ask=async(messages,schema)=>{asked.push(schema.required[0]);return JSON.stringify(schema.required[0]==='same'?check||{same:false}:pick);};return {ask,asked};};
 const cands=[{say:'open the quarterly report'},{say:'make a folder called <value>',typed:true}];
 
 test('a task is taken only when both answers agree',async()=>{
@@ -41,4 +42,10 @@ test('a task other PCs taught is offered too, with the new word blank',()=>{
   const [found]=choices([recipe],'Explorer');
   assert.strictEqual(found.say,'make a folder called <value>');
   assert.strictEqual(moves.filled(found.entry,'Work').moves[1].text,'Work');
+});
+
+test('a likely task is checked while it is being picked, so a hit is one round trip',async()=>{
+  let open=0,most=0;const ask=async(messages,schema)=>{open++;most=Math.max(most,open);await new Promise(r=>setTimeout(r,5));open--;return schema.required[0]==='same'?{same:true}:{n:1,value:''};};
+  let calls=0;assert.deepStrictEqual(await judge((...a)=>{calls++;return ask(...a);},'bring me the quarterly report',cands),{index:0,value:''});
+  assert.strictEqual(most,2);assert.strictEqual(calls,2);
 });
