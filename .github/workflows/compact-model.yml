@@ -23,7 +23,7 @@ jobs:
         run: python audio/install_model.py --model english --destination original
       - name: Convert OpenAI's weights to int8
         run: |
-          ct2-transformers-converter --model openai/whisper-small.en --quantization int8 --output_dir converted
+          ct2-transformers-converter --model openai/whisper-small.en --quantization int8_float16 --output_dir converted
           mkdir compact
           cp original/config.json original/tokenizer.json original/vocabulary.txt compact/
           cp converted/model.bin compact/
@@ -40,7 +40,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=speech-small-en-int8-1
+          tag=speech-small-en-int8-2
           cp compact/model.bin whisper-small-en-int8.bin
           printf 'OpenAI Whisper small.en, converted to CTranslate2 int8. MIT License, Copyright (c) 2022 OpenAI.\nhttps://github.com/openai/whisper/blob/main/LICENSE\nA model file only; this is not a Talby release.\n' > notes.txt
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --latest=false --title 'Speech model (compact)' --notes-file notes.txt --target "$GITHUB_SHA"
