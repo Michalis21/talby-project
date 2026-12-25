@@ -360,3 +360,10 @@ test('“do the same for …” repeats the last learned task once for each name
   assert.deepEqual(steps.map(s=>s.goal),['label this jar Damson','label this jar Kiwi','label this jar Sour Cherry']);
   assert.equal(moves.again(list,'do the same for me tomorrow please, thanks, a, b, c, d, e, f, g'),null);assert.equal(moves.again([],'do the same for Kiwi'),null);
 });
+
+test('a cookie banner is turned down, never accepted (CAT-A592)',()=>{
+  const b=name=>({name,kind:'Button'});
+  assert.equal(ca.banner([b('Accept all'),b('Reject all')]).name,'Reject all');
+  assert.equal(ca.banner([b('Use necessary cookies only')]).name,'Use necessary cookies only');
+  for(const name of ['Accept all','Decline','Reject','No thanks','Close','Reject all changes'])assert.equal(ca.banner([b(name)]),undefined,name);
+});

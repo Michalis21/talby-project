@@ -277,3 +277,7 @@ After a task with one typed name, “do the same for Maria, John and Eleni” ru
 ## Fill this form from what I copied (CAT-A591)
 
 Details are read from the clipboard and matched to empty boxes on this PC, then read back. An AI, when cloud actions are on, is sent box and detail names only, never the details. Passwords, cards and account numbers are skipped, and nothing is submitted.
+
+## Cookie banners (CAT-A592)
+
+Before a screen task starts, a “Reject all” or “necessary cookies only” button is pressed and said. Accept buttons are never pressed.
