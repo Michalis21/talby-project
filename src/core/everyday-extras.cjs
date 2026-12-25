@@ -40,7 +40,7 @@ function parseEverydayExtras(s,{durationNumbers}={}){
   if(/^(?:empty|clear|clean)(?: out)?(?: the| my)? (?:recycle bin|trash)$|^(?:αδειασε|καθαρισε)(?: τον| το)? καδο(?: ανακυκλωσης)?$/.test(s))return {type:'recycle-bin',op:'empty'};
   // Power. "Turn off" alone or "go to sleep" could be meant for Talby, so the computer must be named.
   if(/^(?:cancel|abort|stop|undo)(?: the| my)? (?:scheduled )?(?:shut ?down|restart|reboot|power off)$|^(?:ακυρωσε|σταματα)(?: τον| την)? (?:τερματισμο|επανεκκινηση)$/.test(s))return {type:'power',op:'cancel'};
-  if((m=s.match(rx(`^(?:(?:shut ?down|power off)(?: ${PC})?|turn off ${PC})(?: in (.{1,40}))?$`)))||(m=s.match(/^(?:κλεισε|τερματισε) (?:τον υπολογιστη|το pc|το λαπτοπ)(?: σε (.{1,40}))?$/))){
+  if((m=s.match(rx(`^(?:(?:shut ?down|power off)(?: ${PC})?|turn off ${PC}|turn ${PC} off)(?: in (.{1,40}))?$`)))||(m=s.match(/^(?:κλεισε|τερματισε) (?:τον υπολογιστη|το pc|το λαπτοπ)(?: σε (.{1,40}))?$/))){
     if(!m[1])return {type:'power',op:'shutdown',delay:0};
     const delay=durationNumbers?seconds(m[1],durationNumbers):null;
     return delay?{type:'power',op:'shutdown',delay}:{type:'clarify',message:'When should the computer shut down? For example “Shut down in 30 minutes”.',clarification:{kind:'command'}};

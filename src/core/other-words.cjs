@@ -32,6 +32,18 @@ const COMPLAINTS=[
   [/^(?:stop|silence|mute|hide|kill|no more|enough|pause|block)(?: with)?(?: all)?(?: the| my| these| those| of these| windows)* (?:notifications?|pop[ -]?ups?|alerts)$/i,'open notification settings'],
 ];
 const RULES=[
+  [/^silence (?:the |my )?(?:computer|pc|laptop|sound|speakers)$/i,'mute'],
+  [/^snip (?:a )?(?:part of )?(?:the |my )?screen$/i,'take a screenshot'],
+  [/^how much (?:juice|charge|power) (?:is left|have i got|do i have(?: left)?)$/i,'how much battery is left'],
+  [/^(?:go (?:back )?to |play )the (?:previous|last) (?:song|track)$/i,'previous track'],
+  [/^find (?:me )?(?:a |some |cheap )?(flights? (?:to|from) .+)$/i,'search for $1'],
+  [/^open (?:the )?bbc news$/i,'go to bbc.com/news'],
+  // Said about the thing in front of you.
+  [/^(?:take me|jump|skip|go) (?:(?:all )?the way )?to the (bottom|top)(?: of (?:the |this )?page)?$/i,'scroll to the $1'],
+  [/^rename (?:this|that|the selected)(?: (?:file|folder))?$|^rename it$/i,'press f2'],
+  [/^remember (?:that )?((?:my|the|our) .+ is .+)$/i,'take a note $1'],
+  [/^(?:tile|arrange) (?:my |the |these )?windows(?: side by side)?$/i,'split the screen'],
+  [/^(?:write|compose|draft|send) (?:an? )?(?:new )?e-?mail to (.+)$/i,'email $1'],
   // Friendly words at the end that belong to the person, not the request.
   [/^(.{4,}?),? (?:mate|buddy|bro|bruh|dude|man|pal|love|my friend|will you|would you|can you|yeah|innit|thx|ta|cheers)$/i,'$1'],
   [/^(?:give me(?! an? | one )|count ?down(?: from)?|time) ((?:\d+|[a-z]+(?:[ -][a-z]+)?) (?:seconds?|minutes?|hours?))$/i,'set a timer for $1'],
