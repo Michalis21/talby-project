@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>Talby island</title><link rel="stylesheet" href="island.css"></head>
 <body><main class="island" id="island" data-view="rest" aria-label="Talby island">
-  <span class="aurora" aria-hidden="true"></span>
   <div class="rest" id="rest"><span class="rest-text" id="rest-text"></span><span class="rest-ring" id="rest-ring" hidden aria-hidden="true"></span></div>
   <div class="glance" id="glance">
     <div class="when"><div><strong id="clock"></strong><small id="date"></small></div></div>
@@ -14,11 +13,10 @@
     <button type="button" id="undo">Undo</button>
   </div>
   <span class="turtle" id="turtle" aria-hidden="true"><svg viewBox="0 0 92 34">
-    <g class="eyes"><g class="eye"><circle class="rim" cx="18" cy="17" r="15"/><circle class="ball" cx="18" cy="17.6" r="11.8"/>
-      <g class="pupils"><circle class="iris" cx="18" cy="18.4" r="8.2"/><circle class="glint" cx="21.2" cy="14.6" r="3.3"/><circle class="glint" cx="15" cy="21.6" r="1.5"/></g>
-      <path class="lid" transform="rotate(-13 18 17)" d="M3.4000000000000004 13.6C8 .2 28 .2 32.6 13.6C25 7.6 11 7.6 3.4000000000000004 13.6z"/></g><g transform="translate(22 0)"><g class="eye"><circle class="rim" cx="52" cy="17" r="15"/><circle class="ball" cx="52" cy="17.6" r="11.8"/>
-      <g class="pupils"><circle class="iris" cx="52" cy="18.4" r="8.2"/><circle class="glint" cx="55.2" cy="14.6" r="3.3"/><circle class="glint" cx="49" cy="21.6" r="1.5"/></g>
-      <path class="lid" transform="rotate(13 52 17)" d="M37.4 13.6C42 .2 62 .2 66.6 13.6C59 7.6 45 7.6 37.4 13.6z"/></g></g></g>
+    <g class="eyes"><g class="eye"><path class="ball" d="M5.5 13.4L25.5 6.4A13 13 0 1 1 5.5 13.4z"/>
+      <g class="pupils"><circle class="iris" cx="18" cy="19" r="6.4"/><circle class="glint" cx="20.4" cy="16.6" r="2.2"/></g></g>
+    <g transform="translate(22 0)"><g class="eye"><path class="ball" d="M64.5 13.4L44.5 6.4A13 13 0 1 0 64.5 13.4z"/>
+      <g class="pupils"><circle class="iris" cx="52" cy="19" r="6.4"/><circle class="glint" cx="54.4" cy="16.6" r="2.2"/></g></g></g></g>
     <path class="joy" d="M7 21q11-13 22 0M63 21q11-13 22 0"/><path class="nap" d="M8 16q10 9 20 0M64 16q10 9 20 0"/>
   </svg></span>
 </main><script src="island.js"></script></body></html>

@@ -1,39 +1,32 @@
-:root{--spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1 85%,1);--mint:#8fe3c4;--sea:#3f9d8a}
+:root{--spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1 85%,1);--mint:#fff}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{background:transparent;overflow:hidden;font:14px/1.3 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;color:#eefaf6;user-select:none}
+html,body{background:transparent;overflow:hidden;font:14px/1.3 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;color:#fff;user-select:none}
 .island{position:absolute;top:0;left:50%;translate:-50% 0;width:168px;height:36px;border-radius:0 0 20px 20px;isolation:isolate;
-  background:linear-gradient(180deg,#05090a 0%,rgb(8 18 18/.96) 55%,rgb(14 32 30/.92) 100%);
-  box-shadow:inset 0 -1px 0 rgb(255 255 255/.22),inset 0 0 0 1px rgb(143 227 196/.10),0 14px 34px -14px rgb(0 0 0/.65);
+  background:#000;
+  box-shadow:inset 0 -1px 0 rgb(255 255 255/.22),inset 0 0 0 1px rgb(255 255 255/.10),0 14px 34px -14px rgb(0 0 0/.65);
   transition:width .7s var(--spring),height .7s var(--spring),border-radius .5s ease}
 /* The two curves that make it look cut into the top edge of the screen. */
 .island::before,.island::after{content:'';position:absolute;top:0;width:12px;height:12px}
-.island::before{right:100%;background:radial-gradient(circle at 0 100%,transparent 11.5px,#05090a 12px)}
-.island::after{left:100%;background:radial-gradient(circle at 100% 100%,transparent 11.5px,#05090a 12px)}
+.island::before{right:100%;background:radial-gradient(circle at 0 100%,transparent 11.5px,#000 12px)}
+.island::after{left:100%;background:radial-gradient(circle at 100% 100%,transparent 11.5px,#000 12px)}
 .island[data-view=timer]{width:230px}
 .island[data-view=glance] .turtle{top:34px;scale:1.25}
 .island[data-view=glance]{width:540px;height:168px;border-radius:0 0 34px 34px}
 .island[data-view=proof]{width:520px;height:96px;border-radius:0 0 30px 30px}
-.aurora{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:-1}
-.aurora::before{content:'';position:absolute;left:-30%;right:-30%;bottom:-70%;height:120%;opacity:.5;filter:blur(18px);
-  background:radial-gradient(40% 60% at 30% 50%,var(--sea),transparent 70%),radial-gradient(35% 55% at 68% 55%,#4b6fd1,transparent 70%),radial-gradient(30% 50% at 52% 40%,var(--mint),transparent 70%)}
-.island:not([data-view=rest],[data-view=timer]) .aurora::before{animation:drift 7s ease-in-out infinite alternate}
-.island[data-view=proof] .aurora::before{animation:sweep 1.1s ease-out both}
-@keyframes drift{from{translate:-8% 0}to{translate:8% -6%}}
-@keyframes sweep{from{translate:-60% 0;opacity:0}40%{opacity:.95}to{translate:0 0;opacity:.45}}
 .rest,.glance,.proof{position:absolute;inset:0;opacity:0;visibility:hidden;scale:.92;filter:blur(8px);transition:opacity .18s,scale .45s var(--spring),filter .25s,visibility 0s .18s}
 .island:is([data-view=rest],[data-view=timer]) .rest,.island[data-view=glance] .glance,.island[data-view=proof] .proof{opacity:1;visibility:visible;scale:1;filter:none;transition-delay:.08s,.05s,.08s,0s}
 #rest-text:empty{display:none}
 .rest{display:grid;grid-template-columns:1fr 78px 1fr;align-items:center;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer}
-/* Turtle eyes: round and glossy with a soft green lid. They watch the pointer, blink, smile and nap. */
+/* Turtle eyes: one colour, sharp, with hooded lids. They watch the pointer, blink, smile and nap. */
 .turtle{display:block;width:70px;height:26px;position:absolute;top:5px;left:50%;translate:-50% 0;cursor:pointer;transition:top .7s var(--spring),scale .25s var(--spring);--x:0px;--y:0px}
 .turtle svg{width:100%;height:100%;overflow:visible}
-.rim{fill:#8fdcbd}.ball{fill:#f4fffb}.iris{fill:#062019}.glint{fill:#fff}.lid{fill:#3f9d8a}
-.joy,.nap{fill:none;stroke:#a9efd2;stroke-width:4.5;stroke-linecap:round;visibility:hidden}
+.ball,.glint{fill:#fff}.iris{fill:#000}
+.joy,.nap{fill:none;stroke:#fff;stroke-width:4.5;stroke-linecap:round;visibility:hidden}
 .pupils{translate:var(--x) var(--y);transition:translate .09s linear}
 .eyes{transform-origin:46px 17px;animation:blink 5.3s infinite;transition:scale .4s var(--spring)}
 @keyframes blink{0%,95%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.08)}}
 .island[data-mood=curious] .eyes,.island[data-mood=alert] .eyes{scale:1.1}
-.island[data-mood=curious] .iris{r:9.2px}
+.island[data-mood=curious] .iris{r:7.2px}
 .iris{transition:r .3s}
 .island[data-mood=joy] .eyes,.island[data-mood=sleep] .eyes{visibility:hidden}
 .island[data-mood=joy] .joy,.island[data-mood=sleep] .nap{visibility:visible}
@@ -52,12 +45,12 @@ html,body{background:transparent;overflow:hidden;font:14px/1.3 "Segoe UI Variabl
 .widget:nth-child(2){animation-delay:.05s}.widget:nth-child(3){animation-delay:.1s}
 @keyframes pop{from{opacity:0;scale:.6}}
 .ring{position:relative;width:52px;height:52px;display:grid;place-items:center}
-.ring::before{content:'';position:absolute;inset:5px;border-radius:50%;background:#0b1716}
+.ring::before{content:'';position:absolute;inset:5px;border-radius:50%;background:#000}
 .ring b{position:relative;font-size:12px;font-variant-numeric:tabular-nums}
 .widget span{opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:84px}
 .actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 button{height:34px;border:0;border-radius:999px;color:inherit;font:600 12px/1 inherit;background:rgb(255 255 255/.10);box-shadow:inset 0 1px 0 rgb(255 255 255/.18);cursor:pointer;transition:background .15s,translate .35s var(--spring),scale .2s}
-button:hover{background:rgb(143 227 196/.26);translate:0 -2px}
+button:hover{background:rgb(255 255 255/.22);translate:0 -2px}
 button:active{scale:.95}
 .proof{display:flex;align-items:center;gap:12px;padding:30px 16px 0 20px}
 .tick{flex:none;width:28px;height:28px;fill:none;stroke:var(--mint);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
