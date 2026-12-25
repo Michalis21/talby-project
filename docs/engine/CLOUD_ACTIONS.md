@@ -199,4 +199,4 @@ With no AI of any kind, a request to do something offers “watch me” instead 
 
 ## Quite different words (CAT-A563)
 
-For a learned task that types nothing, the on-PC meaning model may recognise a request in different words. It only asks (“Is this what you taught me as …?”) and runs after “Go ahead”. Opposites and numbers must agree. The 0.65 score and 0.05 lead are chosen, not measured; the Windows check prints the real scores.
+A learned task that types nothing also runs for quite different words, only when sure: the on-PC meaning model scores at least 0.8, leads the next by 0.08, opposites and numbers agree, and something is named in both. Talby then says which taught task it used. It never asks. These limits are chosen, not measured; the Windows check prints real scores.

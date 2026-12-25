@@ -65,12 +65,13 @@ test('with no AI, only a request to do something is offered to be shown once, in
   assert.ok(SHOW_ME.includes('Say watch me')&&parseShowOnce('watch me'));
 });
 
-test('likeness only ever asks, and opposites or other numbers never pass',()=>{
-  const {likest}=require('../src/core/meaning.cjs'),list=['turn on focus view','zoom to 150'];
-  assert.strictEqual(likest('switch off the quiet page',list,[[1,0],[0.9,0],[0.1,0]]),null,'off is never taken for on');
-  assert.deepStrictEqual(likest('put focus on',list,[[1,0],[0.9,0],[0.1,0]]),{index:0,score:0.9});
-  assert.strictEqual(likest('turn off focus view',list,[[1,0],[0.99,0],[0.1,0]]),null);
-  assert.strictEqual(likest('zoom to 200',list,[[1,0],[0.1,0],[0.99,0]]),null);
-  assert.strictEqual(likest('put focus on',list,[[1,0],[0.9,0],[0.88,0]]),null,'two close ones: nothing is guessed');
+test('Talby takes a learned task only when sure: never for opposites, other numbers, two close ones or nothing named in both',()=>{
+  const {likest}=require('../src/core/meaning.cjs'),list=['turn on focus view','zoom to 150'],v=(a,b)=>[[1,0],[a,0],[b,0]];
+  assert.deepStrictEqual(likest('get the focus view on',list,v(0.9,0.1)),{index:0,score:0.9});
+  assert.strictEqual(likest('turn off focus view',list,v(0.99,0.1)),null);
+  assert.strictEqual(likest('zoom to 200',list,v(0.1,0.99)),null);
+  assert.strictEqual(likest('get the focus view on',list,v(0.9,0.88)),null);
+  assert.strictEqual(likest('switch on the quiet page',list,v(0.9,0.1)),null,'the model alone is not enough');
+  assert.strictEqual(likest('get the focus view on',list,v(0.7,0.1)),null,'likely is not sure');
   assert.deepStrictEqual(moves.askable([...learned('turn on focus view','word',[{do:'click',name:'Focus',kind:'Button'}]),...learned('find kiwi','word',[{do:'type',text:'kiwi'}])],'Word'),['turn on focus view']);
 });

@@ -71,7 +71,7 @@ function knows(list,text){
   return null;
 }
 
-// Learned tasks that type nothing, for this app: what a request in quite different words could have meant (CAT-A563).
+// Learned tasks that type nothing, for this app: what a request in quite different words may stand for (CAT-A563).
 const askable=(list,app)=>cleanMoves(list).filter(e=>e.key.slice(e.key.lastIndexOf('|')+1)===fold(app)&&e.moves.every(m=>m.do!=='type')).map(e=>e.key.slice(0,e.key.lastIndexOf('|')));
 
 // Reads what was saved, dropping anything that is not exactly a kept move.
