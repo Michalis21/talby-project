@@ -8,6 +8,7 @@
 // must still be there, a click that can't be taken back waits for "Go ahead", and "finished" is only said when the screen shows it.
 const {riskyName}=require('./risky-click.cjs');
 const {quoteUntrusted}=require('./untrusted.cjs');
+const {withProof}=require('./answer-proof.cjs');
 const {blocked,redact,fold}=require('./screen-memory.cjs');
 const {validateKeyStep}=require('./key-press.cjs');
 const {withWords}=require('./screen-words.cjs');
@@ -287,7 +288,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       if(run.pushed||run.requests-from.requests>=most.requests)return end('stuck','I couldn’t find it from this window. Open the page that has it and ask again, or say watch me, and do it once.');
       run.pushed=true;run.done.push('(Do not ask that. The person cannot see the numbers and wants you to do the steps. Choose from the list yourself, or open the menu, settings or app that has it.)');continue;
     }
-    if(capable&&!reply.steps.length&&reply.finished&&/^answer:/i.test(reply.say.trim()))return end('answered',`${reply.say.trim().slice(7).trim()}\n\n_Read from what’s on screen._`);
+    if(capable&&!reply.steps.length&&reply.finished&&/^answer:/i.test(reply.say.trim()))return end('answered',withProof(reply.say.trim().slice(7).trim(),[screen.window?.title,...screen.items.map(x=>x.name),screen.window?await words(screen.window):'',screen.text]));
     if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
     // Nothing was tried yet and something here may hold what it was looking for: asked to look once, never twice.
     if(!reply.steps.length&&!reply.finished&&!game&&!run.urged&&!run.done.length&&run.requests-from.requests<most.requests){
