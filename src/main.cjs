@@ -1362,7 +1362,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   // Any wording of a taught task (CAT-A564): the rules found nothing, so an AI is asked which one this is, and asked again
   // whether it is exactly that. Both must agree. What then works is remembered and never asked about again.
   let judged=null;
-  if(!known&&!waiting&&!mine&&!showing&&first.window&&!ca.isGame(goal)&&!ca.refusal(first.window)){
+  if(!known&&!waiting&&!mine&&!showing&&!(maybe&&require('./core/taught-match.cjs').asks(goal))&&first.window&&!ca.isGame(goal)&&!ca.refusal(first.window)){
     const online=db.settings.cloudActions===true&&!cloudOff;
     const judges=[...cloudSources(online&&freeCloud?.usable()===true,online&&ownUp()),...(localAI?.installed()===true?[{id:'pc',tier:2,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}]:[])];
     const match=require('./core/taught-match.cjs'),mineHere=judges.length?moves.choices(db.settings.learnedMoves,first.window.app,goal):[];

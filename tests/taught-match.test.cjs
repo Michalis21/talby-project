@@ -49,3 +49,9 @@ test('a likely task is checked while it is being picked, so a hit is one round t
   let calls=0;assert.deepStrictEqual(await judge((...a)=>{calls++;return ask(...a);},'bring me the quarterly report',cands),{index:0,value:''});
   assert.strictEqual(most,2);assert.strictEqual(calls,2);
 });
+
+test('a plain question never waits for matching, a request still does',()=>{
+  const {asks}=require('../src/core/taught-match.cjs');
+  for(const q of ['What is a focus view?','hey Talby how do I save a pdf','why is it slow'])assert.ok(asks(q),q);
+  for(const r of ['I need a pdf copy of the sales sheet','can you bring the report on screen','keep this chat quiet'])assert.ok(!asks(r),r);
+});

@@ -44,4 +44,6 @@ async function judge(ask,request,cands){
   const second=await(early&&index===guess?early:check(ask,request,said));
   return second?.same===true?{index,value}:null;
 }
-module.exports={judge,BLANK,MAX,PICK,SAME};
+// A plain question is answered, not matched to a task, so it is never made to wait.
+const asks=text=>/^(?:(?:hey |ok |okay )?(?:talby |tolby )?)(?:what|why|how|who|when|where|which|is|are|was|does|did|do you know|tell me about|explain)\b/.test(fold(text));
+module.exports={asks,judge,BLANK,MAX,PICK,SAME};
