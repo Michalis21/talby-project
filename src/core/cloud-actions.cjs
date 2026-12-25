@@ -79,8 +79,9 @@ function describeScreen(screen){
   screen.items.slice(0,LIMITS.controls).forEach((item,i)=>{const name=labelOf(item);if(name)lines.push(`${i+1}. ${clip(item.kind,24)}: ${name}${item.state?` [${item.state}]`:''}${item.at?` (${item.at[0]}, ${item.at[1]})`:''}`);});
   return `App: ${clip(screen.window.app,60)}\nWindow: ${clip(redact(screen.window.title||''),120)}\nControls:\n${lines.join('\n')||'(this app shares no control names)'}`;
 }
-function buildMessages(goal,screen,done,game=false,places=[],capable=false){
-  const history=(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
+function buildMessages(goal,screen,done,game=false,places=[],capable=false,before=''){
+  // The last task, so “the other one”, “not that” or “again” mean something (CAT-A547).
+  const history=(before?`\nJust before this (use it only if the request points back to it, as in “it”, “the other one”, “again” or a correction): ${clip(redact(before),600)}`:'')+(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
   return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
 }
 
@@ -171,7 +172,7 @@ const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return
 // step needs it; sent to the AI only with maySee, the person's separate yes.
 // resume continues an earlier run. With approved, the one step that waited for "Go ahead" may run; without it (the person took over
 // and said "continue") the screen may have changed, so the next steps are planned afresh.
-async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,maybe=false,capable=false,resume=null,approved=false,paused=()=>false,show=null,local=false,map=null,see=null,maySee=false,game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
+async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,maybe=false,capable=false,resume=null,approved=false,paused=()=>false,show=null,local=false,map=null,see=null,maySee=false,before='',game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
   const most=game?GAME:capable?ROOMY:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
   let waited=0;const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
@@ -282,7 +283,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!items.some(i=>!/^(?:minimi[sz]e|maximi[sz]e|restore|close|system|application)$/i.test(i.name.trim()))||game){const out=await blind();if(out)return out;if(out===false)continue;}
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
-    try{const messages=buildMessages(goal,{...screen,items},run.done,game,appMap.hints(map,screen.window?.app,goal),capable);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};raw=await ask(messages,SCHEMA);}
+    try{const messages=buildMessages(goal,{...screen,items},run.done,game,appMap.hints(map,screen.window?.app,goal),capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};raw=await ask(messages,SCHEMA);}
     // The free AI is busy, offline or used up: nothing done so far is hidden, and nothing more is tried.
     catch(error){if(signal?.aborted||!error?.code)throw error;return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code});}
     if(paused())return end('paused',`You took over, so I stopped after ${count(run)}. Say “continue” and I’ll look again and carry on.`);

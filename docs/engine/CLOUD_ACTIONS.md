@@ -150,3 +150,7 @@ The second hard test scored 33/48. Several misses were questions such as "Which 
 ## CAT-A546: it sees the state, not only the names
 
 The rebuilt Windows helper reads a window's controls in one cached UI Automation call and marks each as on, off, selected or focused. The planner is told not to press what is already as wanted.
+
+## CAT-A547: follow-ups and corrections
+
+"No, the other one" and "again" used to reach the planner with no memory of the task before. For three minutes, in the same chat, it now gets the last request and the steps done. It costs no extra request.
