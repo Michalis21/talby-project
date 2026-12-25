@@ -33,7 +33,7 @@ from quality import digest, trusted_manifest, verified_files
 
 STANDARD_MANIFEST_SHA256 = "c809fce123d038bd638bcc468e733c86de9354ac041acd15801802cf7b5857d8"
 DEFAULT_MANIFEST = Path(__file__).parent / "speech-standard-manifest.json"
-ENGLISH_MANIFEST_SHA256 = "e0eda349134dcf6888bf139eda7c4d3f75de99c5c4a141165ae91fb025b933ca"
+ENGLISH_MANIFEST_SHA256 = "df909bc271364469ec28f770dac94f0c748148157264796f9b6af37047d59aea"
 MODELS = {"standard": (DEFAULT_MANIFEST, STANDARD_MANIFEST_SHA256),
           "english": (Path(__file__).parent / "speech-english-manifest.json", ENGLISH_MANIFEST_SHA256)}
 MEANING_MANIFEST_SHA256 = "9f96b42ad8edbb90c4149257a4db6b030b45cc442504a3c3b68863f80fe9dae9"
