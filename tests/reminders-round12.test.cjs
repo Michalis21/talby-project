@@ -86,9 +86,10 @@ test('a weekday with a time rings that day, labelled with the day; without a tim
   assert.deepEqual(parseClockReminder('remind me on friday at 10 am to pay rent',thu),{type:'timer',seconds:86400,label:'pay rent (tomorrow 10:00)'});
   assert.equal(parseClockReminder('remind me to water the plants on sunday at 6 pm',thu).label,'water the plants (Sunday 18:00)');
   assert.equal(parseClockReminder('remind me at 9 am on thursday to call',thu).seconds,7*86400-3600,'the same weekday means next week');
+  assert.equal(parseClockReminder('remind me on friday at 9 am to pay rent',new Date(2026,11,25,6,20)).label,'pay rent (09:00)','said on the day itself, before the time');
   const {validatePlanStep}=require('../src/core/intent.cjs');
   const step=parseClockReminder('remind me on wednesday at 8 pm to call dad',thu);
   assert.ok(step.seconds>6*86400);assert.deepEqual(validatePlanStep(step),step);
   // Like “tomorrow”: the usual time is taken and shown, instead of one more question (CAT-A418).
-  const got=route('remind me on friday to pay rent');assert.equal(got.type,'timer');assert.match(got.label,/^pay rent \((?:tomorrow|Friday) 09:00\)$/);
+  const got=route('remind me on friday to pay rent');assert.equal(got.type,'timer');assert.match(got.label,/^pay rent \((?:(?:tomorrow|Friday) )?09:00\)$/);
 });
