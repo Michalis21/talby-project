@@ -859,11 +859,11 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
           start:(exe,args)=>{require('node:child_process').spawn(exe,args,{detached:true,stdio:'ignore'}).unref();},openExternal:async u=>{if(!smokeMode)await shell.openExternal(u);},
           host:systemHost,talbyPid:process.pid,wait:ms=>new Promise(r=>setTimeout(r,ms))});
         traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
-      const mine=require('./core/learned-moves.cjs').named(db.settings.learnedMoves,text);
+      const taught=require('./core/learned-moves.cjs'),mine=taught.named(db.settings.learnedMoves,text)||(['ai','blocked','clarify'].includes(intent.type)&&!cloudWaiting(text)&&!writingRequest(text)?taught.knows(db.settings.learnedMoves,text):null);
       const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{smart:freeCloud?.usable()===true||ownUp(),writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
       const maybe=!goal&&intent.type==='ai'&&!writingRequest(text)&&(freeCloud?.usable()===true||ownUp())&&db.settings.cloudActions===true&&require('./core/cloud-actions.cjs').mayBeTask(text);
       const reply=(goal||maybe)&&await cloudAction(goal||text.trim(),{maybe,text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source,mine});
-      if(reply&&mine&&reply.evidence?.state==='verified'){const habit=require('./core/learned-moves.cjs').followed(db.settings.taskPairs,lastTask,mine.alias);lastTask={alias:mine.alias,at:Date.now()};
+      if(reply&&mine&&!mine.reworded&&reply.evidence?.state==='verified'){const habit=require('./core/learned-moves.cjs').followed(db.settings.taskPairs,lastTask,mine.alias);lastTask={alias:mine.alias,at:Date.now()};
         persistField('settings',{...db.settings,taskPairs:habit.pairs});if(habit.offer)reply.message+=`\n\n_You often do “${habit.offer[0]}” and then “${habit.offer[1]}”. Say “${habit.offer[0]}, then ${habit.offer[1]}” to do both at once._`;}
       if(reply){tallyAs=reply.used||null;delete reply.used;if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
     }
@@ -1449,7 +1449,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   }
   // Said once, when something new has been learned (CAT-A514).
   const grew=moves.cleanMoves(db.settings.learnedMoves).length,learnedNow=result.state==='done'&&!result.learned&&!known&&moves.recall(db.settings.learnedMoves,goal,result.run.app);
-  const lesson=learnedNow?`\n\n_I’ve learned this one: next time I’ll do it myself, with no AI. ${grew===1?'That’s the first thing I’ve learned.':`That’s ${grew} things learned.`}_`:'';
+  const lesson=learnedNow?`\n\n_I’ve learned this one: next time I’ll do it myself, with no AI, even if you word it a bit differently. ${grew===1?'That’s the first thing I’ve learned.':`That’s ${grew} things learned.`}_`:'';
   const state=result.state==='done'?'verified':result.steps?'handoff':'unchanged';
   // For the free count: cloud AI was asked, or Talby did remembered steps by itself.
   return {used:result.requests&&!onDevice?'cloud':result.steps?'pc':null,message:ca.report(result,{remaining:freeCloud?.snapshot().remaining})+lesson+notice,evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};

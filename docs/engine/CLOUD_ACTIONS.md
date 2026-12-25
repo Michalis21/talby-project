@@ -183,3 +183,9 @@ With your own free accounts, a reply that takes over 2.5 seconds is raced agains
 ## CAT-A555: wordings that did the wrong thing
 
 “Kill the audio”, “move on to another tune”, “capture what I’m seeing” and similar now do what they say, and a request for advice never closes a window. These were found with tests/fixtures/odd-phrasings.json, so that set is no longer unseen for them.
+
+## Said another way (CAT-A557)
+
+A learned or shared task answers to the same request in other words, on this PC, with no AI and no network. `src/core/same-request.cjs` sets aside politeness, little words and a short list of true synonyms (make/create, open/bring up, turn on/enable, picture/image). Word order is kept and nothing is matched by likeness. A task that types words runs only when those words were said. The new-name slot (CAT-A514) works across wordings too.
+
+Not measured on real use: it covers the listed synonyms only.

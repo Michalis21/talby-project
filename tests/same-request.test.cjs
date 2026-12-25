@@ -1,0 +1,35 @@
+const test=require('node:test');
+const assert=require('node:assert');
+const {same}=require('../src/core/same-request.cjs');
+const moves=require('../src/core/learned-moves.cjs');
+
+test('the same request in other words is the same',()=>{
+  for(const [a,b] of [['make a new folder','create a folder'],['turn on dark mode','could you switch dark mode on please'],['open the sales report','bring up my sales report for me'],
+    ['export the picture','Hey Talby, export the image'],['find the invoice','can you search for the invoice'],['empty the list in notepad','please empty my list']])
+    assert.ok(same(a,b,'notepad'),`${a} / ${b}`);
+});
+test('a different request is never the same',()=>{
+  for(const [a,b] of [['turn on dark mode','turn off dark mode'],['copy notes to backup','copy backup to notes'],['delete page 2','delete page 3'],['save the file','export the file'],
+    ['mute the chat','do not mute the chat'],['open word','close word'],['open the start menu','open the menu'],['new tab','close tab']])
+    assert.ok(!same(a,b),`${a} / ${b}`);
+});
+const learned=(goal,app,list,expect='Saved')=>[{key:moves.keyOf(goal,app),expect,moves:list,at:1}];
+test('a learned task answers to another wording, in its own app only',()=>{
+  const list=learned('turn on focus view','Word',[{do:'click',name:'Focus',kind:'Button'}]);
+  assert.ok(moves.recall(list,'please switch focus view on','Word'));
+  assert.strictEqual(moves.recall(list,'please switch focus view on','Excel'),null);
+  assert.deepStrictEqual(moves.knows(list,'can you enable focus view'),{alias:'can you enable focus view',goal:'can you enable focus view',app:'word',said:'can you enable focus view',reworded:true});
+  assert.strictEqual(moves.knows(list,'disable focus view'),null);
+});
+test('the one new word still changes when the rest is reworded',()=>{
+  const list=learned('make a new folder called Holiday','explorer',[{do:'click',name:'New folder',kind:'Button'},{do:'type',text:'Holiday'},{do:'key',combo:'enter'}],'Holiday');
+  list[0].slot={before:'',after:'',app:'explorer'};
+  const found=moves.recall(list,'could you create a folder named Tax 2026 please','explorer');
+  assert.strictEqual(found.moves[1].text,'Tax 2026');
+  assert.strictEqual(found.expect,'Tax 2026');
+  assert.strictEqual(moves.recall(list,'create a folder named Work and share it','explorer'),null);
+});
+test('a task that types words never types words that were not said',()=>{
+  const list=learned('search the photo','Photos',[{do:'type',text:'photo'},{do:'key',combo:'enter'}]);
+  assert.strictEqual(moves.recall(list,'find the image','Photos'),null);
+});

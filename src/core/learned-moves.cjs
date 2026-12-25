@@ -4,6 +4,7 @@
 // Kept: names of controls, keys, and typed words only when they were in the person's own request. A task that needed a "Go ahead"
 // is never kept, so nothing that sends, pays or deletes can repeat by itself.
 const {fold}=require('./screen-memory.cjs');
+const sameRequest=require('./same-request.cjs');
 const {riskyName}=require('./risky-click.cjs');
 // A click on words read from the picture has the kind “Words” and is found again the same way, on this PC.
 const {validateKeyStep}=require('./key-press.cjs');
@@ -35,21 +36,38 @@ const slotOf=(goal,moves,expect)=>{
   return {before,after};
 };
 // The new words as they were said, capitals and all; null when the request isn't this template.
-function fill({before,after},goal){
-  const tokens=String(goal||'').split(/\s+/).filter(t=>fold(t)),words=tokens.map(fold);
-  const head=before?before.split(' '):[],tail=after?after.split(' '):[],n=words.length-head.length-tail.length;
-  if(n<1||n>6||words.some(w=>w.includes(' '))||head.some((w,i)=>words[i]!==w)||tail.some((w,i)=>words[words.length-tail.length+i]!==w))return null;
-  const value=tokens.slice(head.length,head.length+n).join(' ').replace(/[.,;:!?…]+$/,'').replace(/^[“"']+|[”"']+$/g,'');
+function fill({before,after},goal,app=''){
+  const tokens=String(goal||'').split(/\s+/).filter(t=>fold(t)),said=sameRequest.words(goal,app);
+  // The fixed words may be said another way too (CAT-A557): “create a folder named …” is “make a new folder called …”.
+  const head=before?sameRequest.words(before):[],tail=after?sameRequest.words(`x ${after}`).slice(1):[];
+  if(said.length<=head.length+tail.length||head.some((w,i)=>said[i].c!==w.c)||tail.some((w,i)=>said[said.length-tail.length+i].c!==w.c))return null;
+  let from=head.length?said[head.length-1].to+1:0;const to=tail.length?said[said.length-tail.length].from:said[said.length-1].to+1;
+  // “a”, “the” and “my” just before the new words belong to the sentence, unless the learned words ended without one.
+  while(from<to-1&&sameRequest.LITTLE.has(fold(tokens[from])))from++;
+  const n=to-from;if(n<1||n>6)return null;
+  const value=tokens.slice(from,to).join(' ').replace(/[.,;:!?…]+$/,'').replace(/^[“"']+|[”"']+$/g,'');
   return value&&value.length<=60&&!JOINS.test(fold(value))?value:null;
 }
+// The same request in other words (CAT-A557). What a task types must still be in what was said.
+function reworded(list,goal,app){
+  return [...list].reverse().find(e=>{const cut=e.key.lastIndexOf('|'),own=e.key.slice(cut+1);
+    return own===fold(app)&&sameRequest.same(e.key.slice(0,cut),goal,own)&&e.moves.every(m=>m.do!=='type'||` ${fold(goal)} `.includes(` ${fold(m.text)} `));})||null;
+}
 function find(list,goal,app){
-  const exact=list.find(e=>e.key===keyOf(goal,app));if(exact)return exact;
+  const exact=list.find(e=>e.key===keyOf(goal,app))||reworded(list,goal,app);if(exact)return exact;
   for(const e of [...list].reverse()){
     if(!e.slot||e.slot.app!==fold(app))continue;
-    const value=fill(e.slot,goal);if(!value)continue;
+    const value=fill(e.slot,goal,e.slot.app);if(!value)continue;
     const old=fold(e.moves.find(m=>m.do==='type').text);
     return {...e,entry:e,moves:e.moves.map(m=>m.do==='type'?{...m,text:value}:{...m}),expect:fold(e.expect)===old?value:e.expect};
   }
+  return null;
+}
+// The app a request was learned in, when it is one Talby knows in any wording: it can then come to the front by itself.
+function knows(list,text){
+  if(typeof text!=='string'||text.length>300)return null;
+  const all=cleanMoves(list);
+  for(const app of new Set(all.map(e=>e.key.slice(e.key.lastIndexOf('|')+1)).filter(Boolean)))if(find(all,text,app))return {alias:text,goal:text,app,said:text,reworded:true};
   return null;
 }
 
@@ -145,4 +163,4 @@ function mend(list,key,index,move){
 }
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={followed,chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={knows,followed,chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
