@@ -21,6 +21,7 @@ function parseSayAgain(text){
   // “Sorry” alone is an apology; “Sorry?” is a question. The recognizer writes the question mark.
   if(asked&&/^(?:sorry|what|huh|hm+|eh|excuse me|say what)$/.test(t)||/^(?:huh|say what)$/.test(t)||MISSED.test(t))return {type:'repeat'};
   if(/^(?:spell (?:that|it)(?: out)?(?: for me)?|how (?:do (?:you|i) spell (?:that|it)|(?:is|'s) (?:that|it) (?:spelled|spelt|written))|how's (?:that|it) (?:spelled|spelt))$/.test(t))return {type:'help',topic:'spell-that'};
+  if(/^(?:check that(?: answer)?|double[- ]check (?:that|that answer)|are you sure(?: about that)?|is that (?:really )?(?:right|true|correct)|(?:get (?:me )?)?a second opinion|second opinion)$/.test(t))return {type:'help',topic:'check-that'};
   if(/^(?:what (?:did i (?:just |last )?(?:ask|say to) ?(?:you|talby)?(?: (?:just now|again|last))?|was (?:the last thing i (?:asked|said)(?: (?:you|to you))?|my (?:last )?(?:question|request)(?: again)?|i asking(?: (?:you|about))?))|repeat (?:what i (?:just )?(?:asked|said)|my (?:last )?(?:question|request)))$/.test(t))return {type:'help',topic:'my-question'};
   return null;
 }

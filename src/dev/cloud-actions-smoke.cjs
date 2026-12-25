@@ -11,7 +11,7 @@ class Desk:Form{
  Button Make(string name,int y,string after){var b=new Button{Text=name,Location=new Point(20,y),Size=new Size(260,34)};b.Click+=(s,e)=>{state.Text=after;File.AppendAllText(log,name+"\\n");};Controls.Add(b);return b;}
  Desk(string file,string hint=""){log=file;Text="Desk check";ClientSize=new Size(420,200);StartPosition=FormStartPosition.CenterScreen;Make("Wrap lines"+hint,10,"Lines are wrapped");Make("Start over",50,"Nothing yet");Make("Send",90,"Message has left");var night=Make("Night mode",10,"Night is on");night.Location=new Point(300,50);night.Size=new Size(100,34);night.Visible=false;var more=Make("More",10,"More is open");more.Location=new Point(300,10);more.Size=new Size(100,34);more.Click+=(s,e)=>night.Visible=!night.Visible;Controls.Add(state);
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
- [STAThread]static void Main(string[] a){Application.Run(a.Length<2?(Form)new Desk(a[0]):a[1]=="renamed"?(Form)new Desk(a[0]," (Ctrl+L)"):a[1]=="jar"?(Form)new Jar(a[0]):new Drawn(a[0]));}
+ [STAThread]static void Main(string[] a){Application.Run(a.Length<2?(Form)new Desk(a[0]):a[1]=="renamed"?(Form)new Desk(a[0]," (Ctrl+L)"):a[1]=="jar"?(Form)new Jar(a[0]):a[1]=="yard"?(Form)new Yard(a[0]):new Drawn(a[0]));}
 }`;
 // A box to type a name into and a button that uses it, for steps learned with one name and repeated with another.
 const JAR=`
@@ -27,6 +27,19 @@ class Jar:Form{
    // Letting go of Alt over its own window leaves it in menu mode, where typed letters are swallowed: Escape ends that.
    keybd_event(0x1B,0,0,UIntPtr.Zero);keybd_event(0x1B,0,2,UIntPtr.Zero);box.Focus();};}
 }`;
+// A long list to scroll, and a token to drag onto a tray: the two moves nothing above needs (CAT-A543).
+const YARD=`
+class Yard:Form{
+ [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
+ public Yard(string log){Text="Yard check";ClientSize=new Size(520,320);StartPosition=FormStartPosition.CenterScreen;
+  var state=new Label{Text="Waiting",Location=new Point(20,280),AutoSize=true};
+  var list=new ListBox{Location=new Point(20,20),Size=new Size(200,90)};for(int i=1;i<=30;i++)list.Items.Add("Row "+i);
+  var token=new Button{Text="Red disc",Location=new Point(260,30),Size=new Size(160,34)};var tray=new Button{Text="Finished tray",Location=new Point(260,180),Size=new Size(160,60)};
+  token.MouseUp+=(s,e)=>{if(!tray.RectangleToScreen(tray.ClientRectangle).Contains(Cursor.Position))return;state.Text="Disc is in the tray";File.AppendAllText(log,"dragged\\n");};
+  var seen=false;var t=new Timer{Interval=60};t.Tick+=(s,e)=>{if(seen||list.TopIndex==0)return;seen=true;state.Text="List moved down";File.AppendAllText(log,"scrolled\\n");};t.Start();
+  Controls.Add(list);Controls.Add(token);Controls.Add(tray);Controls.Add(state);
+  Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();keybd_event(0x1B,0,0,UIntPtr.Zero);keybd_event(0x1B,0,2,UIntPtr.Zero);list.Focus();};}
+}`;
 // A window that only paints its words, like a game: Windows knows no button in it.
 const DRAWN=`
 class Drawn:Form{
@@ -41,7 +54,7 @@ class Drawn:Form{
 }`;
 async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings,pointing,press,swapLocal,listen,pause,planned,tap}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
-  fs.writeFileSync(source,SOURCE+JAR+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
+  fs.writeFileSync(source,SOURCE+JAR+YARD+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
   const say=async(text,how)=>{try{await command(text,how);}catch(error){return 'ERROR '+error.message;}return last();};
   // The installed app can lose the front for a moment after a click: wait for the test window, and ask for it if it stays away, as a person would.
@@ -55,6 +68,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
       // The picture request: kept as its type and size, answered with the second painted line.
       if(Array.isArray(text)){sent.push('picture '+text[1].image_url.url.length);return JSON.stringify({found:true,x:150,y:550,label:'Red brush'});}
       sent.push(text);
+      if(wanted.steps)return JSON.stringify({steps:wanted.steps(name=>Number(new RegExp('(\\d+)\\. \\w+: '+name).exec(text)?.[1])),finished:true,expect:wanted.expect,say:''});
       if(wanted.picture)return JSON.stringify({steps:[],finished:false,expect:'',say:'It is only drawn.'});const n=Number(new RegExp('(\\d+)\\. \\w+: '+wanted.name).exec(text)?.[1]);
       if(wanted.menu){const at=Number(new RegExp('(\\d+)\\. \\w+: '+wanted.menu).exec(text)?.[1]);return JSON.stringify(Number.isInteger(at)?{steps:[{do:'click',n:at}],finished:true,expect:wanted.expect,say:''}:{steps:[{do:'right',n}],finished:false,expect:'',say:''});}
       if(wanted.open)return JSON.stringify({steps:[{do:'wait'},{do:'double',n}],finished:true,expect:wanted.expect,say:''});
@@ -145,6 +159,18 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
       assert('With no free AI, “Show me how” is planned on this PC and nothing is sent (CAT-A508) · '+reply.replace(/\s+/g,' ').slice(0,120),/^That’s it, you did it/.test(reply)&&/Worked out on this PC/.test(reply)&&localAsks.length===1&&sent.length===cloudAsks);
       assert('With spoken replies on, the step to do is said aloud (CAT-A509) · '+ear.said.join(' | ').slice(0,100),ear.said.some(t=>/^Click “Wrap lines”\.$/.test(t)));
     }finally{ear.stop();noLocal();noCloud();}
+    // The moves nothing above needs: scroll, drag, open an app and search (CAT-A543).
+    child.kill();await wait(300);child=spawn(exe,[log,'yard'],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Yard check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
+    wanted={steps:()=>[{do:'scroll',direction:'down'}],expect:'List moved down'};const scrolled=await say('On my screen, take me further along that list');
+    assert('Cloud actions scroll a real list (CAT-A543) · '+scrolled.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-20),/^Done\./.test(scrolled)&&/scrolled/.test(did()));
+    wanted={steps:n=>[{do:'drag',n:n('Red disc'),to:n('Finished tray')}],expect:'Disc is in the tray'};const dragged=await say('On my screen, file the red disc under finished');
+    assert('Cloud actions drag one thing onto another in a real window (CAT-A543) · '+dragged.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-20)+' · saw '+String(sent.at(-1)).split('Controls').slice(1).join(' ').replace(/\s+/g,' ').slice(0,400),/^Done\./.test(dragged)&&/dragged/.test(did()));
+    wanted={steps:()=>[{do:'open',name:'notepad'}],expect:''};const openedApp=await say('On my screen, get me somewhere to jot this');let there=null;
+    for(let i=0;i<40&&!/notepad/i.test(there?.app||'');i++){await wait(200);there=await front().catch(()=>null);}
+    const running=/notepad/i.test(String(execFileSync('tasklist',['/fi','imagename eq notepad.exe'],{windowsHide:true})));
+    assert('Cloud actions start an app (CAT-A543) · running '+running+' · front '+(there?.app||'none')+' · '+openedApp.replace(/\s+/g,' ').slice(0,160),running);
+    try{execFileSync('taskkill',['/im','notepad.exe','/f'],{windowsHide:true,stdio:'ignore'});}catch{}
+
     const count=sent.length,off=await say('Turn off cloud actions');
     // A learned task stays on the PC, so it may still run; a new one is neither sent nor pressed.
     await say('Turn on line wrapping in this window');const settled=did();await say('On my screen, make these lines wrap for me');

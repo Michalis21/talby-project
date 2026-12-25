@@ -139,3 +139,10 @@ Hard test, gpt-oss-20b run as the cloud path on a CPU runner: 30/48, against 36/
 ## CAT-A540: no questions about its own workings
 
 The second hard test scored 33/48. Several misses were questions such as "Which menu item number is Word Wrap?" or "Could you scroll?". Those are now sent back to the model once and never shown to the person.
+
+## CAT-A541 to A543: proof, a second opinion, and the moves in a real window
+
+- "Check that" sends the last AI question and answer to another of the person's free models, which agrees, disagrees or can't confirm. Only on request.
+- An answer read from the screen quotes the line it came from. A figure the screen doesn't show is marked as unproven (`src/core/answer-proof.cjs`).
+- The Windows smoke now also scrolls a list, drags a token onto a tray and starts Notepad by cloud steps.
+- A long list no longer crowds buttons out of what the planner sees (CAT-A545). Search is unit-tested only, since the test run opens no browser.
