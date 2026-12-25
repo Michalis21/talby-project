@@ -24,7 +24,7 @@ jobs:
           python-version: '3.12'
       - run: pip install ctranslate2==4.8.3 faster-whisper==1.2.1 transformers==4.57.1 && pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Download the model Talby uses today
-        run: python -I audio/install_model.py --model english --destination original
+        run: python audio/install_model.py --model english --destination original
       - name: Convert OpenAI's weights to int8
         run: |
           ct2-transformers-converter --model openai/whisper-small.en --quantization int8 --output_dir converted
