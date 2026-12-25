@@ -99,3 +99,7 @@ html body.nocturne-app .message.assistant .message-copy{align-self:baseline;marg
   html body.nocturne-app #thread .message:is(:hover,:focus-within,:last-of-type) .message-time{opacity:1}
 }
 @media (prefers-reduced-motion:reduce){html body.nocturne-app #thread .message .message-time{transition:none}}
+/* Settings: one even, rounded switcher that lines up with the page, not a bar running off its edges. */
+html:root body.nocturne-app.calm #modal .settings-map{display:flex;gap:4px;margin:0 0 14px;padding:4px;top:-14px;border-radius:999px;box-shadow:var(--rim),0 8px 24px -18px #0a2a2670}
+html:root body.nocturne-app.calm #modal .settings-map button{flex:1 1 0;justify-content:center;border-radius:999px}
+html:root body.nocturne-app.calm #modal #settings-section-0{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
