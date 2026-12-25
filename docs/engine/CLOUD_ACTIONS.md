@@ -285,3 +285,7 @@ Before a screen task starts, a “Reject all” or “necessary cookies only” 
 ## How it works (CAT-A594)
 
 The planner is told the rules of the game or app in front (2048, chess, minesweeper, spreadsheets, shops and more), one line, only when it matches.
+
+## Waiting only as long as needed (CAT-A595)
+
+After opening an app, or when something is loading, the next step starts as soon as the screen has changed and held still, instead of after a fixed pause.

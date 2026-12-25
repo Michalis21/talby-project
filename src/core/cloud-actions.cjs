@@ -236,6 +236,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     waited+=now()-since;run.helped=true;run.last='';run.planned=null;run.done.push('(The person did the next step themselves and the screen changed. Carry on from here. If the request is done now, say finished with no steps.)');return true;
   };
   const played=()=>end('paused',`I made ${count(run)==='1 step'?'1 move':`${count(run,true)} moves`} so far. Say “continue” and I’ll keep playing.`);
+  // Waits only as long as the screen is still changing (CAT-A595): it moves on once something new has appeared and held still.
+  const print=s=>`${s.window?.title||''}|${s.window?.app||''}|${s.items.map(i=>i.name).join('|')}`;
+  const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
   const perform=async step=>{
     signal?.throwIfAborted?.();
     // One go-ahead is for one step, whatever happens to it.
@@ -262,7 +265,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do==='type'&&run.planned&&run.moves.at(-1)?.do==='click'&&OPENER_MENU.test(run.moves.at(-1).name||'')&&unseen(screen.items,run.planned)>=2)return {lost:true};
     if(step.do==='drag'){const target=sameControl(screen.items,step.wantTo);if(!target)return {lost:true};step={...step,target};}
     // Nothing is pressed while something loads; the next look sees what has appeared.
-    if(step.do==='wait'){say('Waiting for it to load…');await wait(settle*12,signal);run.done.push(describe(step,item));run.moves.push({do:'wait'});return {};}
+    if(step.do==='wait'){say('Waiting for it to load…');await settled(print(screen),settle*12);run.done.push(describe(step,item));run.moves.push({do:'wait'});return {};}
     // Shown, not done: the step is pointed at, and the next one waits until the person's own action has changed the screen.
     if(show){
       const picture=async()=>`${describeScreen(screen)} ${screen.window?await words(screen.window):''}`;
@@ -296,7 +299,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do==='type')run.typed=true;else if(why)run.typed=false;
     run.tabbed=step.do==='key'?/(?:^|\+)tab$/.test(step.combo)||(run.tabbed&&/^(?:up|down|left|right)$/.test(step.combo)):false;
     run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
-    run.acted=true;await wait(step.do==='open'?settle*4:settle,signal);return {};
+    run.acted=true;if(step.do==='open')await settled(print(screen),settle*8);else await wait(settle,signal);return {};
   };
   // Runs the queued steps. Returns a final result, or null to look again.
   const drain=async()=>{
