@@ -196,3 +196,7 @@ Learned tasks chain by any wording too (CAT-A560).
 The model's first question goes back to it with the request, because models often ask what was already said. A second question reaches the person. When a capable model has been asked twice and still plans nothing, one menu or panel is opened and it looks again. Not yet scored.
 
 With no AI of any kind, a request to do something offers “watch me” instead of a dead end (CAT-A562).
+
+## Quite different words (CAT-A563)
+
+For a learned task that types nothing, the on-PC meaning model may recognise a request in different words. It only asks (“Is this what you taught me as …?”) and runs after “Go ahead”. Opposites and numbers must agree. The 0.65 score and 0.05 lead are chosen, not measured; the Windows check prints the real scores.

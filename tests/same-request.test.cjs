@@ -64,3 +64,13 @@ test('with no AI, only a request to do something is offered to be shown once, in
   assert.ok(!looksLikeDoing('what is word wrap'));
   assert.ok(SHOW_ME.includes('Say watch me')&&parseShowOnce('watch me'));
 });
+
+test('likeness only ever asks, and opposites or other numbers never pass',()=>{
+  const {likest}=require('../src/core/meaning.cjs'),list=['turn on focus view','zoom to 150'];
+  assert.strictEqual(likest('switch off the quiet page',list,[[1,0],[0.9,0],[0.1,0]]),null,'off is never taken for on');
+  assert.deepStrictEqual(likest('put focus on',list,[[1,0],[0.9,0],[0.1,0]]),{index:0,score:0.9});
+  assert.strictEqual(likest('turn off focus view',list,[[1,0],[0.99,0],[0.1,0]]),null);
+  assert.strictEqual(likest('zoom to 200',list,[[1,0],[0.1,0],[0.99,0]]),null);
+  assert.strictEqual(likest('put focus on',list,[[1,0],[0.9,0],[0.88,0]]),null,'two close ones: nothing is guessed');
+  assert.deepStrictEqual(moves.askable([...learned('turn on focus view','word',[{do:'click',name:'Focus',kind:'Button'}]),...learned('find kiwi','word',[{do:'type',text:'kiwi'}])],'Word'),['turn on focus view']);
+});

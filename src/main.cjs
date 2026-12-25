@@ -1359,6 +1359,13 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
       await issueApproval(text,{window:first.window});cloudPause={kind:'shared',request:text,goal,at:Date.now()};
       return {message:`Other PCs learned this one:\n\n${require('./core/task-file.cjs').steps(found.moves)}\n\nSay “Go ahead” and I’ll do it here.`,evidence:{state:'unchanged',method:'local-state'}};}
   }
+  // Quite different words for a learned task (CAT-A563): the model on this PC asks which was meant. It never acts on likeness.
+  if(!known&&waiting?.kind==='same'&&wentAhead)known=moves.recall(db.settings.learnedMoves,waiting.meant,first.window?.app);
+  else if(!known&&!waiting&&!mine&&first.window&&!ca.isGame(goal)&&meaning&&meaningModel.ready()){
+    const learned=moves.askable(db.settings.learnedMoves,first.window.app),near=await meaning.closest(goal,learned);
+    if(near&&!ca.refusal(first.window)){await issueApproval(text,{window:first.window});cloudPause={kind:'same',request:text,goal,meant:learned[near.index],at:Date.now()};
+      return {message:`Is this what you taught me as “${learned[near.index]}”? Say “Go ahead” and I’ll do it here, with no AI. Or say it again and I’ll treat it as new.`,evidence:{state:'unchanged',method:'local-state'}};}
+  }
   // A task you named runs from anywhere, because Talby brings its app forward first (CAT-A514).
   if(mine&&!known&&!waiting&&mine.app){
     try{const go=interpretRequest('switch to '+mine.app,{messages:[]});await executeLocal(go,signal);await new Promise(r=>setTimeout(r,250));first=await look();known=first.window?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;}
@@ -4379,7 +4386,9 @@ app.whenReady().then(async()=>{
           assert('“Add up what I copied” totals the clipboard and “copy that” copies the number alone (CAT-A633) · '+added.slice(0,40),/^Total 1,284\.50 from 2 numbers/.test(added)&&figure==='1,284.50');}
         // Other wordings (CAT-A636), with the real model where the runner installed it: a sure one runs, chat does not.
         if(process.env.TALBY_SMOKE_MEANING){await meaning.warm();await command('Which day is it today, then');const day=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
-          assert('Other wordings are understood by the model on this PC, and said back (CAT-A636) · '+day.slice(0,60),meaningModel.ready()&&/I took that as “what's the date today”/.test(day));}
+          assert('Other wordings are understood by the model on this PC, and said back (CAT-A636) · '+day.slice(0,60),meaningModel.ready()&&/I took that as “what's the date today”/.test(day));
+          const taught=['turn on focus view','export the sales report'],hit=await meaning.closest('switch to the distraction free mode',taught,{timeoutMs:3000}),miss=await meaning.closest('order a pizza for tonight',taught,{timeoutMs:3000});
+          assert('A learned task is recognised from different words and unrelated words are not (CAT-A563) · '+JSON.stringify({hit,miss}),!miss&&(!hit||hit.index===0));}
         // Clean what I copied (CAT-A634): the real clipboard loses the tracking tags, and undo puts the original back.
         {const before=await clip.readText(),dirty='https://example.com/a?id=7&utm_source=mail&fbclid=abc';await clip.writeText(dirty);await command('Clean the link I copied');const cleaned=await clip.readText();
           await command('Undo the clipboard change');const back=await clip.readText();await clip.writeText(before);

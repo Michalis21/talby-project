@@ -74,6 +74,16 @@ function examples(){
 }
 const dot=(a,b)=>{let sum=0;for(let i=0;i<a.length;i++)sum+=a[i]*b[i];return sum;};
 
+// Opposites and numbers read alike to the model, so they must agree exactly before anything is asked.
+const turns=text=>[...(tidy(text).match(/\b(?:on|off|not|no|don't|never|up|down|in|out|more|less|un\w+|dis\w+|\d+)\b/g)||[])].sort().join(' ');
+const LIKE=0.65,CLEAR=0.05;
+// vectors: the request first, then one for each learned request.
+function likest(text,list,[own,...others]){
+  const ranked=others.map((v,i)=>({i,score:dot(own,v)})).sort((a,b)=>b.score-a.score),[best,next]=ranked;
+  if(!best||best.score<LIKE||next&&best.score-next.score<CLEAR||turns(text)!==turns(list[best.i]))return null;
+  return {index:best.i,score:best.score};
+}
+
 class MeaningMatcher{
   constructor({python,script,model,tokenizer,spawnProcess=spawn,idleMs=10*60*1000}){Object.assign(this,{python,script,model,tokenizer,spawnProcess,idleMs});this.child=null;this.library=null;this.waiting=new Map();this.next=0;}
   stop(){clearTimeout(this.idle);const child=this.child;this.child=null;this.library=null;for(const done of this.waiting.values())done(null);this.waiting.clear();child?.kill();}
@@ -99,6 +109,15 @@ class MeaningMatcher{
     clearTimeout(this.idle);this.idle=setTimeout(()=>this.stop(),this.idleMs);this.idle.unref?.();
     return this.library;
   }
+  // Which of the person's own learned requests means the same, for a question, never to act on (CAT-A563).
+  async closest(text,list,{timeoutMs=300}={}){
+    if(!list.length)return null;let timer;
+    try{
+      return await Promise.race([
+        (async()=>{if(!await this.warm())return null;const vectors=await this.#embed([tidy(text),...list.map(tidy)]);return vectors?likest(text,list,vectors):null;})(),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve(null),timeoutMs);})]);
+    }catch{return null;}finally{clearTimeout(timer);}
+  }
   // Never holds a request up: without an answer inside the time limit the sentence goes on as before.
   async match(text,{apps=[],timeoutMs=300}={}){
     const found=candidate(text,{apps});if(!found)return null;
@@ -110,4 +129,4 @@ class MeaningMatcher{
     }catch{return null;}finally{clearTimeout(timer);}
   }
 }
-module.exports={MeaningMatcher,candidate,decide,examples,explains};
+module.exports={likest,MeaningMatcher,candidate,decide,examples,explains};
