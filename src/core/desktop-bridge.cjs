@@ -182,8 +182,9 @@ class DesktopBridge extends EventEmitter {
     return (Array.isArray(data?.steps)?data.steps:[]).slice(0,13).map(s=>({name:typeof s?.name==='string'?s.name.slice(0,80):'',kind:text(s?.kind,40)?s.kind:'Control',app:text(s?.app,60)?s.app:'',right:s?.right===true,at:Number(s?.at)||0}));
   }
   // "What's this?": the UI element under the mouse pointer (x/y only for tests). Read-only; passwords are refused by the helper.
-  async pointElement({x,y}={},{signal}={}){
-    this.#assertEnabled();
+  async pointElement({x,y}={},{signal,open=false}={}){
+    // `open`: a box just listed by listFront is read without the screen-controls switch, as its click is (CAT-A591).
+    if(!open)this.#assertEnabled();
     const at=Number.isInteger(x)&&Number.isInteger(y)&&Math.abs(x)<100000&&Math.abs(y)<100000?{x,y}:{};
     const data=await this.#call({action:'point',...at},{signal});
     const e=data?.element||{},str=(v,n)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,n):'';

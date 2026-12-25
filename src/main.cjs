@@ -3260,7 +3260,7 @@ async function runBlindFill({signal,scope,taskId}){
   const online=db.settings.cloudActions===true&&!['local','manual'].includes(normalizeMode(db.settings.routeMode)),sources=cloudSources(online&&freeCloud?.usable()===true,online&&ownUp());
   runtime.set('executing','Filling the form…');
   const done=await require('./core/blind-fill.cjs').run({window,items,text:await clip.readText(),signal,
-    read:at=>desktopBridge.pointElement(at,{signal}),
+    read:at=>desktopBridge.pointElement(at,{signal,open:true}),
     click:async(box,handle)=>{const action={type:'click',name:box.name.trim().slice(0,80)};
       const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label:action.name}}):null;
       signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
