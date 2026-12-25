@@ -79,7 +79,7 @@ function updateChatOpening(next){
   const name=(onboarding?.name||'').trim()||(next.account?.signedIn&&next.account.displayName?.trim().split(/\s+/u)[0])||'';
   const greeting=next.moments?moments.greeting:(name?`Hi ${name}.`:'');
   setText($('chat-welcome-title'),greeting||'');$('chat-welcome-title').hidden=!greeting;
-  window.TalbyProfile?.name(name);window.TalbyProfile?.today(next.doneToday);window.TalbyProfile?.google(next.account?.signedIn?next.account.photo:null);
+  window.TalbyProfile?.name(name);window.TalbyProfile?.today(next.doneToday);window.TalbyProfile?.cloud(next.freeCloud);window.TalbyProfile?.google(next.account?.signedIn?next.account.photo:null);
   const talk=shortcutKeys()?`Press ${shortcutKeys()} to talk, or type below.`:next.native?'Use the microphone button to talk, or type below.':'Type below. Talking needs the Windows app.';
   setText(line,talk);
   const fact=$('welcome-fact');setText(fact,(moments.morning&&moments.facts?.length>1?moments.facts.map(f=>f.line).join(' '):moments.opening)||'');fact.title=moments.facts?.[0]?.why||'';fact.hidden=!moments.opening;
@@ -1601,7 +1601,9 @@ $('provider-button').onclick=account;// An answer shown before Enter can be take
 async function copyAnswer(){try{await navigator.clipboard.writeText($('privacy-line').textContent);const chip=$('intelligence-chip');chip.classList.add('is-copied');setText($('toast-announcement'),'Answer copied.');setTimeout(()=>chip.classList.remove('is-copied'),1600);}catch{toast('The answer couldn’t be copied.');}}
 commandInput.addEventListener('keydown',(e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='c'&&commandInput.selectionStart===commandInput.selectionEnd&&$('intelligence-chip')?.dataset.place==='answer'){e.preventDefault();copyAnswer();}});
 if($('intelligence-chip'))$('intelligence-chip').onclick=()=>$('intelligence-chip').dataset.place==='answer'?copyAnswer():openIntelligence();$('memory-button').onclick=()=>window.TalbyPersonal.open();$('extensions-button').onclick=()=>window.TalbyExtensions.open();
-window.TalbyProfile?.use({items:()=>[
+window.TalbyProfile?.use({openCloud:()=>openIntelligence(),
+  // Ask the provider for its own count, so the bar is exact and not a tally kept here.
+  freshCloud:async()=>(await window.talby.freeAI('refresh'))?.freeCloud,items:()=>[
   {label:'What Talby knows about you',run:()=>window.TalbyPersonal.open()},
   {label:'Settings',keys:'Ctrl ,',run:()=>settingsModal()},
   {label:'Beginner’s guide',run:()=>window.TalbyGuide.open()},
