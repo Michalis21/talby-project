@@ -167,7 +167,7 @@ Without Blender installed, Talby says it has no browser version, opens Tinkercad
 
 ## CAT-A551: always a way
 
-- Where the window in front can't do a task, Talby opens a web search for it once and carries on there. Not for games, show-me, on-device planning or chat-like requests.
+- Where the window in front can’t do a task, the planner is asked once to open or search for something that can (CAT-A556: a search forced on every dead end scored 29/48 against 33/48). Not for games, show-me, on-device planning or chat-like requests.
 - When the free AI is busy or used up, or a request is unsupported, the reply offers a phrase that moves it forward.
 - Chat answers are told never to stop at "I can't".
 - The limits stay: Talby never types passwords or card details, stays out of private and terminal windows, and asks before buy, send or delete. Those replies now say what to do instead.
@@ -183,3 +183,10 @@ With your own free accounts, a reply that takes over 2.5 seconds is raced agains
 ## CAT-A555: wordings that did the wrong thing
 
 “Kill the audio”, “move on to another tune”, “capture what I’m seeing” and similar now do what they say, and a request for advice never closes a window. These were found with tests/fixtures/odd-phrasings.json, so that set is no longer unseen for them.
+
+## Said another way (CAT-A557)
+
+A learned or shared task answers to the same request in other words, on this PC, with no AI and no network. `src/core/same-request.cjs` sets aside politeness, little words and a short list of true synonyms (make/create, open/bring up, turn on/enable, picture/image). Word order is kept and nothing is matched by likeness. A task that types words runs only when those words were said. The new-name slot (CAT-A514) works across wordings too.
+
+Not measured on real use: it covers the listed synonyms only.
+Learned tasks chain by any wording too (CAT-A560).

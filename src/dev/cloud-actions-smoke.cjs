@@ -120,6 +120,8 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     wanted={name:'Stick label',typed:'Plum'};const firstJar=await say('On my screen, label this jar Plum please'),jarSent=sent.length;
     const t4=performance.now(),secondJar=await say('On my screen, label this jar Sour Cherry please'),jarMs=Math.round(performance.now()-t4);
     assert('Learned with one name, done with another, with no AI request (CAT-A505) · '+jarMs+' ms · '+firstJar.replace(/\s+/g,' ').slice(0,60)+' · '+secondJar.replace(/\s+/g,' ').slice(0,120)+' · '+did().slice(-60),/^Done\./.test(firstJar)&&/I’ve learned this one/.test(firstJar)&&!/I’ve learned this one/.test(secondJar)&&/^Done\. I checked: “Sour Cherry”/.test(secondJar)&&/nothing left your PC/.test(secondJar)&&sent.length===jarSent&&/label Plum, label Sour Cherry$/.test(did()));
+    const tWords=performance.now(),reworded=await say('On my screen, could you label this jar Damson for me'),rewordedMs=Math.round(performance.now()-tWords);
+    assert('A learned task answers to other words, with a new name and no AI request (CAT-A557) · '+rewordedMs+' ms · '+reworded.replace(/\s+/g,' ').slice(0,120),/^Done\. I checked: “Damson”/.test(reworded)&&sent.length===jarSent&&/label Damson$/.test(did()));
     // Planned in the pause: the request is sent once, before the words are final, and the finished sentence uses that plan.
     wanted={name:'Stick label',typed:'Kiwi'};const beforePause=sent.length;pause('On my screen, put the word Kiwi onto it');
     for(let i=0;i<40&&sent.length===beforePause;i++)await wait(100);

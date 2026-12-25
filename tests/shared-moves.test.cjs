@@ -18,7 +18,9 @@ test('anything that may be the person’s own is never shared',()=>{
 });
 test('the typed words stay on the PC: only the blank is shared',()=>{
   const recipe=shared.shareable({...folder,key:'make a new folder called holiday photos|explorer',slot:{before:'make a new folder called',after:'',app:'explorer'}});
-  assert.equal(recipe,null,'“called” introduces the person’s own name');
+  assert.equal(recipe.goal,'make a new folder called namehere','the whole name is the blank');
+  assert.ok(!JSON.stringify(recipe).includes('holiday'));
+  assert.equal(shared.shareable({...folder,key:'make a folder called holiday photos for anna|explorer',slot:{before:'make a folder called',after:'photos for anna',app:'explorer'}}),null,'a name only partly blanked is never shared');
   const titled=shared.shareable({key:'create a fresh folder holiday photos|explorer',expect:'holiday photos',runs:1,slot:{before:'create a fresh folder',after:'',app:'explorer'},moves:folder.moves});
   assert.equal(titled.goal,'create a fresh folder namehere');
   assert.ok(!JSON.stringify(titled).includes('holiday'));
