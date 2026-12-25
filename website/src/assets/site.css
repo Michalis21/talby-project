@@ -490,6 +490,16 @@ pre.cmd { margin: var(--s3) 0 0; padding: 14px 16px; border-radius: var(--r-sm);
   .step, .card, .pcard, .layer, .mode { padding: var(--s5); }
   .steps-v li { padding-left: 64px; }
 }
+/* On a phone the capability cards and offline examples sit two across: half the scrolling, same things to say. */
+@media (max-width: 640px) and (min-width: 340px) {
+  .feature-grid { gap: var(--s3); }
+  .feature-grid > .card { grid-column: span 6; padding: var(--s4); }
+  .feature-grid > .card > p:not(.say) { display: none; }
+  .feature-grid .icon { width: 36px; height: 36px; margin-bottom: var(--s3); border-radius: 11px; }
+  .feature-grid h3 { font-size: 1rem; }
+  .feature-grid .say { font-size: .82rem; overflow-wrap: anywhere; }
+  .plug ul.plug-list { grid-template-columns: 1fr 1fr; }
+}
 
 /* Forced colours and contrast preferences */
 @media (forced-colors: active) {
