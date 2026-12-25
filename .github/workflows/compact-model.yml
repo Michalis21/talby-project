@@ -35,7 +35,10 @@ jobs:
           sha256sum compact/model.bin
       - name: Compare accuracy on 300 LibriSpeech clips
         run: |
-          curl -fsSL https://www.openslr.org/resources/12/dev-clean.tar.gz | tar xz
+          for host in www.openslr.org/resources openslr.trmal.net/resources openslr.elda.org/resources us.openslr.org/resources; do
+            curl -fsSL --retry 3 -o dev-clean.tar.gz "https://$host/12/dev-clean.tar.gz" && break
+          done
+          tar xzf dev-clean.tar.gz
           python scripts/compact-model-check.py original compact LibriSpeech/dev-clean
       - name: Put the model on a pre-release
         env:
