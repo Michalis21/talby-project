@@ -48,7 +48,7 @@ Steps, at most ${LIMITS.batch}, run in order:
 {"do":"scroll","direction":"down"}
 {"do":"open","name":"Notepad"} opens an app or a well-known website
 Plan as many steps as you are sure of in one reply; requests are limited. When a step opens something whose controls you can't see yet, stop there and set "finished" to false.
-To get something off the screen, minimise it; close only when asked to close. Set "finished" to true when the request is complete after these steps. "expect" is then a short word or phrase that will be visible on the screen as proof, else "".
+To get something off the screen, minimise it; close only when asked to close. To hide that something was looked up, remove it from history; a new private window hides nothing already done. Set "finished" to true when the request is complete after these steps. "expect" is then a short word or phrase that will be visible on the screen as proof, else "".
 What you need is often not in the list yet. It may be inside another control (Menu, More, View, Settings, Preferences, a profile button): press that one and you will be shown what is inside. It may be further down: scroll. Shortcuts work even when no control shows them (ctrl+plus zooms in, ctrl+f finds, ctrl+p prints).
 Never guess the number of a control that will only appear after a step.
 If it can't be done here (the window is clearly the wrong kind of app), reply with no steps, "finished" false and the reason in "say". "say" is one short plain sentence for the person.
