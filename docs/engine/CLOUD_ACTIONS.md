@@ -281,3 +281,7 @@ Details are read from the clipboard and matched to empty boxes on this PC, then 
 ## Cookie banners (CAT-A592)
 
 Before a screen task starts, a “Reject all” or “necessary cookies only” button is pressed and said. Accept buttons are never pressed.
+
+## How it works (CAT-A594)
+
+The planner is told the rules of the game or app in front (2048, chess, minesweeper, spreadsheets, shops and more), one line, only when it matches.

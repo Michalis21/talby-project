@@ -7,7 +7,7 @@
 // The free allowance is small, so one request plans several steps. Each step is checked on this PC before it runs: the control
 // must still be there, a click that can't be taken back waits for "Go ahead", and "finished" is only said when the screen shows it.
 const {riskyName}=require('./risky-click.cjs');
-const {shortcutLine,shortcutsFor,said:keyName}=require('./shortcuts.cjs');
+const {shortcutLine,shortcutsFor,said:keyName}=require('./shortcuts.cjs'),{guideFor}=require('./how-it-works.cjs');
 const {quoteUntrusted}=require('./untrusted.cjs');
 const {withProof}=require('./answer-proof.cjs');
 const {blocked,redact,fold}=require('./screen-memory.cjs');
@@ -89,7 +89,7 @@ function describeScreen(screen){
 function buildMessages(goal,screen,done,game=false,places=[],capable=false,before=''){
   // The last task, so “the other one”, “not that” or “again” mean something (CAT-A547).
   const history=(before?`\nJust before this (use it only if the request points back to it, as in “it”, “the other one”, “again” or a correction): ${clip(redact(before),600)}`:'')+(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
-  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${!game&&shortcutLine(screen.window)?`\nShortcuts that work in this window: ${shortcutLine(screen.window)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
+  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window)?`\nShortcuts that work in this window: ${shortcutLine(screen.window)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
 }
 
 // Controls on this screen that weren't among these names: a menu, a dialog or a page has opened.
