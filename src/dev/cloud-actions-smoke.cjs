@@ -164,7 +164,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     wanted={steps:()=>[{do:'scroll',direction:'down'}],expect:'List moved down'};const scrolled=await say('On my screen, take me further along that list');
     assert('Cloud actions scroll a real list (CAT-A543) · '+scrolled.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-20),/^Done\./.test(scrolled)&&/scrolled/.test(did()));
     wanted={steps:n=>[{do:'drag',n:n('Red token'),to:n('Finished tray')}],expect:'Token is in the tray'};const dragged=await say('On my screen, file the red token under finished');
-    assert('Cloud actions drag one thing onto another in a real window (CAT-A543) · '+dragged.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-20),/^Done\./.test(dragged)&&/dragged/.test(did()));
+    assert('Cloud actions drag one thing onto another in a real window (CAT-A543) · '+dragged.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-20)+' · saw '+String(sent.at(-1)).split('Controls').slice(1).join(' ').replace(/\s+/g,' ').slice(0,400),/^Done\./.test(dragged)&&/dragged/.test(did()));
     wanted={steps:()=>[{do:'open',name:'notepad'}],expect:''};const openedApp=await say('On my screen, get me somewhere to jot this');let there=null;
     for(let i=0;i<40&&!/notepad/i.test(there?.app||'');i++){await wait(200);there=await front().catch(()=>null);}
     const running=/notepad/i.test(String(execFileSync('tasklist',['/fi','imagename eq notepad.exe'],{windowsHide:true})));
