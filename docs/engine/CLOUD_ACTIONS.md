@@ -190,3 +190,7 @@ A learned or shared task answers to the same request in other words, on this PC,
 
 Not measured on real use: it covers the listed synonyms only.
 Learned tasks chain by any wording too (CAT-A560).
+
+## Ask twice to ask once (CAT-A559, A561)
+
+The model's first question goes back to it with the request, because models often ask what was already said. A second question reaches the person. When a capable model has been asked twice and still plans nothing, one menu or panel is opened and it looks again. Not yet scored.
