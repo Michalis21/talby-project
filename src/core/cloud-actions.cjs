@@ -345,7 +345,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
 // What the person reads. "Done" only when the screen confirmed it.
 function report(result,{remaining=null}={}){
   const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length&&!result.run.game?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
-  const cost=result.requests&&result.run.local?'\n\n_Worked out on this PC, so nothing left it._':result.requests?`\n\n_Used ${result.requests} free AI request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} left today`:''}. Only ${result.run.sight?'names and short words':'control names'} were sent, no picture._`:result.learned?`\n\n_I remembered how to do this, so nothing left your PC.${result.repaired?' A control had changed its name, so I updated what I learned.':''}_`:'';
+  const cost=result.requests&&result.run.local?'\n\n_Worked out on this PC, so nothing left it._':result.requests?`\n\n_Worked out online from ${result.run.sight?'names and short words':'control names'}, no picture.${Number.isInteger(remaining)&&remaining<=10?` ${remaining} free requests left today.`:''}_`:result.learned?`\n\n_I remembered how to do this, so nothing left your PC.${result.repaired?' A control had changed its name, so I updated what I learned.':''}_`:'';
   if(result.run.show&&result.state==='done')return `That’s it, you did it. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.run.show&&result.state==='unproven')return `Those were the steps. I couldn’t confirm the result on the screen, so please have a look.${list}${cost}`;
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${cost}`;

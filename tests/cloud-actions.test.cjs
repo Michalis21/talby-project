@@ -23,7 +23,8 @@ test('plans, acts and says “Done” only for what the screen shows',async()=>{
   const ask=model({steps:[click(1)]},{steps:[click(1)],finished:true,expect:'Wrapped to window'});
   const r=await ca.runCloudAction({goal:'Enable word wrap',ask,...deps});
   assert.equal(r.state,'done');assert.deepEqual(state.did,['click View','click Word wrap']);assert.equal(r.requests,2);
-  assert.match(ca.report(r,{remaining:48}),/^Done\. I checked: “Wrapped to window”[\s\S]*Used 2 free AI requests, 48 left today/);
+  assert.match(ca.report(r,{remaining:48}),/^Done\. I checked: “Wrapped to window”[\s\S]*Worked out online from control names, no picture\._$/);
+  assert.match(ca.report(r,{remaining:4}),/4 free requests left today/);
   assert.match(ask.seen[1][1].content,/Already done:\n- Clicked “View”/);
 });
 test('words that were on the screen before prove nothing',async()=>{

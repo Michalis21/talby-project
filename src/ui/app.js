@@ -404,7 +404,7 @@ function render(next){
   window.TalbyPresentation.apply(next.settings);
   document.documentElement.dataset.motion=next.settings.reduceMotion?'reduce':'system';
   window.TalbyMotion?.setReduced(next.settings.reduceMotion===true||next.settings.mascot==='still');
-  window.TalbyAccess?.update(next);window.TalbyOnboarding?.update(next);window.TalbySpeech?.update(next);window.TalbyExtensions?.update(next);window.TalbyBrowser?.update(next);window.TalbyDesktop?.update(next);window.TalbySetup?.update(next);renderAccountDownload(next);renderSettingsVoice(next);window.TalbyMoments?.update(next);if(modal.open&&$('timer-list'))renderTimers();document.body.dataset.state=next.state;$('preview-badge').hidden=next.native;
+  window.TalbyAccess?.update(next);window.TalbyOnboarding?.update(next);window.TalbySpeech?.update(next);window.TalbyExtensions?.update(next);window.TalbyBrowser?.update(next);window.TalbyDesktop?.update(next);window.TalbySetup?.update(next);renderAccountDownload(next);renderSettingsVoice(next);window.TalbyMoments?.update(next);window.TalbyGuide?.update(next);if(modal.open&&$('timer-list'))renderTimers();document.body.dataset.state=next.state;$('preview-badge').hidden=next.native;
   $('welcome').hidden=next.messages.length>0;fitWelcome();
   updateChatOpening(next);
   renderConversation(next.active,next.messages);
@@ -1352,6 +1352,7 @@ const PLACES=[
   {label:'What I know',words:'what i know memory remember preferences personal about me',icon:'memory',run:()=>window.TalbyPersonal?.open()},
   {label:'All conversations',words:'history conversations chats past',icon:'history',run:()=>history(false)},
   {label:'All commands',words:'commands explore help what can you do',icon:'compass',say:'What can you do?',run:()=>explore()},
+  {label:'Beginner’s guide',words:'guide tutorial learn how to beginner start help tour',icon:'compass',say:'Open the guide',run:()=>window.TalbyGuide.open()},
   {label:'Timers',words:'timer alarm countdown',icon:'timer',say:'Show my timers',run:()=>timers()},
   {label:'Calendar',words:'calendar events schedule agenda meetings',icon:'calendar',say:'What’s on my calendar today?',run:()=>$('calendar-tool').click()},
   {label:'Attach a file',words:'file files attach upload document read',icon:'file',say:'Read a file',run:()=>attachFile()},
@@ -1430,7 +1431,7 @@ function renderFinder(fresh=false){
     if(usual.length)groups.push(['Your usual',usual]);
     const recent=state.chats.filter(chat=>chat.id!==state.active).slice(0,3).map(chatEntry);
     if(recent.length)groups.push(['Pick up again',recent]);
-    groups.push(['Yours',PLACES.slice(0,4)],['Do',PLACES.slice(4,11)],['More',PLACES.slice(11)]);
+    groups.push(['Yours',PLACES.slice(0,5)],['Do',PLACES.slice(5,12)],['More',PLACES.slice(12)]);
   }else{
     if(finderAnswer)groups.push(['Answer',[{label:finderAnswer,icon:'check',kind:'answer',run:async()=>{try{await navigator.clipboard.writeText(finderAnswer);const chip=$('intelligence-chip');chip.classList.add('is-copied');setText($('toast-announcement'),'Answer copied.');setTimeout(()=>chip.classList.remove('is-copied'),1600);}catch{toast('The answer couldn’t be copied.');}}}]]);
     const chats=find.rank(raw,state.chats.map(chatEntry),4),places=find.rank(raw,PLACES,4),settings=find.rank(raw,SETTINGS,3),commands=find.rank(raw,finderCommands,5);
@@ -1588,6 +1589,7 @@ commandInput.addEventListener('keydown',event=>{
   commandInput.setSelectionRange(commandInput.value.length,commandInput.value.length);
 });
 for(const id of ['settings-button','mic-status'])$(id).onclick=settingsModal;
+$('guide-open').onclick=()=>window.TalbyGuide.open();
 $('provider-button').onclick=account;// An answer shown before Enter can be taken straight away: click it, or Ctrl+C with nothing selected (CAT-A461).
 async function copyAnswer(){try{await navigator.clipboard.writeText($('privacy-line').textContent);const chip=$('intelligence-chip');chip.classList.add('is-copied');setText($('toast-announcement'),'Answer copied.');setTimeout(()=>chip.classList.remove('is-copied'),1600);}catch{toast('The answer couldn’t be copied.');}}
 commandInput.addEventListener('keydown',(e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='c'&&commandInput.selectionStart===commandInput.selectionEnd&&$('intelligence-chip')?.dataset.place==='answer'){e.preventDefault();copyAnswer();}});
