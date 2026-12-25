@@ -99,7 +99,7 @@ function stripPolite(text){
   for(let i=0;i<3;i++){
     const before=t;
     t=t.replace(/^(?:hey |hi |ok |okay )?(?:talby[,:]?\s+)?(?:(?:can|could|would|will) you(?: (?:please|maybe|possibly|just|kindly|quickly))*|(?:yo|um|uh|so|well|okay so)|please|maybe|kindly|i(?:'d| would) like you to|i want you to|i need you to|go ahead and|just)[,\s]+/i,'')
-      .replace(/[\s,]*(?:please|pls|plz|thanks|thank you|for me|if you can|if you don'?t mind|right now|now)?[\s.!?]*$/i,'').trim();
+      .replace(/[\s,]*(?:\b(?:please|pls|plz|thanks|thank you|for me|if you can|if you don'?t mind|right now|now))?[\s.!?]*$/i,'').trim();
     if(t===before)break;
   }
   return t.length>=2&&t.length<=200&&!/(?:^|\s)(?:play|search(?: for)?|google|find|look up)$/i.test(t)?t:'';
@@ -430,7 +430,7 @@ function interpretSaid(text,options={}){
   }
   // Words to be typed keep their ending: "type dear sir new line thank you" types "thank you" too.
   if(typeof text==='string'&&!options.preparedPlan&&!/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:type|write|dictate|enter)\b/i.test(text)){
-    const tail=/[\s,]*(?:please|pls|plz|thanks|thank you)?[\s.!?]*$/i.exec(text);
+    const tail=/[\s,]*(?:\b(?:please|pls|plz|thanks|thank you))?[\s.!?]*$/i.exec(text);
     if(tail&&tail[0].trim()&&/[?!]|please|pls|plz|thanks|thank you/i.test(tail[0])){
       const bare=text.slice(0,tail.index).trim();
       // "Play Thank You" is a song, not "play" and some manners.
