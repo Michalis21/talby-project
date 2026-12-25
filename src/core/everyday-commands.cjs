@@ -96,6 +96,8 @@ function parseClockReminder(s,now=new Date(),clean){
   if(!clock.fixed&&now.getHours()>=6&&clock.hour>=1&&clock.hour<=6&&next.target.getHours()===clock.hour&&next.seconds>4*3600){clock.hour+=12;clock.fixed=true;next=secondsUntil(clock,now,weekday||(tomorrow?1:0));}
   // Just after midnight, "tomorrow at 9" means the coming morning.
   if(tomorrow&&!weekday&&now.getHours()<4){const today=secondsUntil(clock,now,0);if(today.target.getDate()===now.getDate())next=today;}
+  // Said on that same weekday, before the time: next week would be past the limit, so it means today.
+  if(weekday===7&&next.seconds>CLOCK_MAX_SECONDS)next=secondsUntil(clock,now,0);
   const {seconds,target}=next;
   if(seconds<1||seconds>CLOCK_MAX_SECONDS||!weekday&&seconds>2*86400||seconds>MAX_SECONDS&&!weekday&&predawnAmbiguous(clock,now,tomorrow)){
     const today=tomorrow&&!weekday&&secondsUntil(clock,now,0);const soon=today&&today.target.getDate()===now.getDate()?clockLabel(today.target,greek):null;
