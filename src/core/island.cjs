@@ -7,7 +7,13 @@ function bounds(display){
 }
 // The window is fixed and see-through; the shape inside it does the morphing, so motion stays smooth.
 function createIsland({BrowserWindow,screen,preload,secure,url}){
-  let win=null,ready=false,pending=null;
+  let win=null,ready=false,pending=null,watch=null,seen='';
+  // The turtle's eyes follow the pointer anywhere on the screen; nothing is sent while it is still or the island is hidden.
+  function gaze(){
+    if(!alive()||!win.isVisible()){clearInterval(watch);watch=null;return;}
+    const p=screen.getCursorScreenPoint(),b=win.getBounds(),key=p.x+','+p.y;
+    if(key!==seen){seen=key;win.webContents.send('talby:gaze',{x:p.x-b.x,y:p.y-b.y});}
+  }
   const alive=()=>win&&!win.isDestroyed();
   function make(){
     win=new BrowserWindow({...bounds(screen.getPrimaryDisplay()),title:'Talby · Island',transparent:true,frame:false,resizable:false,movable:false,focusable:false,skipTaskbar:true,alwaysOnTop:true,hasShadow:false,show:false,backgroundColor:'#00000000',webPreferences:{preload,contextIsolation:true,nodeIntegration:false,sandbox:true}});
@@ -28,6 +34,7 @@ function createIsland({BrowserWindow,screen,preload,secure,url}){
       const next=bounds(screen.getPrimaryDisplay()),now=win.getBounds();
       if(Object.keys(next).some(k=>next[k]!==now[k]))win.setBounds(next);
       if(!win.isVisible())win.showInactive();
+      if(!watch&&screen.getCursorScreenPoint){watch=setInterval(gaze,33);watch.unref?.();}
     },
     pointer(inside){if(alive())win.setIgnoreMouseEvents(!inside,{forward:true});},
   };

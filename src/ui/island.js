@@ -3,6 +3,20 @@
   const $=id=>document.getElementById(id),island=$('island'),talby=window.talby;
   let state=null,inside=false,proofId=null,proofUntil=0,leave=0,painted='';
   const started=Date.now();
+  // One turtle, shown where the eye already is in each size.
+  const face=$('turtle'),homes={rest:$('rest'),timer:$('rest'),glance:document.querySelector('.when'),proof:$('proof')};
+  let gaze=null,moved=Date.now(),view='rest';
+  function mood(){
+    const resting=Date.now()-moved>90000;
+    island.dataset.mood=view==='proof'?'joy':inside?'curious':timers().some(t=>left(t)<=10)?'alert':resting?'sleep':gaze&&Math.hypot(gaze.x-innerWidth/2,gaze.y)<200?'curious':'calm';
+  }
+  function look(point){
+    gaze=point;moved=Date.now();
+    const box=face.getBoundingClientRect(),dx=point.x-(box.left+box.width/2),dy=point.y-(box.top+box.height/2),far=Math.hypot(dx,dy)||1,reach=Math.min(1,far/140);
+    face.style.setProperty('--x',`${(dx/far*reach*3).toFixed(2)}px`);face.style.setProperty('--y',`${(dy/far*reach*3.4).toFixed(2)}px`);
+    mood();
+  }
+  talby?.subscribeGaze?.(look);
   const left=t=>Math.max(0,Math.round((t.due-Date.now())/1000));
   const mmss=s=>s>=3600?`${Math.floor(s/3600)}h ${String(Math.floor(s%3600/60)).padStart(2,'0')}`:`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
   const timers=()=>(state?.timers||[]).filter(t=>!t.paused&&t.due>Date.now()&&t.due-Date.now()<86400000).sort((a,b)=>a.due-b.due).slice(0,3);
@@ -13,8 +27,8 @@
   }
   function paint(){
     const now=new Date(),running=timers(),proof=proofUntil>Date.now();
-    const view=inside&&!proof?'glance':proof?'proof':running.length?'timer':'rest';
-    island.dataset.view=view;
+    view=inside&&!proof?'glance':proof?'proof':running.length?'timer':'rest';
+    island.dataset.view=view;if(face.parentElement!==homes[view])homes[view].prepend(face);mood();
     const next=running[0],time=window.Intl.DateTimeFormat([],{hour:'numeric',minute:'2-digit'}).format(now);
     $('rest-text').textContent=next?mmss(left(next)):time;
     $('rest-ring').hidden=!next;if(next)$('rest-ring').style.setProperty('--p',share(next));
