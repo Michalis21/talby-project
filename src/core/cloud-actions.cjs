@@ -35,6 +35,7 @@ const SCHEMA=Object.freeze({type:'object',additionalProperties:false,required:['
 
 const SYSTEM=`You operate a Windows PC for a person, through Talby. You get their request, the window in front and a numbered list of its controls.
 Reply with JSON only: {"steps":[...],"finished":true|false,"expect":"...","say":"..."}.
+A control marked [on], [off], [selected] or [focused] is in that state already: never press one that is already as wanted, and typing goes into the focused one.
 Steps, at most ${LIMITS.batch}, run in order:
 {"do":"click","n":12} presses control 12 of the list
 {"do":"drag","n":12,"to":30} drags control 12 onto control 30 (move a file, a card, a slider)
@@ -75,7 +76,7 @@ const labelOf=item=>clip(redact(item.name||''),80);
 function describeScreen(screen){
   if(!screen?.window)return 'No other window is in front. Use "open" first.';
   const lines=[];
-  screen.items.slice(0,LIMITS.controls).forEach((item,i)=>{const name=labelOf(item);if(name)lines.push(`${i+1}. ${clip(item.kind,24)}: ${name}${item.at?` (${item.at[0]}, ${item.at[1]})`:''}`);});
+  screen.items.slice(0,LIMITS.controls).forEach((item,i)=>{const name=labelOf(item);if(name)lines.push(`${i+1}. ${clip(item.kind,24)}: ${name}${item.state?` [${item.state}]`:''}${item.at?` (${item.at[0]}, ${item.at[1]})`:''}`);});
   return `App: ${clip(screen.window.app,60)}\nWindow: ${clip(redact(screen.window.title||''),120)}\nControls:\n${lines.join('\n')||'(this app shares no control names)'}`;
 }
 function buildMessages(goal,screen,done,game=false,places=[],capable=false){

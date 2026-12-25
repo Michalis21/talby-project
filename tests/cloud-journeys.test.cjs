@@ -100,3 +100,9 @@ test('a long list does not crowd the buttons out of what the planner sees',async
   let seen='';await run('archive these',d,async m=>{seen=m[1].content;return plan([]);});
   assert.match(seen,/Archive/);
 });
+
+test('the planner is told what is on, chosen or being typed in',async()=>{
+  const d=desk({a:{items:['x']}});d.deps.look=async()=>({window:{app:'settings',title:'Settings',handle:'1',pid:1},items:[{ref:'a',name:'Night mode',kind:'CheckBox',state:'on'}]});
+  let seen='';await run('turn on night mode',d,async m=>{seen=m[1].content;return plan([]);});
+  assert.match(seen,/Night mode \[on\]/);
+});

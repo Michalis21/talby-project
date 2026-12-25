@@ -146,3 +146,7 @@ The second hard test scored 33/48. Several misses were questions such as "Which 
 - An answer read from the screen quotes the line it came from. A figure the screen doesn't show is marked as unproven (`src/core/answer-proof.cjs`).
 - The Windows smoke now also scrolls a list, drags a token onto a tray and starts Notepad by cloud steps.
 - A long list no longer crowds buttons out of what the planner sees (CAT-A545). Search is unit-tested only, since the test run opens no browser.
+
+## CAT-A546: it sees the state, not only the names
+
+The rebuilt Windows helper reads a window's controls in one cached UI Automation call and marks each as on, off, selected or focused. The planner is told not to press what is already as wanted.
