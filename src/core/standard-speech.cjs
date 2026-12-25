@@ -44,9 +44,9 @@ class StandardSpeech{
   // Space needed at the worst moment: an archive and its unpacked files exist side by side for a few seconds.
   get diskBytes(){return this.manifest.files.reduce((sum,f)=>sum+f.bytes,this.manifest.archive?.bytes??0);}
   // Cheap presence check: every pinned file exists as a regular file with its
-  // pinned size (or the size of the original it can fall back to). The installer itself checks the digests when it writes them.
+  // pinned size. The installer itself checks the digests when it writes them.
   ready(){
-    try{return this.manifest.files.every(item=>{const info=fs.lstatSync(path.join(this.destination,item.file));return info.isFile()&&(info.size===item.bytes||info.size===item.original?.bytes);});}
+    try{return this.manifest.files.every(item=>{const info=fs.lstatSync(path.join(this.destination,item.file));return info.isFile()&&info.size===item.bytes;});}
     catch{return false;}
   }
   status(){return {ready:this.ready(),installing:Boolean(this.pending),model:this.manifest.model,downloadBytes:this.downloadBytes};}
@@ -73,7 +73,7 @@ class StandardSpeech{
     return this.pending;
   }
   attempt(){
-    let total=this.downloadBytes;const done=new Map(),sizes=new Map(this.manifest.files.map(f=>[f.file,f.bytes]));let lastPercent=0;
+    const total=this.downloadBytes,done=new Map();let lastPercent=0;
     return new Promise((resolve,reject)=>{
       let child,buffer='',result=null,settled=false;
       const finish=(error,value)=>{if(settled)return;settled=true;this.child=null;error?reject(error):resolve(value);};
@@ -92,8 +92,6 @@ class StandardSpeech{
           if(!text)continue;
           let packet;try{packet=JSON.parse(text);}catch{continue;}
           if(packet.event==='progress'&&typeof packet.file==='string'&&Number.isFinite(packet.received)){
-            // The installer may have fallen back to a bigger original: the total follows the file it is really getting.
-            if(packet.total&&sizes.has(packet.file)){total+=packet.total-sizes.get(packet.file);sizes.set(packet.file,packet.total);}
             done.set(packet.file,Math.min(packet.received,packet.total||packet.received));
             const received=[...done.values()].reduce((a,b)=>a+b,0);
             lastPercent=Math.min(100,Math.floor(received*100/total));
