@@ -271,3 +271,14 @@ test('the safety receipt is said only when the steps prove it (CAT-A566)',()=>{
     assert.doesNotMatch(ca.report(done([move])),/pressed nothing/,JSON.stringify(move));
   assert.doesNotMatch(ca.report({...done([]),run:{done:['Clicked “Send”'],moves:[],risky:true}}),/pressed nothing/);
 });
+
+test('words about control numbers go back to the model, never to the person (CAT-A567)',async()=>{
+  const {deps}=desk();const ask=model({say:'The menu items are not listed. Please let me know the number of the option.'},{say:'Which number is Save?'});
+  const result=await ca.runCloudAction({goal:'save this',...deps,ask,capable:true});
+  assert.strictEqual(result.state,'stuck');assert.doesNotMatch(result.message,/number/);assert.strictEqual(ask.seen.length,2);
+});
+test('a closing key press that changes nothing is not “Done” (CAT-A568)',async()=>{
+  const {deps}=desk({controls:['View','Word wrap']});
+  const result=await ca.runCloudAction({goal:'turn on word wrap',...deps,ask:model({steps:[{do:'key',combo:'alt+w'}],finished:true,expect:'Word wrap'},{}),capable:true});
+  assert.notStrictEqual(result.state,'done');
+});

@@ -212,3 +212,11 @@ A kept wording runs with no AI. For a new wording, the likeliest task is checked
 ## Safety receipt (CAT-A566)
 
 After a task, “✓ I pressed nothing that sends, pays or deletes.” It is left out whenever the steps cannot prove it: a “Go ahead” was used, a risky name was pressed, Enter, Space or Delete was pressed, or something was dragged.
+
+## The model’s own work stays its own (CAT-A567)
+
+A reply with no steps that talks about control numbers or “not listed” goes back to the model once, question mark or not, and is never shown to the person.
+
+## A key that changes nothing is not proof (CAT-A568)
+
+When the last step is a key press and the window reads the same afterwards, Talby does not say “Done”. It looks once more and carries on.
