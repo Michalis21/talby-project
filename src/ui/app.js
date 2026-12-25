@@ -1601,7 +1601,9 @@ $('provider-button').onclick=account;// An answer shown before Enter can be take
 async function copyAnswer(){try{await navigator.clipboard.writeText($('privacy-line').textContent);const chip=$('intelligence-chip');chip.classList.add('is-copied');setText($('toast-announcement'),'Answer copied.');setTimeout(()=>chip.classList.remove('is-copied'),1600);}catch{toast('The answer couldn’t be copied.');}}
 commandInput.addEventListener('keydown',(e)=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='c'&&commandInput.selectionStart===commandInput.selectionEnd&&$('intelligence-chip')?.dataset.place==='answer'){e.preventDefault();copyAnswer();}});
 if($('intelligence-chip'))$('intelligence-chip').onclick=()=>$('intelligence-chip').dataset.place==='answer'?copyAnswer():openIntelligence();$('memory-button').onclick=()=>window.TalbyPersonal.open();$('extensions-button').onclick=()=>window.TalbyExtensions.open();
-window.TalbyProfile?.use({openCloud:()=>openIntelligence(),items:()=>[
+window.TalbyProfile?.use({openCloud:()=>openIntelligence(),
+  // Ask the provider for its own count, so the bar is exact and not a tally kept here.
+  freshCloud:async()=>(await window.talby.freeAI('refresh'))?.freeCloud,items:()=>[
   {label:'What Talby knows about you',run:()=>window.TalbyPersonal.open()},
   {label:'Settings',keys:'Ctrl ,',run:()=>settingsModal()},
   {label:'Beginner’s guide',run:()=>window.TalbyGuide.open()},

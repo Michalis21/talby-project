@@ -58,10 +58,10 @@ window.TalbyProfile=(()=>{
   function usage(){
     const row=el('button','profile-usage'),known=free?.connected&&Number.isFinite(free.remaining)&&Number.isFinite(free.limit)&&free.limit>0;
     row.type='button';row.setAttribute('role','menuitem');row.classList.add('profile-item');
-    const line=el('span','profile-usage-line');line.append(el('span','','Cloud actions today'),el('strong','',known?`${free.exact?'':'about '}${free.remaining} of ${free.limit} left`:'Not connected'));
+    const line=el('span','profile-usage-line');line.append(el('span','','Cloud requests today'),el('strong','',known?`${free.exact?'':'about '}${free.remaining} of ${free.limit} left`:'Not connected'));
     const track=el('span','profile-bar'),fill=el('i',''),share=known?Math.max(0,Math.min(1,free.remaining/free.limit)):0;
     fill.style.width=`${Math.round(share*100)}%`;track.dataset.level=share>.4?'good':share>.15?'low':'out';track.append(fill);
-    const note=free?.resetsAt?`Back at ${window.TalbyClock.text(new Date(free.resetsAt))}. Actions on this PC still work.`:known?'Actions on this PC never count.':'Connect free cloud to use them.';
+    const note=free?.resetsAt?`Back at ${window.TalbyClock.text(new Date(free.resetsAt))}. Actions on this PC still work.`:known?'A quick answer uses 1. A longer task uses 1 per step. Actions on this PC use none.':'Connect free cloud to use them.';
     row.append(line,track,el('span','profile-note',note));row.onclick=()=>{close(false);actions.openCloud?.();};return row;
   }
   function open(){
@@ -70,7 +70,8 @@ window.TalbyProfile=(()=>{
     face.type='button';face.title='Change picture';face.setAttribute('aria-label','Change picture');face.setAttribute('aria-expanded','false');
     face.onclick=()=>{panel.hidden=!panel.hidden;face.setAttribute('aria-expanded',String(!panel.hidden));};
     // Proof rather than a promise: what was actually done here today without any AI.
-    words.append(el('strong','',who||'You'),el('span','',done?`${done} ${done===1?'thing':'things'} done on this PC today, no AI.`:'Free. Your actions stay on this PC.'));head.append(face,words);menu.append(head,panel,usage());fill(face);
+    words.append(el('strong','',who||'You'),el('span','',done?`${done} ${done===1?'thing':'things'} done on this PC today, no AI.`:'Free. Your actions stay on this PC.'));head.append(face,words);const bar=usage();menu.append(head,panel,bar);
+    if(free?.connected)Promise.resolve(actions.freshCloud?.()).then(next=>{if(next&&bar.isConnected){free=next;const fresh=usage();if(document.activeElement===bar)queueMicrotask(()=>fresh.focus());bar.replaceWith(fresh);}}).catch(()=>{});fill(face);
     for(const item of actions.items?.()||[]){
       const row=el('button','profile-item');row.type='button';row.setAttribute('role','menuitem');
       row.append(el('span','',item.label));if(item.keys)row.append(el('kbd','',item.keys));
