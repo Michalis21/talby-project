@@ -24,3 +24,23 @@ html:root:not([data-surfaces=opaque], [data-contrast=strong]) body.nocturne-app.
 @media (hover:none){.message-copy{opacity:1}}
 @media (prefers-reduced-motion:reduce){.message-copy{transition:none}}
 body.dropping::after{content:'Drop to have Talby read it';position:fixed;inset:14px;z-index:50;display:grid;place-items:center;border:2px dashed currentColor;border-radius:28px;background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);font-size:1.25rem;font-weight:600;pointer-events:none}
+.profile-button{margin-top:8px;font-weight:700;font-size:.95rem;background:var(--glass);box-shadow:var(--rim)}
+.profile-button svg{display:block;margin:auto}
+.profile-menu{position:fixed!important;left:14px;bottom:70px;z-index:45;width:min(270px,calc(100vw - 28px));max-height:calc(100vh - 90px);overflow:auto;padding:8px;border-radius:22px;background:var(--glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:var(--rim),0 18px 40px -18px #16453a80;transform-origin:left bottom;animation:profile-in .28s var(--spring) both}
+.profile-menu[hidden]{display:none}
+.profile-head{display:grid;padding:8px 12px 10px;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);margin-bottom:6px}
+.profile-head span{font-size:.8125rem;opacity:.75}
+.profile-item{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:38px;padding:6px 12px;border:0;border-radius:14px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.profile-item:hover,.profile-item:focus-visible{background:color-mix(in srgb,currentColor 9%,transparent)}
+.profile-item kbd{font:inherit;font-size:.75rem;opacity:.6}
+.shortcut-list{display:grid;gap:10px;margin:0}
+.shortcut-list div{display:flex;gap:16px;align-items:center}
+.shortcut-list dt{min-width:9rem}
+.shortcut-list dd{margin:0}
+@keyframes profile-in{from{opacity:0;transform:translateY(8px) scale(.94)}}
+@media (prefers-reduced-motion:reduce){.profile-menu{animation:none}}
+@media (prefers-reduced-transparency:reduce){.profile-menu,.profile-button{background:Canvas}}
+@media (forced-colors:active){.profile-menu,.profile-button{background:Canvas;border:1px solid CanvasText}}
+/* The same material at night: without this the glass stays white under light text. */
+@media (prefers-color-scheme:dark){body{--glass:linear-gradient(180deg,#22312ee6,#18231fd9);--rim:inset 0 1px 0 #ffffff24,inset 0 0 0 1px #ffffff17,inset 0 -10px 24px #ffffff0a}}
+@media (prefers-color-scheme:dark) and (prefers-reduced-transparency:reduce),(prefers-color-scheme:dark) and (prefers-contrast:more){body dialog:not(#talby-guide),body .composer,body .round:not(.dark),body .secondary-button,body .profile-menu,body .profile-button{background:#1b2724}}
