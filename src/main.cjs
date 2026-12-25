@@ -2101,10 +2101,13 @@ async function dispatchLocal(intent,signal,resource,checkPermission){
       if(intent.op!=='list')windowsApps?.noteWindowChange?.();return done;}
     throw new Error('Unsupported local action.');
 }
+// A file dropped on the window stands in for the file picker, once, for a few seconds.
+let droppedFile=null;
 async function chooseTextFile(signal){
+  const dropped=droppedFile&&Date.now()-droppedFile.at<5000?droppedFile.path:'';droppedFile=null;
   // The window is brought forward first, so the file picker isn't hidden behind other apps.
   if(!smokeMode){main.show();main.focus();}
-  const result=smokeSelection('open')||await dialog.showOpenDialog(main,{title:'Choose a file for Talby to read',properties:['openFile'],filters:[{name:'Documents, text and tables',extensions:['txt','md','csv','tsv','json','pdf','docx','xlsx']},{name:'All files',extensions:['*']}]});signal?.throwIfAborted();
+  const result=dropped?{filePaths:[dropped]}:smokeSelection('open')||await dialog.showOpenDialog(main,{title:'Choose a file for Talby to read',properties:['openFile'],filters:[{name:'Documents, text and tables',extensions:['txt','md','csv','tsv','json','pdf','docx','xlsx']},{name:'All files',extensions:['*']}]});signal?.throwIfAborted();
   if(result.canceled||!result.filePaths?.length)throw Object.assign(new Error('The file window was closed without choosing a file. Say “Read a file” to try again, or name it, for example “Summarize report.pdf” from a connected folder.'),{notStarted:true});
   const file=result.filePaths[0],ext=path.extname(file).toLowerCase(),textual=['.txt','.md','.csv','.tsv','.json'].includes(ext);
   if(!textual&&!['.pdf','.docx','.xlsx'].includes(ext))throw Object.assign(new Error('Choose a text, Markdown, CSV, TSV, JSON, PDF, Word (.docx) or Excel (.xlsx) file.'),{notStarted:true});
@@ -4111,7 +4114,7 @@ app.whenReady().then(async()=>{
   handle('timer-cancel',id=>{db.timers=db.timers.filter(t=>t.id!==id);save();broadcast();});
   handle('taskbar-pin',()=>require('./core/taskbar-pin.cjs').taskbarPin());
   handle('peek',text=>require('./core/peek.cjs').peek(text));
-  handle('attach',()=>command('Read a file'));handle('export',()=>command('Export conversation'));
+  handle('attach',()=>command('Read a file'));handle('attach-dropped',file=>{if(typeof file!=='string'||!path.isAbsolute(file))throw new Error('Talby couldn’t open that. Drop a file from a folder on this PC.');droppedFile={path:file,at:Date.now()};return command('Read a file');});handle('export',()=>command('Export conversation'));
   // Repeating reminders: checked every 15 seconds while Talby runs; a missed one fires once on return.
   setInterval(()=>{scheduleTick().catch(()=>{});},15000).unref();
   setInterval(()=>{if(!db.reminders.length)return;const {fired,reminders}=dueReminders(db.reminders,new Date());if(!fired.length)return;db.reminders=reminders;try{save();}catch{}for(const r of fired){const message='Reminder: '+r.text;addMessage('assistant',message,'timer');if(!smokeMode&&Notification.isSupported())new Notification({title:'Talby · Reminder',body:r.text,silent:false}).show();}broadcast();},15000).unref();

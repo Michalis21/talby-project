@@ -1608,6 +1608,20 @@ async function attachFile(){
   finally{for(const button of fileButtons)button.disabled=false;}
 }
 for(const button of fileButtons)button.onclick=attachFile;
+// Drag a file onto Talby to have it read, as in other chat apps. Without this a dropped file would try to replace the window.
+const carriesFile=event=>[...(event.dataTransfer?.types||[])].includes('Files');
+let dragDepth=0;
+const dropHint=on=>{dragDepth=on?dragDepth:0;document.body.classList.toggle('dropping',on);};
+document.addEventListener('dragenter',event=>{if(!carriesFile(event)||document.querySelector('dialog[open]'))return;dragDepth++;dropHint(true);});
+document.addEventListener('dragleave',event=>{if(carriesFile(event)&&--dragDepth<=0)dropHint(false);});
+document.addEventListener('dragover',event=>{if(carriesFile(event)){event.preventDefault();event.dataTransfer.dropEffect='copy';}});
+document.addEventListener('drop',async event=>{
+  if(!carriesFile(event))return;event.preventDefault();dropHint(false);
+  const file=event.dataTransfer.files[0];if(!file||document.querySelector('dialog[open]')||!window.talby.attachDropped||fileButtons[0].disabled)return;
+  for(const button of fileButtons)button.disabled=true;
+  try{await act(()=>window.talby.attachDropped(file));}
+  finally{for(const button of fileButtons)button.disabled=false;}
+});
 for(const id of ['mic','voice-invitation'])$(id).onclick=()=>{
   if(state?.voice?.preview)return showVoiceReview();
   // One tap turns voice on right here. Settings only opens when there is something to fix.

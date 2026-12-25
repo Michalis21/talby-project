@@ -1,5 +1,5 @@
 'use strict';
-const {contextBridge,ipcRenderer,webFrame}=require('electron');
+const {contextBridge,ipcRenderer,webFrame,webUtils}=require('electron');
 const invoke=async(name,arg)=>{const r=await ipcRenderer.invoke(`talby:${name}`,arg);if(!r.ok)throw new Error(r.error);return r.data;};
 // Maximized / full-screen / normal, for window.css. Set before first paint where possible.
 ipcRenderer.on('talby:window-state',(_event,value)=>{if(['normal','maximized','fullscreen'].includes(value))document.documentElement.dataset.windowState=value;});
@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld('talby',Object.freeze({
   peek:text=>invoke('peek',text),taskbarPin:()=>invoke('taskbar-pin'),
   cancel:()=>invoke('cancel'), dismiss:()=>invoke('dismiss'), show:()=>invoke('show'),openLink:url=>invoke('open-link',url),reviewApproval:kind=>invoke('review-approval',kind),
   account:action=>invoke('account',action), memory:value=>invoke('memory',value), settings:value=>invoke('settings',value), notice:value=>invoke('notice',value), routeMode:value=>invoke('route-mode',value), intelligenceUsage:()=>invoke('intelligence-usage'), localEngine:value=>invoke('local-engine',value),freeAI:action=>invoke('free-ai',action), ownAI:value=>invoke('own-ai',value),warm:()=>invoke('warm'),ready:text=>invoke('ready',text), foresee:text=>invoke('foresee',text),latency:()=>invoke('latency'), plan:value=>invoke('plan',value), wakeWord:enabled=>invoke('wake-word',enabled), dictation:value=>invoke('dictation',value), audio:enabled=>invoke('audio',enabled),
-  attach:()=>invoke('attach'), export:()=>invoke('export'), newChat:()=>invoke('new-chat'),
+  attach:()=>invoke('attach'), attachDropped:file=>{let path='';try{path=webUtils.getPathForFile(file);}catch{}return invoke('attach-dropped',path);}, export:()=>invoke('export'), newChat:()=>invoke('new-chat'),
   selectChat:id=>invoke('select-chat',id), timerCancel:id=>invoke('timer-cancel',id),
   timerControl:value=>invoke('timer-control',value), window:action=>invoke('window',action),
   pointer:inside=>invoke('pointer',inside),

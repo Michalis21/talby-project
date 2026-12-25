@@ -147,7 +147,7 @@ const footer = `<footer class="footer">
         <a class="brand" href="/" aria-label="Talby home"><span class="brand-mark">${turtle()}</span>Talby</a>
         <p>A voice-first assistant for Windows that works on your PC first.</p>
       </div>
-      <div><h2>Product</h2><ul><li><a href="/#features">Features</a></li><li><a href="/#how">How it works</a></li><li><a href="/#intelligence">AI and models</a><a href="/#why-talby">Compare Talby</a></li><li><a href="/download/">Download</a></li><li><a href="/download/#notes">Release notes</a></li></ul></div>
+      <div><h2>Product</h2><ul><li><a href="/#features">Features</a></li><li><a href="/#how">How it works</a></li><li><a href="/#intelligence">AI and models</a></li><li><a href="/#why-talby">Compare Talby</a></li><li><a href="/download/">Download</a></li><li><a href="/download/#notes">Release notes</a></li></ul></div>
       <div><h2>Help</h2><ul><li><a href="/support/">Support</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/download/#install">Install guide</a></li><li><a href="mailto:${EMAIL}">${EMAIL}</a></li></ul></div>
       <div><h2>Trust</h2><ul><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li><li><a href="/download/#verify">Verify a download</a></li><li><a href="/support/#security">Report a security issue</a></li></ul></div>
     </div>
