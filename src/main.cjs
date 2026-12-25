@@ -710,6 +710,11 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const taken=!['ai','blocked','clarify'].includes(interpretRequest(ca.name,{messages:[]}).type),named=taken?null:moves.name(db.settings.learnedMoves,ca.name);
       if(named)persistField('settings',{...db.settings,learnedMoves:named.list});
       intent={type:'help',topic:'note-answer',message:taken?`“${ca.name}” already means something to me. Try another name.`:named?`Okay. “${ca.name}” now means “${named.goal}”${named.app?` in ${named.app}`:''}. Just say it.`:'I haven’t learned a task to name yet. Do one on your screen first, then name it.'};}
+    else if(ca?.op==='here'){const lib=require('./core/cloud-actions.cjs'),moves=require('./core/learned-moves.cjs');
+      let seen={window:null,items:[]};try{seen=await desktopBridge.listFront({talbyPid:process.pid,popups:true});}catch{}
+      const app=seen.window&&require('./core/screen-memory.cjs').fold(seen.window.app);
+      const tasks=(db.settings.learnedMoves||[]).filter(e=>app&&e.app===app).map(e=>e.key.slice(0,e.key.lastIndexOf('|'))).slice(-3);
+      intent={type:'help',topic:'note-answer',message:lib.canDo(seen.window,seen.items,tasks)};}
     else if(ca?.op==='mend')intent={type:'help',topic:'mend-step'};
     else if(ca?.op==='send'||ca?.op==='receive'||ca?.op==='keep')intent={type:'help',topic:'note-answer',message:await taskFile(ca)};
     else if(ca?.op==='share-on'||ca?.op==='share-off'){const on=ca.op==='share-on';setSharing(on);
@@ -1430,6 +1435,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
       show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
         // With spoken replies on, a spoken request hears each step too, softly after a whisper (CAT-A509).
         if(source==='voice'&&speaksAnswers())readAloud(step[0].toUpperCase()+step.slice(1)+'.',{quiet:lastLoudness.whisper});if(item?.bounds)try{await showNumbers(window,[item],{highlight:true,signal});}catch(error){if(signal.aborted)throw error;}}:null,
+      handover:showing?null:async()=>{runtime.set('executing','Your turn: do the next step, and I’ll take it from there.');hideNumbers();if(source==='voice'&&speaksAnswers())readAloud('Your turn. I’ll take it from there.',{quiet:lastLoudness.whisper});},
       game:ca.isGame(goal),left:()=>freeCloud?.snapshot().remaining??0,local:onDevice,maySee:!onDevice&&db.settings.cloudWords===true,see:onDevice?null:async window=>{
         const {windowsOcr}=require('./core/screen-text.cjs');let shot=null;
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}

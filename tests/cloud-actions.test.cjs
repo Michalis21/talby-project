@@ -325,3 +325,15 @@ test('every unfinished task ends with something to do next (CAT-A585)',()=>{
   for(const m of ['I tried that and nothing changed, so I stopped.','This is taking too long, so I stopped.','The free AI couldn’t plan this one.','That step didn’t work. Nothing was changed.'])assert.match(stuck(m),/watch me/,m);
   assert.equal((stuck('Click into the app you want first, then say it again by voice.').match(/watch me/g)||[]).length,0);
 });
+
+test('stuck partway, the person does one step and Talby finishes (CAT-A586)',async()=>{
+  const {state,deps}=desk({controls:['View','Save'],on:{View:s=>{s.controls=['Zoom','Panel'];}}});
+  const ask=model({steps:[click(1)]},{say:'I cannot find it.'},{say:'Still not there.'},{finished:true,expect:'Wrapped'});
+  const result=await ca.runCloudAction({goal:'turn on word wrap',...deps,ask,capable:true,handover:async()=>{setTimeout(()=>{state.controls=['View','Save'];state.texts.push('Wrapped');},0);}});
+  assert.equal(result.state,'done');assert.match(ca.report(result),/the two of us/);assert.equal(moves.learn([],{goal:'turn on word wrap',result}).length,0,'a task with the person’s own step is not replayed as if it were whole');
+});
+test('“What can you do here?” answers from the window’s own names (CAT-A587)',()=>{
+  assert.deepEqual(ca.parseCloudActions('what can you do on this website?'),{op:'here'});
+  const text=ca.canDo({title:'Recipes'},[{name:'Print',kind:'Button'},{name:'Delete account',kind:'Button'},{name:'Close',kind:'Button'},{name:'Save recipe',kind:'Hyperlink'}]);
+  assert.match(text,/Click Print/);assert.match(text,/Save recipe/);assert.doesNotMatch(text,/Delete|Close/);
+});

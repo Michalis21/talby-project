@@ -253,3 +253,11 @@ When a press opens something new, planned arrow keys are not sent. Talby looks a
 ## Never a dead end (CAT-A585)
 
 A task that stops says what to do next; if its own words name nothing, it offers “watch me” and learns from you.
+
+## Your turn, then mine (CAT-A586)
+
+Stuck partway, Talby asks for your one step, sees the screen change and finishes. Such a task is not learned, since your step is not yet recorded.
+
+## What can you do here? (CAT-A587)
+
+In any app or website, a list of things to say, read from the window’s own names on this PC. No AI.
