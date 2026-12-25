@@ -4,7 +4,7 @@
   let state=null,inside=false,proofId=null,proofUntil=0,leave=0,painted='';
   const started=Date.now();
   // One turtle, shown where the eye already is in each size.
-  const face=$('turtle'),homes={rest:$('rest'),timer:$('rest'),glance:document.querySelector('.when'),proof:$('proof')};
+  const face=$('turtle');
   let gaze=null,moved=Date.now(),view='rest';
   function mood(){
     const resting=Date.now()-moved>90000;
@@ -28,9 +28,9 @@
   function paint(){
     const now=new Date(),running=timers(),proof=proofUntil>Date.now();
     view=inside&&!proof?'glance':proof?'proof':running.length?'timer':'rest';
-    island.dataset.view=view;if(face.parentElement!==homes[view])homes[view].prepend(face);mood();
+    island.dataset.view=view;mood();
     const next=running[0],time=window.Intl.DateTimeFormat([],{hour:'numeric',minute:'2-digit'}).format(now);
-    $('rest-text').textContent=next?mmss(left(next)):time;
+    $('rest-text').textContent=next?mmss(left(next)):'';
     $('rest-ring').hidden=!next;if(next)$('rest-ring').style.setProperty('--p',share(next));
     if(view!=='glance'){painted='';return;}
     $('clock').textContent=time;$('date').textContent=window.Intl.DateTimeFormat([],{weekday:'long',day:'numeric',month:'long'}).format(now);
