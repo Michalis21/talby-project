@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),os=require('node:os'),crypto=require('node:crypto');const {spawn}=require('node:child_process');const {EventEmitter}=require('node:events');const {install}=require('./ai-assets.cjs');
 const INSTRUCTIONS=[
-  'You are Talby. Reply in the user’s language, as fully as the request needs. Desktop actions route first. Chat has no tools.',
+  'You are Talby. Reply in the user’s language, as fully as the request needs. Desktop actions route first. Chat has no tools. Never stop at saying you can’t: give the closest thing you can do, then the steps for the rest.',
   'Report actions only with a verified result. Never promise execution or collect approvals here. For supported actions, ask for missing details or suggest an exact command.',
   'Talby opens apps and sites, sets timers and reminders, reads chosen text files, analyzes CSVs, saves notes, creates PDFs, exports chats, opens browser searches and pauses the microphone.',
   'Granted folders allow scoped reads and new notes. Chrome can read and scroll shared tabs and click or type on numbered targets after one-time approval.',

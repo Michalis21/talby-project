@@ -22,7 +22,7 @@ const MESSAGE_APPS=/whats ?app|messenger|telegram|signal|discord|slack|teams|out
 const RISKY_KEYS=new Set(['ctrl+enter','alt+s','delete','shift+delete','ctrl+d','alt+f4','ctrl+w','ctrl+shift+w','ctrl+shift+enter','ctrl+shift+delete']);
 // With a capable model a long journey gets more room, and it may ask the person one thing instead of guessing (CAT-A536).
 const ROOMY=Object.freeze({requests:12,steps:48,totalMs:240000});
-const ASKING=' Act rather than ask. Something not visible yet is never a reason to ask: open the menu, settings, page or search that holds it. Only if the request itself leaves open a detail that changes the result (which of several, what size, what name) and nothing can settle it, reply with no steps, "finished" false, and put one short question ending in "?" in "say". Do not give up because the wrong window is in front: open the app or website that can do it (a search site helps with almost anything). If the app isn’t on this PC, use a website that does the same job, and if it wants a sign-in, stop and ask them to sign in. Give up only if no app or website could, and then say what the person can do instead. If the person wants to know something that the screen shows, reply with no steps, "finished" true, and put the answer in "say" beginning with "Answer:".';
+const ASKING=' Never give up because this window is the wrong one: open or search for something that does the job. Act rather than ask. Something not visible yet is never a reason to ask: open the menu, settings, page or search that holds it. Only if the request itself leaves open a detail that changes the result (which of several, what size, what name) and nothing can settle it, reply with no steps, "finished" false, and put one short question ending in "?" in "say". Do not give up because the wrong window is in front: open the app or website that can do it (a search site helps with almost anything). If the app isn’t on this PC, use a website that does the same job, and if it wants a sign-in, stop and ask them to sign in. Give up only if no app or website could, and then say what the person can do instead. If the person wants to know something that the screen shows, reply with no steps, "finished" true, and put the answer in "say" beginning with "Answer:".';
 // A game has no single end to prove, so it may go on longer and stops with “continue”. Some requests are always left for other questions.
 const GAME=Object.freeze({requests:10,steps:60,totalMs:240000,keep:10});
 const GAME_RULES='\nThis is a game the person asked you to play. Words are listed with their place as (left%, top%): use them to see the board. Plan your next moves, as many as stay right whatever happens in between. Set "finished" to true only when the game is over, with the words that show it in "expect".';
@@ -156,8 +156,8 @@ function needsYes(step,item,{window,typed,tabbed,items=[]}){
 }
 function refusal(window){
   if(!window)return null;
-  if(blocked(window))return 'This window looks private (passwords, sign-in, bank or health), so I don’t work in it and nothing was sent.';
-  if(REFUSED_APPS.test(String(window.app||'')))return 'I don’t run commands in this kind of window, because a wrong step there can’t be undone.';
+  if(blocked(window))return 'This window looks private (passwords, sign-in, bank or health), so I don’t work in it and nothing was sent. Do that part yourself, then ask again and I’ll carry on.';
+  if(REFUSED_APPS.test(String(window.app||'')))return 'I don’t run commands in this kind of window, because a wrong step there can’t be undone. Ask me for the command and I’ll write it out for you to run.';
   return null;
 }
 // Steps that really ran, in words. A note to the model is not a step.
@@ -256,6 +256,13 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     return false;
   };
   run.game=game;run.show=Boolean(show);run.local=local;
+  // Always a way (CAT-A551): where this window can't, a web search is opened and the work carries on there. Once per task.
+  const another=async()=>{
+    if(run.detoured||!capable||game||show||local||maybe||run.requests-from.requests>=most.requests)return null;
+    Object.assign(run,{detoured:true,urged:true,planned:null,last:'',finished:false,expect:'',queue:[{do:'search',text:goal.slice(0,200)}]});
+    run.done.push('(That window could not do it, so a web search for the request is being opened. Use a website that does the job; if it wants a sign-in, ask the person to sign in.)');
+    return await drain()||true;
+  };
   if(run.app===null){run.app=clip(screen.window?.app,60);const no=refusal(screen.window);if(no)return end('refused',no);
     if(known?.moves.some(m=>m.kind==='Words')){run.sight=true;screen=await lookWithWords();}run.before=await visible();}
   // Learned moves first: done before, so no request is needed.
@@ -285,7 +292,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.requests++;let raw;
     try{const messages=buildMessages(goal,{...screen,items},run.done,game,appMap.hints(map,screen.window?.app,goal),capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};raw=await ask(messages,SCHEMA);}
     // The free AI is busy, offline or used up: nothing done so far is hidden, and nothing more is tried.
-    catch(error){if(signal?.aborted||!error?.code)throw error;return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code});}
+    catch(error){if(signal?.aborted||!error?.code)throw error;
+      return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code,ask:goal});}
     if(paused())return end('paused',`You took over, so I stopped after ${count(run)}. Say “continue” and I’ll look again and carry on.`);
     if(maybe&&!run.done.length&&/"chat"\s*:\s*true/.test(typeof raw==='string'?raw:JSON.stringify(raw)))return end('chat','');
     const reply=parseReply(raw,items.length);
@@ -310,9 +318,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       const step=next?{do:'click',want:{ref:next.ref,name:next.name,kind:next.kind}}:run.scrolled?null:{do:'scroll',direction:'down'};
       if(step){run.explored=(run.explored||0)+1;if(next)tried.push(fold(next.name));else run.scrolled=true;run.planned=null;run.queue=[step];run.finished=false;run.expect='';const out=await drain();if(out)return out;continue;}
     }
+    if(!reply.steps.length&&!reply.finished){const way=await another();if(way===true)continue;if(way)return way;}
     if(!reply.steps.length&&!reply.finished)return end('stuck',reply.say||'I couldn’t find a way to do that in this window.');
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
-    const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last)return end('stuck','I tried that and nothing changed, so I stopped.');run.last=mark;
+    const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last){const way=await another();if(way===true)continue;return way||end('stuck','I tried that and nothing changed, so I stopped.');}run.last=mark;
     run.planned=game?null:namesOf(items);run.acted=false;run.seen=[...new Set([...(run.seen||[]),...namesOf(items)])];
     const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?{do:s.do,want:wanted(s.n)}:s);
     run.finished=reply.finished;run.expect=reply.finished?reply.expect:'';
@@ -350,7 +359,8 @@ function report(result,{remaining=null}={}){
   if(result.run.show&&result.state==='unproven')return `Those were the steps. I couldn’t confirm the result on the screen, so please have a look.${list}${cost}`;
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${cost}`;
-  return `${result.message}${list}${cost}`;
+  const next=result.state==='stuck'&&result.run.detoured?'\n\nNext way: say watch me, and do it once. After that I do it for you.':result.reason&&result.ask&&!result.run.local&&!result.run.game?`\n\nAnother way: say “search the web for ${result.ask.slice(0,120)}”.`:'';
+  return `${result.message}${list}${next}${cost}`;
 }
 const CONSENT='I can work this out with your free AI. It would get your request, the name of this window and the names of its buttons, never a picture and never what’s written in your fields. Say “Go ahead” to allow cloud actions from now on, or “Turn off cloud actions” at any time.';
 function parseCloudActions(text){

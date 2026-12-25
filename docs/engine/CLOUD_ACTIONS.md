@@ -164,3 +164,10 @@ The rebuilt Windows helper reads a window's controls in one cached UI Automation
 "Make me a … in Blender" asks the AI for solid parts in millimetres, which Talby's own fixed script (`src/core/blender-build.py`) builds. No AI-written code runs. The script was checked with Blender 5.3's Python module on a hand-written phone case spec (watertight). Not yet tried: a real AI's measurements, or Blender on a PC.
 
 Without Blender installed, Talby says it has no browser version, opens Tinkercad and lists the shapes and sizes. The planner is also told to use a website when an app is missing, and to stop at any sign-in.
+
+## CAT-A551: always a way
+
+- Where the window in front can't do a task, Talby opens a web search for it once and carries on there. Not for games, show-me, on-device planning or chat-like requests.
+- When the free AI is busy or used up, or a request is unsupported, the reply offers a phrase that moves it forward.
+- Chat answers are told never to stop at "I can't".
+- The limits stay: Talby never types passwords or card details, stays out of private and terminal windows, and asks before buy, send or delete. Those replies now say what to do instead.

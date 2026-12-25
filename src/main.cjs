@@ -859,7 +859,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         persistField('settings',{...db.settings,taskPairs:habit.pairs});if(habit.offer)reply.message+=`\n\n_You often do “${habit.offer[0]}” and then “${habit.offer[1]}”. Say “${habit.offer[0]}, then ${habit.offer[1]}” to do both at once._`;}
       if(reply){tallyAs=reply.used||null;delete reply.used;if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
     }
-    if(intent.type==='blocked')throw Object.assign(new Error(intent.message+(process.platform==='win32'&&freeCloud?.snapshot().connected===false&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&db.settings.cloudActions!==false&&require('./core/cloud-actions.cjs').cloudGoal(text,intent)?' Turning on Talby’s on-device AI lets me work out the steps in the app in front.':'')),{reason:intent.reason,notStarted:true});
+    if(intent.type==='blocked')throw Object.assign(new Error(intent.message+(process.platform==='win32'&&freeCloud?.snapshot().connected===false&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&db.settings.cloudActions!==false&&require('./core/cloud-actions.cjs').cloudGoal(text,intent)?' Turning on Talby’s on-device AI lets me work out the steps in the app in front.':'')+(['unsupported-action','incomplete-workflow','integration-unavailable'].includes(intent.reason)&&text.length<=120?`\n\nAnother way: say “search the web for how to ${text.trim().replace(/[.!?“”"]+/g,'')}”.`:'')),{reason:intent.reason,notStarted:true});
     if(intent.type==='calculation'){
       if(intent.error)throw Object.assign(new Error(intent.error),{reason:'validation',notStarted:true});
       traceOutcome='answered';
