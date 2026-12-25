@@ -44,7 +44,7 @@ Steps, at most ${LIMITS.batch}, run in order:
 {"do":"right","n":12} right-clicks it, to open its menu; you are then shown what the menu holds
 {"do":"wait"} gives something that is still loading a few seconds, then you are shown the screen again
 {"do":"type","text":"..."} types where the cursor is
-{"do":"key","combo":"ctrl+s"} presses a key or shortcut (enter, tab, escape, arrows, page down, f1 to f12, ctrl/alt/shift + key)
+{"do":"key","combo":"ctrl+s"} presses a key or shortcut (enter, tab, escape, arrows, page down, f1 to f12, ctrl/alt/shift + key); never a single letter, click the menu item instead
 {"do":"scroll","direction":"down"}
 {"do":"open","name":"Notepad"} opens an app or a well-known website
 Plan as many steps as you are sure of in one reply; requests are limited. When a step opens something whose controls you can't see yet, stop there and set "finished" to false.
