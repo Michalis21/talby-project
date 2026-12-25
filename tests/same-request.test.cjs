@@ -51,3 +51,9 @@ test('a question the request already answers is not asked back',()=>{
   for(const [q,goal] of [['Which theme do you want, dark or light?','change the theme'],['Which item would you like to rename to "Summer"?','rename this to Summer'],['Send it to Anna or Ben?','send it to Anna and Ben']])
     assert.ok(!answeredAlready(q,goal),q);
 });
+
+test('learned tasks chain in one sentence, each said its own way',()=>{
+  const list=[...learned('turn on focus view','word',[{do:'click',name:'Focus',kind:'Button'}]),...learned('export the picture','photos',[{do:'click',name:'Export',kind:'Button'}])];
+  assert.deepStrictEqual(moves.chain(list,'enable focus view, then export my image').map(t=>t.app),['word','photos']);
+  assert.strictEqual(moves.chain(list,'enable focus view, then make me a sandwich'),null);
+});

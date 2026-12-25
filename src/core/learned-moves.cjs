@@ -139,11 +139,11 @@ function named(list,text){
   const e=cleanMoves(list).find(x=>x.alias&&[said,bare].includes(fold(x.alias).replace(/^my /,'')));
   return e?{alias:e.alias,goal:e.key.slice(0,e.key.lastIndexOf('|')),app:e.key.slice(e.key.lastIndexOf('|')+1)}:null;
 }
-// Several learned tasks in one sentence (CAT-A525): “tidy lines, then send report”. Every part must be a task's own name.
+// Several learned tasks in one sentence (CAT-A525): “tidy lines, then send report”. Every part must be a learned task: its name, or its request in any wording (CAT-A560).
 function chain(list,text){
   if(typeof text!=='string'||text.length>200)return null;
   const parts=text.replace(/[.!]+$/,'').split(/\s*,?\s+(?:and )?then\s+/i);if(parts.length<2||parts.length>4)return null;
-  const all=parts.map(part=>{const task=named(list,part);return task&&{...task,said:part};});
+  const all=parts.map(part=>{const task=named(list,part)||knows(list,part);return task&&{...task,said:part};});
   return all.every(Boolean)?all:null;
 }
 // Two tasks that keep following each other (CAT-A532): the third time, say they can be one sentence. Offered once,

@@ -189,3 +189,4 @@ With your own free accounts, a reply that takes over 2.5 seconds is raced agains
 A learned or shared task answers to the same request in other words, on this PC, with no AI and no network. `src/core/same-request.cjs` sets aside politeness, little words and a short list of true synonyms (make/create, open/bring up, turn on/enable, picture/image). Word order is kept and nothing is matched by likeness. A task that types words runs only when those words were said. The new-name slot (CAT-A514) works across wordings too.
 
 Not measured on real use: it covers the listed synonyms only.
+Learned tasks chain by any wording too (CAT-A560).
