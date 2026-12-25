@@ -367,13 +367,17 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   return end('stuck','I used the requests one task may take and it still isn’t finished.');
 }
 // What the person reads. "Done" only when the screen confirmed it.
+// The safety receipt (CAT-A566): after a task, one line says what was not done. Said only when it is certain from the steps:
+// no “Go ahead” was used, nothing with a risky name was pressed, and no key that can send or delete.
+const harmless=run=>!run.risky&&(run.moves||[]).every(m=>m.do!=='drag'&&!(m.name&&riskyName(m.name))&&!(m.do==='key'&&/enter|return|del|space/i.test(m.combo||'')));
 function report(result,{remaining=null}={}){
   const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length&&!result.run.game?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
   const cost=result.requests&&result.run.local?'\n\n_Worked out on this PC, so nothing left it._':result.requests?`\n\n_Worked out online from ${result.run.sight?'names and short words':'control names'}, no picture.${Number.isInteger(remaining)&&remaining<=10?` ${remaining} free requests left today.`:''}_`:result.learned&&result.judged==='online'?'\n\n_I recognised what you taught me. Your words and your taught tasks were checked online this once; next time nothing leaves your PC._':result.learned?`\n\n_I remembered how to do this, so nothing left your PC.${result.repaired?' A control had changed its name, so I updated what I learned.':''}_`:'';
   if(result.run.show&&result.state==='done')return `That’s it, you did it. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.run.show&&result.state==='unproven')return `Those were the steps. I couldn’t confirm the result on the screen, so please have a look.${list}${cost}`;
-  if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${cost}`;
-  if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${cost}`;
+  const safe=real.length&&harmless(result.run)?'\n\n✓ I pressed nothing that sends, pays or deletes.':'';
+  if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${safe}${cost}`;
+  if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${safe}${cost}`;
   const next=result.state==='stuck'&&result.run.detoured?`\n\nAnother way: say “search the web for ${result.run.goal.slice(0,120)}”, or say watch me and do it once.`:result.reason&&result.ask&&!result.run.local&&!result.run.game?`\n\nAnother way: say “search the web for ${result.ask.slice(0,120)}”.`:'';
   return `${result.message}${list}${next}${cost}`;
 }

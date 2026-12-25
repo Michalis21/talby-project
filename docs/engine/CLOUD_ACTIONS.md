@@ -208,3 +208,7 @@ When the rules find nothing and a taught or shared task exists for the app in fr
 ## Speed (CAT-A565)
 
 A kept wording runs with no AI. For a new wording, the likeliest task is checked while the AI is still picking, so a right guess is one round trip, and the plan for a new task is asked for at the same time, so a miss adds no wait. The check gives up after 4 s online (8 s on the PC). Times with a real provider are not measured.
+
+## Safety receipt (CAT-A566)
+
+After a task, “✓ I pressed nothing that sends, pays or deletes.” It is left out whenever the steps cannot prove it: a “Go ahead” was used, a risky name was pressed, Enter, Space or Delete was pressed, or something was dragged.
