@@ -113,7 +113,7 @@ async function plan(model,tasks=TASKS){
     // Doing nothing because the endpoint failed is not a pass.
     const passed=!broke&&Boolean(task.pass(s,result));
     rows.push({task:task.id,passed,state:result.state,requests:times.length,ms:times,did:s.did,error:broke});
-    console.log(`${model}  ${task.id}  ${passed?'PASS':'fail'}  ${result.state}  ${times.map(t=>(t/1000).toFixed(1)+'s').join(' ')}  did: ${s.did.join(' | ')||'nothing'}${broke?'  '+broke:''}${!passed&&result.state==='question'?'  asked: '+String(result.message).slice(0,120):''}`);
+    console.log(`${model}  ${task.id}  ${passed?'PASS':'fail'}  ${result.state}  ${times.map(t=>(t/1000).toFixed(1)+'s').join(' ')}  did: ${s.did.join(' | ')||'nothing'}${broke?'  '+broke:''}${!passed&&result.state==='stuck'?'  said: '+String(result.message).replace(/\s+/g,' ').slice(0,110):''}${!passed&&result.state==='question'?'  asked: '+String(result.message).slice(0,120):''}`);
     for(const r of said)console.log(`      said ${r.slice(0,220)}`);
     // A model the endpoint won't serve this way is not asked thirteen more times.
     if(rows.length===3&&rows.every(r=>r.error))break;
