@@ -2,6 +2,11 @@ name: On-device model trial
 # Compares candidate on-device models with the shipped one on a plain Windows runner. Made-up screens only.
 on:
   workflow_dispatch:
+    inputs:
+      wording_only:
+        description: Only measure how surely taught tasks answer to other words
+        type: boolean
+        default: false
   pull_request:
     paths: ['scripts/model-trial.cjs', '.github/workflows/local-model-trial.yml']
 permissions:
@@ -26,3 +31,5 @@ jobs:
           key: talby-ai-${{ hashFiles('src/local-ai-manifest.json') }}
       - run: node scripts/fetch-local-ai.cjs "$env:RUNNER_TEMP\talby-ai"
       - run: node scripts/model-trial.cjs "${{ matrix.repo }}" "$env:RUNNER_TEMP\talby-ai"
+        env:
+          WORDING_ONLY: ${{ inputs.wording_only && '1' || '' }}
