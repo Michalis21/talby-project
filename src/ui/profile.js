@@ -5,7 +5,7 @@ window.TalbyProfile=(()=>{
   if(!button||!menu)return null;
   const PERSON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.4-3.3 4-4.5 7-4.5s5.6 1.2 7 4.5"/></svg>';
   const KEY='talby-avatar-v1',COLOURS={lagoon:'#1f8a74',ocean:'#2f6fd0',plum:'#7a4fc4',coral:'#d1603f',rose:'#c2457a',ink:'#22302b'};
-  let who='',google='',actions={},choice=read();
+  let who='',google='',done=0,actions={},choice=read();
   // The picture is kept in this window's own storage on this PC.
   function read(){
     try{const saved=JSON.parse(localStorage.getItem(KEY));
@@ -59,7 +59,8 @@ window.TalbyProfile=(()=>{
     const head=el('div','profile-head'),face=el('button','profile-face'),words=el('div','profile-words'),panel=picker();
     face.type='button';face.title='Change picture';face.setAttribute('aria-label','Change picture');face.setAttribute('aria-expanded','false');
     face.onclick=()=>{panel.hidden=!panel.hidden;face.setAttribute('aria-expanded',String(!panel.hidden));};
-    words.append(el('strong','',who||'You'),el('span','','Free. Your actions stay on this PC.'));head.append(face,words);menu.append(head,panel);fill(face);
+    // Proof rather than a promise: what was actually done here today without any AI.
+    words.append(el('strong','',who||'You'),el('span','',done?`${done} ${done===1?'thing':'things'} done on this PC today, no AI.`:'Free. Your actions stay on this PC.'));head.append(face,words);menu.append(head,panel);fill(face);
     for(const item of actions.items?.()||[]){
       const row=el('button','profile-item');row.type='button';row.setAttribute('role','menuitem');
       row.append(el('span','',item.label));if(item.keys)row.append(el('kbd','',item.keys));
@@ -78,5 +79,5 @@ window.TalbyProfile=(()=>{
     if(next){event.preventDefault();next.focus();}
   });
   paint();
-  return {name,google:photo,close,use:value=>{actions=value;}};
+  return {name,google:photo,today:count=>{done=Number(count)||0;},close,use:value=>{actions=value;}};
 })();
