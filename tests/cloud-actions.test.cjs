@@ -345,3 +345,11 @@ test('“undo that” takes back typing and switches, and says what it can’t (
   const said=await ca.undo(run,deps);assert.deepEqual(did,['z','press Night mode']);assert.match(said,/Left as it is: the click on “View”/);
   did.length=0;assert.match(await ca.undo({...run,risky:true},deps),/haven’t pressed/);assert.match(await ca.undo(run,{...deps,window:{app:'other',title:'x'}}),/Click back into n/);assert.deepEqual(did,[]);
 });
+
+test('the planner is given the window’s shortcuts, and each one can be pressed (CAT-A589)',()=>{
+  const {SETS,shortcutsFor}=require('../src/core/shortcuts.cjs'),{validateKeyStep}=require('../src/core/key-press.cjs');
+  for(const set of SETS)for(const combo of Object.keys(set.keys))assert.ok(validateKeyStep({type:'keys',combo,repeat:1}),combo);
+  const tube=shortcutsFor({app:'chrome',title:'Turtles - YouTube'}).map(x=>x[0]);assert.ok(tube.includes('shift+n')&&tube.includes('ctrl+t'));
+  assert.ok(!shortcutsFor({app:'chrome',title:'News'}).some(x=>x[0]==='shift+n'));
+  const sent=ca.buildMessages('pause it',{window:{app:'spotify',title:'Spotify'},items:[]},[])[1].content;assert.match(sent,/Shortcuts that work in this window: space play or pause/);
+});

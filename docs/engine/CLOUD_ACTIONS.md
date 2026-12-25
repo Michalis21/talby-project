@@ -265,3 +265,7 @@ In any app or website, a list of things to say, read from the window’s own nam
 ## Undo that (CAT-A588)
 
 Right after a task: typing and drags get one Ctrl+Z, a flipped switch is pressed again, and the rest is named as left alone. Never after an approved step, and never in another app.
+
+## Shortcuts (CAT-A589)
+
+The planner is given the keyboard shortcuts of the window in front (src/core/shortcuts.cjs), and “What can you do here?” lists the main ones. None of them sends, deletes or closes.
