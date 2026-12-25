@@ -612,7 +612,7 @@ async function command(text,{source='text',utteranceId=null,sessionToken=null,re
 // Approval tickets (CAT-A331): a reviewed request is frozen with its profile, conversation and front window; “Go ahead” redeems it once.
 const approvals=require('./core/approval-ticket.cjs').createStore();let lastGoAhead=null,privateUntil=0;
 // A cloud action that stopped for a yes, for consent, or because the person took over (CAT-A501). In memory only, for a few minutes.
-let cloudPause=null,cloudLookError='';const cloudWaiting=request=>cloudPause&&cloudPause.request===request&&Date.now()-cloudPause.at<=180000?cloudPause:null;
+let cloudPause=null,cloudLookError='',cloudRecent=null;const justBefore=()=>cloudRecent&&cloudRecent.chat===db.active&&Date.now()-cloudRecent.at<180000?cloudRecent.line:'';const cloudWaiting=request=>cloudPause&&cloudPause.request===request&&Date.now()-cloudPause.at<=180000?cloudPause:null;
 const frontWindow=async()=>{try{return await desktopBridge.foregroundWindow({signal:AbortSignal.timeout(1200)});}catch{return null;}};
 const issueApproval=async(request,{window}={})=>approvals.issue({request,scope:memoryScope(),conversationId:db.active,window:window===undefined?await frontWindow():window});const privateActive=()=>privateUntil>Date.now();
 async function executeCommand(text,{source='text',utteranceId=null,reviewId=null,agentPlan=null,write=null,late=false,later=false,admissionSignal}={}){
@@ -1375,7 +1375,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   // While showing, the person's own mouse is the point, so it never counts as taking over.
   pausableWorkflow=showing?null:{id:taskId,requested:false};syncHandsOff();let result;
   try{
-    result=await ca.runCloudAction({goal,maybe,capable:usable||boosted,look,signal,known,map:fullMap(),resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
+    result=await ca.runCloudAction({goal,maybe,before:justBefore(),capable:usable||boosted,look,signal,known,map:fullMap(),resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
       paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
       show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
         // With spoken replies on, a spoken request hears each step too, softly after a whisper (CAT-A509).
@@ -1403,6 +1403,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         const early=onDevice?null:await planAhead?.take(messages,signal);if(early)return early;
         return (await aiRouter.act(sources,messages,schema,signal)).reply;}});
   }finally{if(showing)hideNumbers();if(pausableWorkflow?.id===taskId){pausableWorkflow=null;syncHandsOff();}}
+  if(result.run.moves.length||['question','answered'].includes(result.state))cloudRecent={chat:db.active,at:Date.now(),line:`they asked “${goal.slice(0,200)}”. Done then: ${result.run.done.filter(d=>!d.startsWith('(')).slice(-6).join('; ')||'nothing yet'}.`};
   if(result.state==='waiting'){cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   // The model said it is chat, or found nothing to press: the usual answer follows.
   if(maybe&&result.state!=='answered'&&result.state!=='approval'&&result.state!=='question'&&!result.run.moves.length&&!result.run.acted)return null;
@@ -3412,7 +3413,7 @@ async function planInPause(text,intent){
   try{
     const {window,items}=await desktopBridge.listFront({talbyPid:process.pid,popups:true,signal:AbortSignal.timeout(5000)});
     if(!window||ca.refusal(window)||require('./core/learned-moves.cjs').recall(db.settings.learnedMoves,goal,window.app))return;
-    const messages=ca.buildMessages(goal,{window,items:items.filter(i=>i.name.trim()).slice(0,ca.LIMITS.controls)},[],ca.isGame(goal),[],true);
+    const messages=ca.buildMessages(goal,{window,items:items.filter(i=>i.name.trim()).slice(0,ca.LIMITS.controls)},[],ca.isGame(goal),[],true,justBefore());
     planAhead.start(messages,signal=>freeCloud.act(messages,ca.SCHEMA,signal));
   }finally{planLooking=false;}
 }
