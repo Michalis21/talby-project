@@ -154,3 +154,7 @@ The rebuilt Windows helper reads a window's controls in one cached UI Automation
 ## CAT-A547: follow-ups and corrections
 
 "No, the other one" and "again" used to reach the planner with no memory of the task before. For three minutes, in the same chat, it now gets the last request and the steps done. It costs no extra request.
+
+## CAT-A548: the sentence tester
+
+`node scripts/try-sentences.cjs "…"` shows which part takes each sentence: on this PC, cloud action or answer. Its first run sent "who sent this email" and "translate this page" to chat, and "get rid of these pop ups" to uninstalling; all three are fixed.

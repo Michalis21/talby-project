@@ -114,3 +114,10 @@ test('a correction or follow-up is planned with the last task in view',async()=>
   await run('open the menu',desk({a:{items:['Menu']}}),async m=>{seen=m[1].content;return plan([]);});
   assert.doesNotMatch(seen,/Just before/);
 });
+
+test('everyday sentences go to the right part of Metis',()=>{
+  const {route}=require('../scripts/try-sentences.cjs');
+  assert.match(route('who sent this email'),/^CLOUD ACTION/);assert.match(route('how much is this invoice?'),/^CLOUD ACTION/);
+  assert.match(route('translate this page'),/^CLOUD ACTION/);assert.match(route('who wrote this poem'),/^ANSWER/);
+  assert.match(route('get rid of these pop ups'),/keys.*escape/);assert.match(route('get rid of spotify'),/uninstall/);
+});

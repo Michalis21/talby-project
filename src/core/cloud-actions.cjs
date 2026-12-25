@@ -387,11 +387,14 @@ const REFUSED_REASONS=new Set(['unsupported-action','incomplete-workflow','integ
 // Returns the goal in the person's own words, or null when this should be answered, or done, the usual way.
 // With a capable model (smart), an order in any wording is worked out, not only the ones Talby's own words recognise (CAT-A534).
 const WISH=/^(?:(?:hey|ok|okay|so|now) )*(?:i (?:want|need|would like|d like)(?: you)? to |let s |help me |(?:can|could|would|will) you (?:please )?)/;
+const ON_SCREEN=/^(?:(?:who|what|when|where|which|how much|how many|how long)\b.{0,60}\bthis (?:e-?mail|message|invoice|receipt|order|booking|window|chat)\b.{0,40}|translate (?:this|the) (?:page|website|site)(?: (?:in|to|into) \w+)?)[?.!]*$/;
 function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={}){
   if(typeof text==='string'&&text.length<=120&&intent&&['ai','blocked','clarify'].includes(intent.type)&&isGame(text))return text.trim();
   // “Show me how to … here” is otherwise a search for one control of that name, which a whole task never is.
   const shown=intent&&(['ai','blocked'].includes(intent.type)||intent.type==='numbers'&&intent.op==='find')?parseShow(text):null;if(shown)return shown;
   if(typeof text!=='string'||text.length>300||/[\r\n]/.test(text)||!intent||!['ai','blocked'].includes(intent.type))return null;
+  // A question about the thing in front, or a whole page to be translated, needs the screen: the planner reads it (CAT-A548).
+  if(smart&&intent.type==='ai'&&ON_SCREEN.test(fold(text)))return text.trim();
   const forced=FORCED.exec(text);if(forced)return forced[1].trim();
   const s=fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
   // Words after a colon, or words to be turned into something, are for the AI to write. Files are never handed over in bulk.

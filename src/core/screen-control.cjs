@@ -104,7 +104,7 @@ function parseScreenControl(text){
   if((m=s.match(/^(?:go to |open |show )?(?:the )?(next|previous|last) slide$|^(?:go )?back (?:a|one) slide$/)))return {type:'keys',combo:m[1]==='next'?'page down':'page up',repeat:1};
   if((m=s.match(/^(pause|resume) (?:this|the) (?:video|clip|movie)$/)))return {type:'media',key:m[1]==='pause'?'pause':'play'};
   // A popup or dialog is part of a window, never an app to close; Escape is the way out that chooses nothing.
-  if(/^(?:close|dismiss|hide|get rid of|exit) (?:this|that|the) (?:pop-?up|dialog(?:ue)?(?: box)?|message box|overlay menu|menu)$/.test(s))return {type:'keys',combo:'escape',repeat:1};
+  if(/^(?:close|dismiss|hide|get rid of|exit) (?:this|that|the|these|those) (?:pop[- ]?ups?|dialog(?:ue)?(?: box)?|message box|overlay menu|menu)$/.test(s))return {type:'keys',combo:'escape',repeat:1};
   if((m=s.match(/^(?:open|follow) (?:the )?(first|second|third|fourth|fifth) link(?: on (?:this|the) page)?$/)))return {type:'click',name:'link',pick:{first:1,second:2,third:3,fourth:4,fifth:5}[m[1]]};
   if(/^how (?:do|can) i print (?:this|it|this page|this document)$/.test(s))return {type:'numbers',op:'guide',query:'file to print'};
   if((m=s.match(/^drag (?:this|the) window to the (left|right|center|middle)(?: side)?$/)))return {type:'desktop-position',index:'current',position:m[1]==='middle'?'center':m[1]};

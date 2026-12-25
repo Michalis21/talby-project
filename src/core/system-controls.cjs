@@ -144,7 +144,7 @@ function parseSystemCommand(s){
   if(/^(?:show|see|reveal|unhide|display) (?:me )?(?:the )?hidden (?:files|folders|files and folders)$|^(?:turn on|enable) hidden (?:files|folders)$/.test(s))return out('settings',{page:'hidden-files'});
   // "Open apps and features" / "installed apps" is the app list in Settings, not two apps to launch.
   if(/^(?:open |show |go to )?(?:apps (?:and|&) features|installed apps|programs and features|add or remove programs)$/.test(s))return out('settings',{page:'apps'});
-  if(/^(?:uninstall|remove|delete|get rid of) (?:an? )?(?:app|apps|program|programs|software)$|^(?:uninstall|get rid of) (?!this |that |it$)[a-z0-9][\w .+&-]{1,40}$|^(?:remove|delete) (?:the )?(?:app|program) [a-z0-9][\w .+&-]{1,40}$/.test(s))return out('settings',{page:'uninstall'});
+  if(/^(?:uninstall|remove|delete|get rid of) (?:an? )?(?:app|apps|program|programs|software)$|^(?:uninstall|get rid of) (?!this |that |these |those |all |it$)[a-z0-9][\w .+&-]{1,40}$|^(?:remove|delete) (?:the )?(?:app|program) [a-z0-9][\w .+&-]{1,40}$/.test(s))return out('settings',{page:'uninstall'});
   if(/^(?:delete|clear|clean(?: up)?|remove|empty) (?:my |the |all )?(?:temporary|temp|junk) files$|^(?:clean up|clean) (?:my )?(?:pc|computer|laptop|disk|drive|hard drive)$/.test(s))return out('settings',{page:'temp-files'});
   // Settings pages: "open my settings", "open sound settings", "show display settings".
   if((m=s.match(/^(?:open|show|go to|take me to|bring up)(?: (?:windows|computer|pc|system))? (.+?)$|^(?:ανοιξε|δειξε|πηγαινε στις)(?: (?:τις|μου τις))? (.+?)$/))&&/settings|ρυθμισεις|control panel|windows update|^(?:open|show) about|πληροφοριες/.test(s)&&!/wi-?fi|bluetooth|night ?light|νυχτερινο/.test(s)){
