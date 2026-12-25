@@ -4,10 +4,6 @@ name: Compact speech model
 # and only then puts it on a pre-release for Talby to download. The app is not released by this.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/compact-model.yml'
-      - 'scripts/compact-model-check.py'
 
 permissions:
   contents: write
