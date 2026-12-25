@@ -1445,7 +1445,10 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
         else if(item.point)await desktopBridge.clickPoint({...item.point,handle},{talbyPid:process.pid,signal});else await desktopBridge.clickRef(item.ref,handle,{signal});},
       keys:step=>act(step.do==='type'?{type:'keys',text:step.text,repeat:1}:step.do==='key'?{type:'keys',combo:step.combo,repeat:1}:{type:'keys',scroll:step.direction,repeat:3}),
       open:async name=>{const find=name.startsWith('search:'),target=interpretRequest(find?'search the web for '+name.slice(7):'open '+name,{messages:[]});if(!(find?['search']:['app','website','start-app','address']).includes(target.type))return false;
-        try{await act(target);return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
+        try{await act(target);
+          // An app opened for a task is brought to the front, or the next look reads the old window (CAT-A581).
+          if(target.type==='app'||target.type==='start-app')for(let i=0;i<8&&!signal.aborted;i++){await new Promise(done=>setTimeout(done,300));try{const r=await dispatchLocal({type:'window',op:'focus',app:name},signal);if(r?.evidence?.state==='verified')break;}catch{}}
+          return true;}catch(error){if(signal.aborted||/blocked in Extensions/.test(error.message))throw error;return false;}},
       ask:async(messages,schema)=>{
         // The person's own free AI first; when only showing, the model on this PC can stand in, since nothing gets pressed.
         const all=[...sources,showing&&localAI?.installed()&&{id:'pc',tier:2,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}].filter(Boolean);

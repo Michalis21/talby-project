@@ -304,3 +304,9 @@ test('a guessed number for the next screen keeps the steps before it (CAT-A573)'
   const reply=ca.parseReply({steps:[click(2),click(9)],finished:true,expect:'x',say:''},3);
   assert.deepEqual(reply.steps,[{do:'click',n:2}]);assert.equal(reply.finished,false);
 });
+
+test('a press that brought nothing is remembered, so another is tried (CAT-A580)',async()=>{
+  const {deps}=desk({controls:['Help','Tools']});const ask=model({steps:[click(1)]},{steps:[],say:'I could not find it.'});
+  await ca.runCloudAction({goal:'turn on word wrap',...deps,ask,capable:true});
+  assert.match(ask.seen[1][1].content,/Pressed already with nothing to show for it: “Help”/);
+});

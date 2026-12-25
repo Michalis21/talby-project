@@ -237,3 +237,9 @@ When a press opens something new, planned arrow keys are not sent. Talby looks a
 - A request that says “here” is not moved to another app.
 - Words offered by a menu that just opened are not proof of “Done”.
 - “Get it off my screen” minimises; it does not close.
+
+## Casual words, wrong turns and opened apps (CAT-A579 to A581)
+
+- Casual wording is read by what the person wants to end up with; “this” is what is open.
+- A wrong menu is backed out of with Escape, and presses that led nowhere are remembered.
+- An app opened for a task is brought to the front before the next look.
