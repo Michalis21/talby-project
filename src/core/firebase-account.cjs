@@ -47,7 +47,7 @@ class FirebaseAccount extends Gateway {
       !/^[a-zA-Z0-9_-]{16,128}$/.test(user.localId)||typeof user.email!=='string')throw new Error('A verified Google account is required.');
     const google=user.providerUserInfo.find(provider=>provider.providerId==='google.com');
     const displayName=[google.displayName,user.displayName].find(value=>typeof value==='string'&&value.trim())?.trim().slice(0,120)||null;
-    return {id:user.localId,email:user.email,displayName:latinDisplayName(displayName),usage:{plan:'free',name:'Talby Free'},plans:{free:{cloudAvailable:false}},catalog:{available:false}};
+    return {id:user.localId,email:user.email,displayName:latinDisplayName(displayName),photo:google.photoUrl||null,usage:{plan:'free',name:'Talby Free'},plans:{free:{cloudAvailable:false}},catalog:{available:false}};
   }
 
   async raw(route,body,signal,access){

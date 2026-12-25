@@ -44,3 +44,24 @@ body.dropping::after{content:'Drop to have Talby read it';position:fixed;inset:1
 /* The same material at night: without this the glass stays white under light text. */
 @media (prefers-color-scheme:dark){body{--glass:linear-gradient(180deg,#22312ee6,#18231fd9);--rim:inset 0 1px 0 #ffffff24,inset 0 0 0 1px #ffffff17,inset 0 -10px 24px #ffffff0a}}
 @media (prefers-color-scheme:dark) and (prefers-reduced-transparency:reduce),(prefers-color-scheme:dark) and (prefers-contrast:more){body dialog:not(#talby-guide),body .composer,body .round:not(.dark),body .secondary-button,body .profile-menu,body .profile-button{background:#1b2724}}
+/* Your picture: a turtle-shell ring that turns a little when you reach for it. */
+.profile-button{position:relative;overflow:visible}
+.profile-button::before{content:'';position:absolute;inset:-3px;border-radius:50%;padding:2px;background:conic-gradient(from 210deg,#8fe3c4,#3f9d8a,#7aa7e8,#c9a2e8,#8fe3c4);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;transition:transform .6s var(--spring)}
+.profile-button:hover::before,.profile-button[aria-expanded=true]::before{transform:rotate(140deg)}
+.profile-button{padding:0}
+#profile-initial{position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;overflow:hidden}
+#profile-initial img,.profile-face img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.tinted{color:#fff}
+.profile-head{display:flex;align-items:center;gap:12px}
+.profile-words{display:grid;min-width:0}
+.profile-face{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;overflow:hidden;background:var(--glass);box-shadow:var(--rim),0 4px 12px -4px #16453a59;color:inherit;font:700 1.15rem inherit;cursor:pointer;transition:transform .4s var(--spring)}
+.profile-face:hover{transform:scale(1.08)}
+.profile-picker{display:grid;gap:4px;padding:2px 4px 10px;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);margin-bottom:6px}
+.profile-picker[hidden]{display:none}
+.profile-swatches{display:flex;justify-content:space-between;padding:4px 8px 8px}
+.profile-swatch{width:26px;height:26px;border:2px solid #ffffffb3;border-radius:50%;cursor:pointer;transition:transform .4s var(--spring)}
+.profile-swatch:hover,.profile-swatch:focus-visible{transform:scale(1.2)}
+.profile-option{min-height:34px;padding:4px 8px;border:0;border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.profile-option:hover,.profile-option:focus-visible{background:color-mix(in srgb,currentColor 9%,transparent)}
+.profile-note{font-size:.8125rem;padding:0 8px}
+@media (prefers-reduced-motion:reduce){.profile-button::before,.profile-face,.profile-swatch{transition:none}}
