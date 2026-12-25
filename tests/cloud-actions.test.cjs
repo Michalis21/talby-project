@@ -353,3 +353,10 @@ test('the planner is given the window’s shortcuts, and each one can be pressed
   assert.ok(!shortcutsFor({app:'chrome',title:'News'}).some(x=>x[0]==='shift+n'));
   const sent=ca.buildMessages('pause it',{window:{app:'spotify',title:'Spotify'},items:[]},[])[1].content;assert.match(sent,/Shortcuts that work in this window: space play or pause/);
 });
+
+test('“do the same for …” repeats the last learned task once for each name (CAT-A590)',()=>{
+  const list=moves.learn([],{goal:'label this jar Plum',result:{state:'done',expect:'Plum',run:{app:'n',moves:[{do:'click',name:'Label',kind:'Edit'},{do:'type',text:'Plum'}]}}});
+  const steps=moves.again(list,'Now do the same for Damson, Kiwi and Sour Cherry.');
+  assert.deepEqual(steps.map(s=>s.goal),['label this jar Damson','label this jar Kiwi','label this jar Sour Cherry']);
+  assert.equal(moves.again(list,'do the same for me tomorrow please, thanks, a, b, c, d, e, f, g'),null);assert.equal(moves.again([],'do the same for Kiwi'),null);
+});

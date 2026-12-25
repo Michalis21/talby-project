@@ -858,7 +858,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(want){const reply=await runShop(want,{text,signal,scope,taskId,source});if(reply){if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'website'),...reply};}}
       const shown=require('./core/show-once.cjs').parseShowOnce(text);
       if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
-      const steps=require('./core/learned-moves.cjs').chain(db.settings.learnedMoves,text);
+      const taskLib=require('./core/learned-moves.cjs'),steps=taskLib.again(db.settings.learnedMoves,text)||taskLib.chain(db.settings.learnedMoves,text);
       if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       // Two things on two halves of the screen needs no AI (CAT-A552).
       const sides=require('./core/side-by-side.cjs'),pair=sides.parse(text);
