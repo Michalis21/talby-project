@@ -89,7 +89,7 @@ function describeScreen(screen){
 function buildMessages(goal,screen,done,game=false,places=[],capable=false,before=''){
   // The last task, so “the other one”, “not that” or “again” mean something (CAT-A547).
   const history=(before?`\nJust before this (use it only if the request points back to it, as in “it”, “the other one”, “again” or a correction): ${clip(redact(before),600)}`:'')+(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
-  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window)?`\nShortcuts that work in this window: ${shortcutLine(screen.window)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
+  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window)?`\nPrefer the listed controls. Use a shortcut only when it does exactly what was asked, never to hunt for a setting: ${shortcutLine(screen.window)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
 }
 
 // Controls on this screen that weren't among these names: a menu, a dialog or a page has opened.

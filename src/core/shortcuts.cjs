@@ -10,7 +10,7 @@ const SETS=[
   {app:/excel/i,keys:{'ctrl+s':'save','f2':'edit the cell','ctrl+shift+l':'filter','ctrl+home':'first cell','ctrl+f':'find','ctrl+z':'undo','ctrl+p':'print'}},
   {app:/notepad|code|sublime|wordpad/i,keys:{'ctrl+s':'save','ctrl+f':'find','ctrl+h':'replace','ctrl+z':'undo','ctrl+y':'redo','ctrl+a':'select all','ctrl+p':'print','ctrl+plus':'zoom in','ctrl+minus':'zoom out'}},
   {app:/spotify/i,keys:{space:'play or pause','ctrl+right':'next song','ctrl+left':'previous song','ctrl+l':'search','ctrl+up':'louder','ctrl+down':'quieter'}},
-  {app:/discord|slack/i,keys:{'ctrl+k':'jump to a chat or channel','ctrl+f':'search'}},
+  {app:/discord|slack/i,keys:{'ctrl+k':'jump to a chat or channel'}},
   {app:/teams/i,keys:{'ctrl+e':'search'}},
   {app:/outlook|olk/i,keys:{'ctrl+n':'new email','ctrl+r':'reply','ctrl+e':'search'}},
 ];

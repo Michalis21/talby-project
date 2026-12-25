@@ -351,7 +351,7 @@ test('the planner is given the window’s shortcuts, and each one can be pressed
   for(const set of SETS)for(const combo of Object.keys(set.keys))assert.ok(validateKeyStep({type:'keys',combo,repeat:1}),combo);
   const tube=shortcutsFor({app:'chrome',title:'Turtles - YouTube'}).map(x=>x[0]);assert.ok(tube.includes('shift+n')&&tube.includes('ctrl+t'));
   assert.ok(!shortcutsFor({app:'chrome',title:'News'}).some(x=>x[0]==='shift+n'));
-  const sent=ca.buildMessages('pause it',{window:{app:'spotify',title:'Spotify'},items:[]},[])[1].content;assert.match(sent,/Shortcuts that work in this window: space play or pause/);
+  const sent=ca.buildMessages('pause it',{window:{app:'spotify',title:'Spotify'},items:[]},[])[1].content;assert.match(sent,/never to hunt for a setting: space play or pause/);
 });
 
 test('“do the same for …” repeats the last learned task once for each name (CAT-A590)',()=>{
