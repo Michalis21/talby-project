@@ -33,3 +33,13 @@ test('a task that types words never types words that were not said',()=>{
   const list=learned('search the photo','Photos',[{do:'type',text:'photo'},{do:'key',combo:'enter'}]);
   assert.strictEqual(moves.recall(list,'find the image','Photos'),null);
 });
+
+test('a fill-in task whose blank follows “called” is shared, and works on another PC in other words',()=>{
+  const {shareable,accept}=require('../src/core/shared-moves.cjs');
+  const entry={key:moves.keyOf('make a folder called Holiday','explorer'),expect:'Holiday',moves:[{do:'click',name:'New folder',kind:'Button'},{do:'type',text:'Holiday'}],at:1,runs:1,slot:{before:'',after:'',app:'explorer'}};
+  const recipe=shareable(entry);
+  assert.strictEqual(recipe.goal,'make a folder called namehere');
+  assert.ok(!JSON.stringify(recipe).toLowerCase().includes('holiday'));
+  assert.strictEqual(moves.recall([accept(recipe).entry],'create a new folder named Work','explorer').moves[1].text,'Work');
+  assert.strictEqual(shareable({...entry,key:moves.keyOf('make a folder for Anna called Holiday','explorer')}),null);
+});

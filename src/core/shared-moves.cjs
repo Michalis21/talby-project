@@ -26,7 +26,8 @@ function shareable(entry,{own=[]}={}){
   const app=clean.key.slice(clean.key.lastIndexOf('|')+1);let goal=clean.key.slice(0,clean.key.lastIndexOf('|')),expect=fold(clean.expect),value='';
   const typed=clean.moves.filter(m=>m.do==='type');
   if(typed.length){if(!clean.slot||typed.length!==1)return null;value=fold(typed[0].text);goal=`${clean.slot.before} ${BLANK} ${clean.slot.after}`.trim().replace(/\s+/g,' ');if(expect===value)expect=BLANK;}
-  const rest=goal.replace(BLANK,' ');
+  // “… called namehere”, with nothing after it, names nothing: the whole name is the blank (CAT-A558).
+  const rest=goal.replace(new RegExp(`(?:(?<= |^)(?:to|for|with|named|called) )?${BLANK}$`),' ');
   if(!app||!goal||!expect||PERSONAL_WORDS.test(rest)||![rest,expect,app].every(t=>plain(t,own)))return null;
   const steps=[];
   for(const m of clean.moves){
