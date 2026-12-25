@@ -190,3 +190,21 @@ A learned or shared task answers to the same request in other words, on this PC,
 
 Not measured on real use: it covers the listed synonyms only.
 Learned tasks chain by any wording too (CAT-A560).
+
+## Ask twice to ask once (CAT-A559, A561)
+
+The model's first question goes back to it with the request, because models often ask what was already said. A second question reaches the person. When a capable model has been asked twice and still plans nothing, one menu or panel is opened and it looks again. Not yet scored.
+
+With no AI of any kind, a request to do something offers “watch me” instead of a dead end (CAT-A562).
+
+## Said loosely (CAT-A563)
+
+The same words in another order, with only empty ones added (get, for me, go ahead), also run a learned task. Every word that matters must be there, and order is kept wherever it carries meaning. Likeness by an embedding model was tried and dropped: on Windows it took “archive the quarterly report” for “open the quarterly report”.
+
+## Any wording (CAT-A564)
+
+When the rules find nothing and a taught or shared task exists for the app in front, an AI picks which one the request means and is asked again whether doing it is exactly what was asked. Both must agree; numbers, “on/off” and “not” must too, and a new word must be the person’s own. A wording that then works is kept, and runs on the PC with no AI. Sent: the request and the taught tasks’ words, only with cloud actions agreed to; the on-PC model is used otherwise, and with no AI at all only the rules apply. Measured by `scripts/wording-bench.cjs`.
+
+## Speed (CAT-A565)
+
+A kept wording runs with no AI. For a new wording, the likeliest task is checked while the AI is still picking, so a right guess is one round trip, and the plan for a new task is asked for at the same time, so a miss adds no wait. The check gives up after 4 s online (8 s on the PC). Times with a real provider are not measured.

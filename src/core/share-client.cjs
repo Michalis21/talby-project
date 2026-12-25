@@ -1,4 +1,5 @@
 'use strict';
+const {fold}=require('./screen-memory.cjs');
 // Talking to the shared library (CAT-A522). On unless the person says "stop sharing". It sends only locked recipe
 // pieces and asks only for what became readable since last time; every recipe is opened and checked on this PC.
 const crypto=require('node:crypto');
@@ -39,4 +40,8 @@ function recall(recipes,goal,app){
   for(const r of [...clean(recipes)].reverse()){if(r.map)continue;const found=moves.recall([shared.accept(r).entry],goal,app);if(found)return found;}
   return null;
 }
-module.exports={newDevice,contribute,sync,recall,places,clean,DAY};
+// Shared tasks for this app, as the AI may be asked about them (CAT-A564).
+function choices(recipes,app){
+  return clean(recipes).filter(r=>!r.map&&r.app===fold(app)).slice(-20).map(r=>{const {entry}=shared.accept(r);return {entry,app:r.app,typed:Boolean(entry.slot),say:r.goal.replace('namehere','<value>')};});
+}
+module.exports={choices,newDevice,contribute,sync,recall,places,clean,DAY};

@@ -44,16 +44,30 @@ test('a fill-in task whose blank follows “called” is shared, and works on an
   assert.strictEqual(shareable({...entry,key:moves.keyOf('make a folder for Anna called Holiday','explorer')}),null);
 });
 
-test('a question the request already answers is not asked back',()=>{
-  const {answeredAlready}=require('../src/core/cloud-actions.cjs');
-  assert.ok(answeredAlready('Which theme do you want to use, dark or light?','Switch to dark mode'));
-  assert.ok(answeredAlready('What do you want to do in Spotify?','my eyes are hurting make this darker'));
-  for(const [q,goal] of [['Which theme do you want, dark or light?','change the theme'],['Which item would you like to rename to "Summer"?','rename this to Summer'],['Send it to Anna or Ben?','send it to Anna and Ben']])
-    assert.ok(!answeredAlready(q,goal),q);
-});
-
 test('learned tasks chain in one sentence, each said its own way',()=>{
   const list=[...learned('turn on focus view','word',[{do:'click',name:'Focus',kind:'Button'}]),...learned('export the picture','photos',[{do:'click',name:'Export',kind:'Button'}])];
   assert.deepStrictEqual(moves.chain(list,'enable focus view, then export my image').map(t=>t.app),['word','photos']);
   assert.strictEqual(moves.chain(list,'enable focus view, then make me a sandwich'),null);
+});
+
+test('a first question goes back to the request once; a second one is put to the person',async()=>{
+  const {runCloudAction}=require('../src/core/cloud-actions.cjs');
+  const window={app:'explorer',title:'Downloads',handle:1,pid:2},items=[{ref:1,name:'Sort',kind:'Button'}];let asked=0;
+  const result=await runCloudAction({goal:'Sort this list by size',capable:true,look:async()=>({window,items}),ask:async()=>{asked++;return JSON.stringify({steps:[],say:'Which column should I sort by?',finished:false,expect:''});},press:async()=>{},wait:async()=>{},words:async()=>''});
+  assert.strictEqual(asked,2);
+  assert.strictEqual(result.state,'question');
+});
+
+test('with no AI, only a request to do something is offered to be shown once, in words that start it',()=>{
+  const {looksLikeDoing,SHOW_ME}=require('../src/core/cloud-actions.cjs'),{parseShowOnce}=require('../src/core/show-once.cjs');
+  assert.ok(looksLikeDoing('turn on word wrap'));
+  assert.ok(!looksLikeDoing('what is word wrap'));
+  assert.ok(SHOW_ME.includes('Say watch me')&&parseShowOnce('watch me'));
+});
+
+test('loose wording is the same only when every word that matters is there',()=>{
+  for(const [a,b] of [['turn on focus view','get the focus view on for me'],['turn on focus view','focus view, switch it on'],['open the quarterly report','quarterly report, go ahead and open it']])
+    assert.ok(same(a,b),`${a} / ${b}`);
+  for(const [a,b] of [['open the quarterly report','archive the quarterly report'],['turn on focus view','turn off focus view'],['copy notes to backup','copy backup to notes'],['export the report','export the report as pdf'],['open focus view','open view'],['zoom 150','zoom 200']])
+    assert.ok(!same(a,b),`${a} / ${b}`);
 });
