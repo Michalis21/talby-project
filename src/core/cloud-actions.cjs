@@ -61,7 +61,7 @@ const looksLikeDoing=goal=>DOING.test(fold(goal));
 const SHOW_ME='I’d do this one best after you show me. Say watch me, do it once, and from then on I do it with no AI. Or connect a free AI account in Settings and just ask again.';
 // Words alone can't tell “my eyes are dying” from chat, so with a capable model connected the model decides (CAT-A535).
 // Questions the person can't or shouldn't answer: the list's own numbers, or asking them to do the step (CAT-A540).
-const OWN_WORK=/\b(?:control|item|element|button|checkbox|option)(?: \w+)? number\b|\bnumber (?:is|of|for) (?:the )?[^?]{0,40}\b(?:button|checkbox|option|menu|control|item)\b|\b(?:could|can|would) you (?:please )?(?:click|scroll|open|check|press)\b|\bwhich (?:app|window|program)\b/i;
+const OWN_WORK=/\b(?:control|item|element|button|checkbox|option)(?: \w+)? number\b|\bnumber (?:is|of|for) (?:the )?[^?]{0,40}\b(?:button|checkbox|option|menu|control|item)\b|\b(?:could|can|would) you (?:please )?(?:click|scroll|open|check|press)\b|\bwhich (?:app|window|program)\b|\bwhich number is\b|\bnot listed\b/i;
 // A long list must not crowd the buttons out of what the planner sees (CAT-A545): rows give way first.
 function fit(items,max){
   if(items.length<=max)return items;
@@ -108,9 +108,11 @@ const onControl=step=>step.do==='click'||step.do==='double'||step.do==='right'||
 function parseReply(raw,count){
   let data;try{data=typeof raw==='string'?JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,'')):raw;}catch{return null;}
   if(!data||typeof data!=='object'||!Array.isArray(data.steps)||data.steps.length>LIMITS.batch)return null;
-  const steps=[];
+  const steps=[];let cut=false;
   for(const s of data.steps){
     if(!s||typeof s!=='object')return null;
+    // A bare menu letter (“w” after alt+v) is not a key Talby presses. The steps before it still run, then it looks again (CAT-A569).
+    if(s.do==='key'&&steps.length&&typeof s.combo==='string'&&/^[a-z0-9]$/i.test(s.combo.trim())){cut=true;break;}
     if(s.do==='drag'){if(![s.n,s.to].every(v=>Number.isInteger(v)&&v>=1&&v<=count)||s.n===s.to)return null;steps.push({do:'drag',n:s.n,to:s.to});}
     else if(onControl(s)){if(!Number.isInteger(s.n)||s.n<1||s.n>count)return null;steps.push({do:s.do,n:s.n});}
     else if(s.do==='search'){const text=typeof s.text==='string'?s.text.trim():'';if(!text||text.length>120||/[\x00-\x1f\x7f]/.test(text))return null;steps.push({do:'search',text});}
@@ -125,7 +127,7 @@ function parseReply(raw,count){
     else if(s.do==='open'){const name=clip(s.name,60);if(!name||/[\\/:<>|"]/.test(name))return null;steps.push({do:'open',name});}
     else return null;
   }
-  return {steps,finished:data.finished===true,expect:clip(data.expect,80),say:clip(data.say,240)};
+  return {steps,finished:!cut&&data.finished===true,expect:clip(data.expect,80),say:clip(data.say,240)};
 }
 // The same control in a fresh reading: by its reference, else the only one with that name and kind.
 function sameControl(items,want){
@@ -224,6 +226,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
     say(onControl(step)?`${step.do==='double'?'Double-clicking':step.do==='right'?'Right-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
     // A press the PC refuses ends the run, but what was already done is still told.
+    // A closing key press that changes nothing has proved nothing (CAT-A568): what it reads now is kept for the check.
+    run.still=step.do==='key'&&run.finished&&run.queue.length===1?await visible():null;
     try{
       if(onControl(step))await click(item,screen.window.handle,step.do,step.target);
       else if(step.do==='search'){if(await open('search:'+step.text)===false)return {lost:true};}
@@ -255,7 +259,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const want=fold(run.expect);if(!want||run.before?.includes(` ${want} `))return false;
     // A slow PC can take seconds to show the result, so the reads spread out to about five; a quick one returns at the first.
     for(const pause of [2,3,5,8,11,0]){screen=await (run.sight?lookWithWords():look());
-      if((await visible()).includes(` ${want} `))return true;
+      const read=await visible();if(read!==run.still&&read.includes(` ${want} `))return true;
       if(pause)await wait(settle*pause,signal);}
     return false;
   };
@@ -306,7 +310,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!reply){run.done.push('(The last reply was not usable. Use only the listed step types and numbers.)');run.bad=(run.bad||0)+1;if(run.bad>1)return end('stuck',run.local?'I couldn’t work this one out on this PC. Try it in smaller steps, or show me once.':'The free AI couldn’t plan this one.');continue;}
     // It was asked whether anything was left to do, and had nothing to add.
     if(run.checked&&!reply.steps.length&&!reply.finished)return end('unproven',reply.say);
-    if(capable&&!reply.steps.length&&!reply.finished&&reply.say.trim().endsWith('?')){
+    // Words about control numbers are the model's own work even without a question mark (CAT-A567): never shown to the person.
+    if(capable&&!reply.steps.length&&!reply.finished&&(reply.say.trim().endsWith('?')||OWN_WORK.test(reply.say))){
       if(!OWN_WORK.test(reply.say)){
         // Ask twice to ask once (CAT-A559): models ask what the request already says, so the first question goes back to it.
         if(run.doubted||run.requests-from.requests>=most.requests)return end('question',reply.say);
@@ -367,13 +372,17 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   return end('stuck','I used the requests one task may take and it still isn’t finished.');
 }
 // What the person reads. "Done" only when the screen confirmed it.
+// The safety receipt (CAT-A566): after a task, one line says what was not done. Said only when it is certain from the steps:
+// no “Go ahead” was used, nothing with a risky name was pressed, and no key that can send or delete.
+const harmless=run=>!run.risky&&(run.moves||[]).every(m=>m.do!=='drag'&&!(m.name&&riskyName(m.name))&&!(m.do==='key'&&/enter|return|del|space/i.test(m.combo||'')));
 function report(result,{remaining=null}={}){
   const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length&&!result.run.game?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
   const cost=result.requests&&result.run.local?'\n\n_Worked out on this PC, so nothing left it._':result.requests?`\n\n_Worked out online from ${result.run.sight?'names and short words':'control names'}, no picture. This used ${result.requests} cloud request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} free requests left today`:''}._`:result.learned&&result.judged==='online'?'\n\n_I recognised what you taught me. Your words and your taught tasks were checked online this once; next time nothing leaves your PC._':result.learned?`\n\n_I remembered how to do this, so nothing left your PC.${result.repaired?' A control had changed its name, so I updated what I learned.':''}_`:'';
   if(result.run.show&&result.state==='done')return `That’s it, you did it. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.run.show&&result.state==='unproven')return `Those were the steps. I couldn’t confirm the result on the screen, so please have a look.${list}${cost}`;
-  if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${cost}`;
-  if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${cost}`;
+  const safe=real.length&&harmless(result.run)?'\n\n✓ I pressed nothing that sends, pays or deletes.':'';
+  if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${safe}${cost}`;
+  if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${safe}${cost}`;
   const next=result.state==='stuck'&&result.run.detoured?`\n\nAnother way: say “search the web for ${result.run.goal.slice(0,120)}”, or say watch me and do it once.`:result.reason&&result.ask&&!result.run.local&&!result.run.game?`\n\nAnother way: say “search the web for ${result.ask.slice(0,120)}”.`:'';
   return `${result.message}${list}${next}${cost}`;
 }

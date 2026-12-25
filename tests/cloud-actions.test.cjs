@@ -263,3 +263,27 @@ test('learned tasks count their repeats (CAT-A514)',()=>{
   for(let i=0;i<2;i++)list=learned.learn(list,{goal:'turn on wrap lines',result:{state:'done',learned:true,run:{app:'notepad'}},now:5+i});
   assert.match(learned.tell(list),/I’ve learned 1 thing, .*done 2 times since/s);
 });
+
+test('the safety receipt is said only when the steps prove it (CAT-A566)',()=>{
+  const done=moves=>({state:'done',expect:'Saved',requests:1,run:{done:['Clicked “x”'],moves}});
+  assert.match(ca.report(done([{do:'click',name:'View'}])),/I pressed nothing that sends, pays or deletes\./);
+  for(const move of [{do:'click',name:'Send'},{do:'click',name:'Delete'},{do:'key',combo:'enter'},{do:'key',combo:'space'},{do:'key',combo:'shift+delete'},{do:'drag',name:'a.txt'}])
+    assert.doesNotMatch(ca.report(done([move])),/pressed nothing/,JSON.stringify(move));
+  assert.doesNotMatch(ca.report({...done([]),run:{done:['Clicked “Send”'],moves:[],risky:true}}),/pressed nothing/);
+});
+
+test('words about control numbers go back to the model, never to the person (CAT-A567)',async()=>{
+  const {deps}=desk();const ask=model({say:'The menu items are not listed. Please let me know the number of the option.'},{say:'Which number is Save?'});
+  const result=await ca.runCloudAction({goal:'save this',...deps,ask,capable:true});
+  assert.strictEqual(result.state,'stuck');assert.doesNotMatch(result.message,/number/);assert.strictEqual(ask.seen.length,2);
+});
+test('a closing key press that changes nothing is not “Done” (CAT-A568)',async()=>{
+  const {deps}=desk({controls:['View','Word wrap']});
+  const result=await ca.runCloudAction({goal:'turn on word wrap',...deps,ask:model({steps:[{do:'key',combo:'alt+w'}],finished:true,expect:'Word wrap'},{}),capable:true});
+  assert.notStrictEqual(result.state,'done');
+});
+
+test('a menu letter ends the plan there instead of losing all of it (CAT-A569)',()=>{
+  const reply=ca.parseReply({steps:[click(1),{do:'key',combo:'alt+v'},{do:'key',combo:'w'},{do:'key',combo:'ctrl+s'}],finished:true,expect:'x',say:''},3);
+  assert.deepEqual(reply.steps,[{do:'click',n:1},{do:'key',combo:'alt+v'}]);assert.equal(reply.finished,false);
+});
