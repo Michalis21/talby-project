@@ -257,8 +257,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   };
   run.game=game;run.show=Boolean(show);run.local=local;
   // Always a way (CAT-A551): where this window can't, a web search is opened and the work carries on there. Once per task.
+  // A window that is only drawn keeps its own second way: the picture (CAT-A521).
   const another=async()=>{
-    if(run.detoured||!capable||game||show||local||maybe||run.requests-from.requests>=most.requests)return null;
+    if(run.detoured||run.sight||!capable||game||show||local||maybe||run.requests-from.requests>=most.requests)return null;
     Object.assign(run,{detoured:true,urged:true,planned:null,last:'',finished:false,expect:'',queue:[{do:'search',text:goal.slice(0,200)}]});
     run.done.push('(That window could not do it, so a web search for the request is being opened. Use a website that does the job; if it wants a sign-in, ask the person to sign in.)');
     return await drain()||true;
