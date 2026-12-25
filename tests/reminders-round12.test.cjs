@@ -86,7 +86,7 @@ test('a weekday with a time rings that day, labelled with the day; without a tim
   assert.deepEqual(parseClockReminder('remind me on friday at 10 am to pay rent',thu),{type:'timer',seconds:86400,label:'pay rent (tomorrow 10:00)'});
   assert.equal(parseClockReminder('remind me to water the plants on sunday at 6 pm',thu).label,'water the plants (Sunday 18:00)');
   assert.equal(parseClockReminder('remind me at 9 am on thursday to call',thu).seconds,7*86400-3600,'the same weekday means next week');
-  assert.equal(parseClockReminder('remind me on friday at 9 am to pay rent',new Date(2026,11,25,6,20)).label,'pay rent (09:00)','said on the day itself, before the time');
+  assert.match(parseClockReminder('remind me on thursday at 9 am to call',new Date(2026,11,10,7,0)).label,/^call \(09:00\)$/,'early that day, it means today');
   const {validatePlanStep}=require('../src/core/intent.cjs');
   const step=parseClockReminder('remind me on wednesday at 8 pm to call dad',thu);
   assert.ok(step.seconds>6*86400);assert.deepEqual(validatePlanStep(step),step);

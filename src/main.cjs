@@ -952,6 +952,10 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const r=await lf.openWork(await lf.readRecent({dir:recentItemsDir()}),{when:intent.when,target:f=>{try{const at=shell.readShortcutLink(f.link).target||'';return lf.REOPEN.has(path.extname(at).toLowerCase())&&fs.existsSync(at)?at:'';}catch{return '';}},open:at=>shell.openPath(at)});
       lostFoundPick={items:r.items,at:Date.now()};return {...complete(r.message,'file'),evidence:{state:'handoff',method:'shell-open'}};}
     if(intent.type==='help'&&intent.topic==='spell-that')return complete(require('./core/say-again.cjs').spellMessage(lastAnswerText()),'calculation');
+    if(intent.type==='help'&&intent.topic==='check-that'){const so=require('./core/second-opinion.cjs'),last=so.lastExchange(currentChat()?.messages);
+      if(!last)return complete('There’s no AI answer to check yet. Ask me something first.','answer');
+      if(!ownUp())return complete('Checking needs a second AI. Open “Understand much more (free)” in Settings, connect one, then say check that.','answer');
+      runtime.set('thinking','Asking a second AI…');return complete(so.report(await ownAccounts().act(so.messages(last.question,last.answer),signal)),'answer');}
     if(intent.type==='help'&&intent.topic==='my-question')return complete(require('./core/say-again.cjs').myQuestion(currentChat()?.messages),'answer');
     if(intent.type==='help'&&intent.topic==='find-mouse')return complete(findMouse(),'answer');
     if(intent.type==='help'&&intent.topic==='desk-time'){deskLook();return complete(deskTime.message(),'answer');}
