@@ -103,3 +103,8 @@ html body.nocturne-app .message.assistant .message-copy{align-self:baseline;marg
 html:root body.nocturne-app.calm #modal .settings-map{display:flex;gap:4px;margin:0 0 14px;padding:4px;top:-14px;border-radius:999px;box-shadow:var(--rim),0 8px 24px -18px #0a2a2670}
 html:root body.nocturne-app.calm #modal .settings-map button{flex:1 1 0;justify-content:center;border-radius:999px}
 html:root body.nocturne-app.calm #modal #settings-section-0{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Home stays quiet: the three cards say what to do, and Ctrl K is listed under Keyboard shortcuts. */
+@media (min-width:900px) and (min-height:620px){
+  html body.nocturne-app .welcome .welcome-hint{display:none}
+  html body.nocturne-app .welcome #welcome-line{font-size:calc(13px + var(--refine-step));color:var(--refine-quiet);text-align:center}
+}
