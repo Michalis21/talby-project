@@ -220,3 +220,7 @@ A reply with no steps that talks about control numbers or “not listed” goes 
 ## A key that changes nothing is not proof (CAT-A568)
 
 When the last step is a key press and the window reads the same afterwards, Talby does not say “Done”. It looks once more and carries on.
+
+## A menu letter does not lose the plan (CAT-A569)
+
+A bare letter key inside a plan is not pressed. The steps before it run, the rest is dropped, and Talby looks again.

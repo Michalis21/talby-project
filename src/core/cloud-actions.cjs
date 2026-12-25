@@ -108,9 +108,11 @@ const onControl=step=>step.do==='click'||step.do==='double'||step.do==='right'||
 function parseReply(raw,count){
   let data;try{data=typeof raw==='string'?JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g,'')):raw;}catch{return null;}
   if(!data||typeof data!=='object'||!Array.isArray(data.steps)||data.steps.length>LIMITS.batch)return null;
-  const steps=[];
+  const steps=[];let cut=false;
   for(const s of data.steps){
     if(!s||typeof s!=='object')return null;
+    // A bare menu letter (“w” after alt+v) is not a key Talby presses. The steps before it still run, then it looks again (CAT-A569).
+    if(s.do==='key'&&steps.length&&typeof s.combo==='string'&&/^[a-z0-9]$/i.test(s.combo.trim())){cut=true;break;}
     if(s.do==='drag'){if(![s.n,s.to].every(v=>Number.isInteger(v)&&v>=1&&v<=count)||s.n===s.to)return null;steps.push({do:'drag',n:s.n,to:s.to});}
     else if(onControl(s)){if(!Number.isInteger(s.n)||s.n<1||s.n>count)return null;steps.push({do:s.do,n:s.n});}
     else if(s.do==='search'){const text=typeof s.text==='string'?s.text.trim():'';if(!text||text.length>120||/[\x00-\x1f\x7f]/.test(text))return null;steps.push({do:'search',text});}
@@ -125,7 +127,7 @@ function parseReply(raw,count){
     else if(s.do==='open'){const name=clip(s.name,60);if(!name||/[\\/:<>|"]/.test(name))return null;steps.push({do:'open',name});}
     else return null;
   }
-  return {steps,finished:data.finished===true,expect:clip(data.expect,80),say:clip(data.say,240)};
+  return {steps,finished:!cut&&data.finished===true,expect:clip(data.expect,80),say:clip(data.say,240)};
 }
 // The same control in a fresh reading: by its reference, else the only one with that name and kind.
 function sameControl(items,want){

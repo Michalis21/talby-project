@@ -282,3 +282,8 @@ test('a closing key press that changes nothing is not “Done” (CAT-A568)',asy
   const result=await ca.runCloudAction({goal:'turn on word wrap',...deps,ask:model({steps:[{do:'key',combo:'alt+w'}],finished:true,expect:'Word wrap'},{}),capable:true});
   assert.notStrictEqual(result.state,'done');
 });
+
+test('a menu letter ends the plan there instead of losing all of it (CAT-A569)',()=>{
+  const reply=ca.parseReply({steps:[click(1),{do:'key',combo:'alt+v'},{do:'key',combo:'w'},{do:'key',combo:'ctrl+s'}],finished:true,expect:'x',say:''},3);
+  assert.deepEqual(reply.steps,[{do:'click',n:1},{do:'key',combo:'alt+v'}]);assert.equal(reply.finished,false);
+});
