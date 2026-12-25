@@ -851,6 +851,13 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const steps=require('./core/learned-moves.cjs').chain(db.settings.learnedMoves,text);
       if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
+      // Two things on two halves of the screen needs no AI (CAT-A552).
+      const sides=require('./core/side-by-side.cjs'),pair=sides.parse(text);
+      if(pair&&['ai','clarify','blocked'].includes(intent.type)&&permissions.policies.search!=='blocked'){runtime.set('executing','Putting them side by side…');
+        const reply=await sides.open({pair,signal,urls:[pair.left,pair.right].map(p=>sides.url(p,w=>interpretRequest(w,{messages:[]}))),exe:process.platform==='win32'&&!smokeMode?sides.findBrowser():null,
+          start:(exe,args)=>{require('node:child_process').spawn(exe,args,{detached:true,stdio:'ignore'}).unref();},openExternal:async u=>{if(!smokeMode)await shell.openExternal(u);},
+          host:systemHost,talbyPid:process.pid,wait:ms=>new Promise(r=>setTimeout(r,ms))});
+        traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const mine=require('./core/learned-moves.cjs').named(db.settings.learnedMoves,text);
       const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{smart:freeCloud?.usable()===true||ownUp(),writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
       const maybe=!goal&&intent.type==='ai'&&!writingRequest(text)&&(freeCloud?.usable()===true||ownUp())&&db.settings.cloudActions===true&&require('./core/cloud-actions.cjs').mayBeTask(text);

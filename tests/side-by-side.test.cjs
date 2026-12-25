@@ -1,0 +1,22 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const side=require('../src/core/side-by-side.cjs');
+const {interpretRequest}=require('../src/core/request-routing.cjs');
+
+test('a search, the first video and the other half are understood',()=>{
+  const pair=side.parse('Hey Talby search airrack and play the first video that pops up after that split my screen in two and on the other play krillion');
+  assert.deepEqual(pair,{left:{how:'video',what:'airrack'},right:{how:'video',what:'krillion'}});
+  assert.deepEqual(side.parse('play lofi on the left and open gmail on the right').right,{how:'page',what:'gmail'});
+  assert.equal(side.parse('play airrack'),null);
+  assert.equal(side.parse('how do I split my screen and on the other play music'),null);
+});
+
+test('two new windows are placed, and a failure still says how',async()=>{
+  const pair=side.parse('play a on one side and b on the other'),urls=['u1','u2'],acted=[],started=[];let n=0;
+  const host={available:true,call:async p=>p.action==='foreground'?{window:{handle:String(n),pid:n,app:'chrome'}}:(acted.push([p.op,p.target.handle]),{verified:true})};
+  const deps={pair,urls,exe:'chrome.exe',host,talbyPid:9,wait:async()=>{},start:async(e,a)=>{started.push(a);n++;},openExternal:async()=>{}};
+  const out=await side.open(deps);
+  assert.equal(out.evidence.state,'verified');assert.deepEqual(acted,[['left','1'],['right','2']]);assert.deepEqual(started[0],['--new-window','u1']);
+  const none=await side.open({...deps,exe:null});assert.match(none.message,/Windows \+ Left/);
+  assert.match(side.url(pair.left,t=>interpretRequest(t,{messages:[]})),/youtube/);
+});

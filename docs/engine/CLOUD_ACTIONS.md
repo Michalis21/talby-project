@@ -171,3 +171,7 @@ Without Blender installed, Talby says it has no browser version, opens Tinkercad
 - When the free AI is busy or used up, or a request is unsupported, the reply offers a phrase that moves it forward.
 - Chat answers are told never to stop at "I can't".
 - The limits stay: Talby never types passwords or card details, stays out of private and terminal windows, and asks before buy, send or delete. Those replies now say what to do instead.
+
+## CAT-A552: two things side by side
+
+“Search X and play the first video, then split my screen and on the other play Y” runs on the PC with no AI: two new Chrome or Edge windows, placed left and right. Without either browser, or if a window can’t be placed, both still open and the reply says which keys place them.
