@@ -863,6 +863,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{smart:freeCloud?.usable()===true||ownUp(),writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
       const maybe=!goal&&intent.type==='ai'&&!writingRequest(text)&&(freeCloud?.usable()===true||ownUp())&&db.settings.cloudActions===true&&require('./core/cloud-actions.cjs').mayBeTask(text);
       const reply=(goal||maybe)&&await cloudAction(goal||text.trim(),{maybe,text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source,mine});
+      // With no AI of any kind, a task still has a way through: show it once, and it is learned (CAT-A562).
+      if(!reply&&goal&&intent.type==='ai'&&freeCloud?.usable()!==true&&!ownUp()&&localEngine()?.installed()!==true&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&!writingRequest(text)&&require('./core/cloud-actions.cjs').looksLikeDoing(goal)){
+        const message=require('./core/cloud-actions.cjs').SHOW_ME;return {...complete(message,'window'),message,evidence:{state:'unchanged',method:'local-state'}};}
       if(reply&&mine&&!mine.reworded&&reply.evidence?.state==='verified'){const habit=require('./core/learned-moves.cjs').followed(db.settings.taskPairs,lastTask,mine.alias);lastTask={alias:mine.alias,at:Date.now()};
         persistField('settings',{...db.settings,taskPairs:habit.pairs});if(habit.offer)reply.message+=`\n\n_You often do “${habit.offer[0]}” and then “${habit.offer[1]}”. Say “${habit.offer[0]}, then ${habit.offer[1]}” to do both at once._`;}
       if(reply){tallyAs=reply.used||null;delete reply.used;if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}

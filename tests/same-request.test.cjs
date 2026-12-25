@@ -57,3 +57,10 @@ test('a first question goes back to the request once; a second one is put to the
   assert.strictEqual(asked,2);
   assert.strictEqual(result.state,'question');
 });
+
+test('with no AI, only a request to do something is offered to be shown once, in words that start it',()=>{
+  const {looksLikeDoing,SHOW_ME}=require('../src/core/cloud-actions.cjs'),{parseShowOnce}=require('../src/core/show-once.cjs');
+  assert.ok(looksLikeDoing('turn on word wrap'));
+  assert.ok(!looksLikeDoing('what is word wrap'));
+  assert.ok(SHOW_ME.includes('Say watch me')&&parseShowOnce('watch me'));
+});
