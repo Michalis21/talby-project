@@ -55,3 +55,9 @@ test('a plain question never waits for matching, a request still does',()=>{
   for(const q of ['What is a focus view?','hey Talby how do I save a pdf','why is it slow'])assert.ok(asks(q),q);
   for(const r of ['I need a pdf copy of the sales sheet','can you bring the report on screen','keep this chat quiet'])assert.ok(!asks(r),r);
 });
+
+test('the lead-in a model copies with the new words is cut off',async()=>{
+  const mail=[{say:'search my mail for <value>',typed:true}];
+  for(const [request,given,want] of [['find the emails about the boiler','the emails about the boiler','the boiler'],['dig out mail mentioning Lisbon','dig out mail mentioning Lisbon','Lisbon'],['search mail for Tax for 2026','Tax for 2026','Tax for 2026']])
+    assert.strictEqual((await judge(answers({n:1,value:given},{same:true}).ask,request,mail)).value,want);
+});
