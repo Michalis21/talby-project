@@ -18,6 +18,8 @@ async function main(){
   try{
     let up=false;for(let i=0;i<180&&!up&&server.exitCode===null;i++){up=await fetch('http://127.0.0.1:8080/health').then(r=>r.ok,()=>false);if(!up)await new Promise(r=>setTimeout(r,2000));}
     if(!up)throw new Error(`${repo} did not start: ${log}`);
+    // How surely taught tasks answer to other words (CAT-A564), first, because it is quick.
+    await new Promise(done=>spawn(process.execPath,[path.join(__dirname,'wording-bench.cjs')],{stdio:'inherit',env:{...process.env,BENCH_URL:'http://127.0.0.1:8080/v1',BENCH_TIMEOUT:'600000',...(/gpt-oss/i.test(repo)?{BENCH_EXTRA:'{"chat_template_kwargs":{"reasoning_effort":"low"}}'}:{})}}).on('exit',done));
     const run=spawn(process.execPath,[path.join(__dirname,'free-ai-bench.cjs'),'--models','talby-local','--wide','--hard','--out','trial.json'],{stdio:'inherit',env:{...process.env,BENCH_URL:'http://127.0.0.1:8080/v1',BENCH_TIMEOUT:'600000',...(/gpt-oss/i.test(repo)?{BENCH_CLOUD:'1'}:{})}});
     await new Promise((done,fail)=>run.on('exit',code=>code?fail(new Error('bench failed')):done()));
     const peak=Number(execFileSync('powershell',['-NoProfile','-Command',`(Get-Process -Id ${server.pid}).PeakWorkingSet64`]).toString().trim());

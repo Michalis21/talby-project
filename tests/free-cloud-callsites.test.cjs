@@ -27,5 +27,8 @@ test('cloud actions: three call sites, the step, the plan made in a pause and th
   for(const gate of [/privateActive\(\)/,/'local','manual'/,/cloudActions!==true/,/personalReason\(goal\)/,/refusal\(window\)/])assert.match(early,gate);
   const body=text.slice(text.indexOf('async function cloudAction('),text.indexOf('freeCloud.act('));
   for(const gate of [/privateActive\(\)/,/'local','manual'/,/cloudActions===false/,/cloudActions!==true/,/personalReason\(goal\)/])assert.match(body,gate);
+  // Judging a wording of a taught task (CAT-A564) goes online only with cloud actions agreed to and not turned off.
+  assert.match(body,/const online=db\.settings\.cloudActions===true&&!cloudOff;/);
+  assert.match(text,/cloudSources\(online&&freeCloud\?\.usable\(\)===true,online&&ownUp\(\)\)/);
   assert.match(text,/selectedFile&&!require\('\.\/core\/free-eligibility\.cjs'\)\.originsOf\(intent\)\.length\)\{/);
 });

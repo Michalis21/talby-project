@@ -1353,11 +1353,37 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   let borrowed=false;
   if(!known&&!waiting?.run&&first.window&&!ca.isGame(goal)&&db.settings.shareMoves!==false){
     if(Date.now()-sharedAt>require('./core/share-client.cjs').DAY)syncShared();
-    const found=require('./core/share-client.cjs').recall(db.settings.sharedRecipes,goal,first.window.app);
+    const found=waiting?.kind==='shared'&&waiting.found||require('./core/share-client.cjs').recall(db.settings.sharedRecipes,goal,first.window.app);
     if(found&&waiting?.kind==='shared'&&wentAhead){known=found;borrowed=true;}
     else if(found){const no=ca.refusal(first.window);if(no)return {message:no,evidence:{state:'unchanged',method:'local-state'}};
       await issueApproval(text,{window:first.window});cloudPause={kind:'shared',request:text,goal,at:Date.now()};
       return {message:`Other PCs learned this one:\n\n${require('./core/task-file.cjs').steps(found.moves)}\n\nSay “Go ahead” and I’ll do it here.`,evidence:{state:'unchanged',method:'local-state'}};}
+  }
+  // Any wording of a taught task (CAT-A564): the rules found nothing, so an AI is asked which one this is, and asked again
+  // whether it is exactly that. Both must agree. What then works is remembered and never asked about again.
+  let judged=null;
+  if(!known&&!waiting&&!mine&&first.window&&!ca.isGame(goal)&&!ca.parseShow(goal)&&!ca.refusal(first.window)){
+    const online=db.settings.cloudActions===true&&!cloudOff;
+    const judges=[...cloudSources(online&&freeCloud?.usable()===true,online&&ownUp()),...(localAI?.installed()===true?[{id:'pc',tier:2,usable:()=>true,act:(m,s,g)=>localAI.act(m,s,g)}]:[])];
+    const match=require('./core/taught-match.cjs'),mineHere=judges.length?moves.choices(db.settings.learnedMoves,first.window.app,goal):[];
+    // Other PCs' tasks for this app are judged too, so anyone's taught task answers to anyone's words.
+    const theirs=judges.length&&db.settings.shareMoves!==false?require('./core/share-client.cjs').choices(db.settings.sharedRecipes,first.window.app):[];
+    const cands=[...mineHere,...theirs].slice(0,match.MAX);
+    if(cands.length){
+      runtime.set('thinking','Checking what you’ve taught me…');
+      const limit=AbortSignal.any([signal,AbortSignal.timeout(8000)]);
+      let sentOut=false;
+      const hit=await match.judge(async(messages,schema)=>{const got=await aiRouter.act(judges,messages,schema,limit);sentOut||=got.source!=='pc';return got.reply;},goal,cands).catch(error=>{if(signal.aborted)throw error;return null;});
+      const picked=hit&&cands[hit.index];
+      if(picked?.entry){known=moves.filled(picked.entry,hit.value);
+        if(!(waiting?.kind==='shared'&&wentAhead)){await issueApproval(text,{window:first.window});cloudPause={kind:'shared',request:text,goal,found:known,at:Date.now()};
+          return {message:`Other PCs learned this one:\n\n${require('./core/task-file.cjs').steps(known.moves)}\n\nSay “Go ahead” and I’ll do it here.`,evidence:{state:'unchanged',method:'local-state'}};}}
+      else if(picked){
+        if(picked.app!==require('./core/screen-memory.cjs').fold(first.window.app)){try{await executeLocal(interpretRequest('switch to '+picked.app,{messages:[]}),signal);await new Promise(r=>setTimeout(r,250));first=await look();}catch(error){if(signal.aborted)throw error;}}
+        const entry=moves.cleanMoves(db.settings.learnedMoves).find(e=>e.key===picked.key);
+        if(entry&&first.window&&require('./core/screen-memory.cjs').fold(first.window.app)===picked.app){known=moves.filled(entry,hit.value);judged={key:picked.key,value:hit.value,online:sentOut};}
+      }
+    }
   }
   // A task you named runs from anywhere, because Talby brings its app forward first (CAT-A514).
   if(mine&&!known&&!waiting&&mine.app){
@@ -1384,7 +1410,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     else{await issueApproval(text,{window:first.window});cloudPause={kind:'consent',request:text,goal,at:Date.now()};return {message:ca.CONSENT,evidence:{state:'unchanged',method:'local-state'}};}
   }
   if(waiting?.kind==='words'&&wentAhead)persistField('settings',{...db.settings,cloudWords:true});
-  const sources=[usable&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},boosted&&{id:'accounts',tier:1,usable:()=>true,act:async(msgs,s,g)=>ownAccounts().act(msgs,g)}].filter(Boolean);
+  const sources=cloudSources(usable,boosted);
   // “Make me a … in Blender” is measurements from the AI and Talby's own script, not clicking (CAT-A549). Only the words are sent.
   if(bm.wants(goal)&&sources.length&&!showing){runtime.set('thinking','Working out the measurements…');
     const made=await bm.make({request:goal,signal,exe:bm.findBlender(),dir:path.join(app.getPath('userData'),'blender'),ask:async(messages,schema)=>(await aiRouter.act(sources,messages,schema,signal)).reply,
@@ -1438,6 +1464,9 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   else if(result.state==='waiting'){voiceNotice='';}
   else if(result.state==='paused'){voiceNotice='';cloudPause={kind:'paused',request:text,goal,run:result.run,at:Date.now(),scope,chat:db.active};}
   else{
+    if(judged?.online&&result.learned)result.judged='online';
+    // The wording is kept only once it has worked.
+    if(judged&&result.state==='done'&&result.learned)persistField('settings',{...db.settings,learnedMoves:moves.phrase(db.settings.learnedMoves,judged.key,goal,judged.value)});
     const before=db.settings.learnedMoves||[],after=result.state==='done'&&!result.run.moves.some(x=>x.do==='drag'||x.do==='search')?moves.learn(before,{goal,result:borrowed?{...result,learned:false}:result}):result.run.broke?moves.miss(before,goal,first.window.app):before;
     if(JSON.stringify(after)!==JSON.stringify(before))persistField('settings',{...db.settings,learnedMoves:after});
   }
@@ -3118,6 +3147,8 @@ async function pointByPicture(text,goal,window,signal){
 // Nothing of theirs is sent before they have been told once.
 const sharing=()=>!smokeMode&&db.settings.shareMoves!==false&&db.settings.cloudActions!==false&&!privateActive()&&!['local','manual'].includes(normalizeMode(db.settings.routeMode));
 let sharedSyncing=false,sharedAt=0;
+// The cloud sources, one list for planning and for judging a wording; callers pass only what their gates allow.
+function cloudSources(free,accounts){return [free&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},accounts&&{id:'accounts',tier:1,usable:()=>true,act:async(m,s,g)=>ownAccounts().act(m,g)}].filter(Boolean);}
 function syncShared(){
   if(!sharing()||sharedSyncing)return;sharedSyncing=true;sharedAt=Date.now();
   require('./core/share-client.cjs').sync({after:db.settings.shareCursor||0,recipes:db.settings.sharedRecipes})

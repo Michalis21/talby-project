@@ -9,7 +9,7 @@ const {riskyName}=require('./risky-click.cjs');
 // A click on words read from the picture has the kind “Words” and is found again the same way, on this PC.
 const {validateKeyStep}=require('./key-press.cjs');
 // Everyone keeps up to 200: it all stays on this PC and costs nothing (CAT-A514).
-const MAX=200,MAX_STEPS=12,MISSES=3;
+const MAX=200,MAX_STEPS=12,MISSES=3,WAYS=12;
 const keyOf=(goal,app)=>`${fold(goal)}|${fold(app)}`;
 function cleanMove(m){
   if(!m||typeof m!=='object')return null;const str=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n&&!/[\x00-\x1f\x7f]/.test(v);
@@ -50,19 +50,46 @@ function fill({before,after},goal,app=''){
 }
 // The same request in other words (CAT-A557). What a task types must still be in what was said.
 function reworded(list,goal,app){
-  return [...list].reverse().find(e=>{const cut=e.key.lastIndexOf('|'),own=e.key.slice(cut+1);
-    return own===fold(app)&&sameRequest.same(e.key.slice(0,cut),goal,own)&&e.moves.every(m=>m.do!=='type'||` ${fold(goal)} `.includes(` ${fold(m.text)} `));})||null;
+  return [...list].reverse().find(e=>{const own=appOf(e);
+    return own===fold(app)&&[goalOf(e),...(e.ways||[])].some(way=>sameRequest.same(way,goal,own))&&e.moves.every(m=>m.do!=='type'||` ${fold(goal)} `.includes(` ${fold(m.text)} `));})||null;
 }
 function find(list,goal,app){
   const exact=list.find(e=>e.key===keyOf(goal,app))||reworded(list,goal,app);if(exact)return exact;
+  // A fill-in wording that worked before (CAT-A564) takes new words like the first one did.
   for(const e of [...list].reverse()){
-    if(!e.slot||e.slot.app!==fold(app))continue;
-    const value=fill(e.slot,goal,e.slot.app);if(!value)continue;
-    const old=fold(e.moves.find(m=>m.do==='type').text);
-    return {...e,entry:e,moves:e.moves.map(m=>m.do==='type'?{...m,text:value}:{...m}),expect:fold(e.expect)===old?value:e.expect};
+    if(appOf(e)!==fold(app))continue;
+    for(const frame of [e.slot,...(e.frames||[])]){
+      const value=frame&&fill(frame,goal,appOf(e));if(value)return filled(e,value);
+    }
   }
   return null;
 }
+// The task with its one typed word replaced; the task itself when it types the same as before.
+function filled(e,value){
+  const old=e.moves.find(m=>m.do==='type')?.text;
+  if(!value||fold(value)===fold(old))return e;
+  return {...e,entry:e,moves:e.moves.map(m=>m.do==='type'?{...m,text:value}:{...m}),expect:fold(e.expect)===fold(old)?value:e.expect};
+}
+// Taught tasks as the AI may be asked about them: this app's, and those of an app the request names.
+function choices(list,app,said){
+  const words=` ${fold(said)} `;
+  return cleanMoves(list).filter(e=>appOf(e)===fold(app)||words.includes(` ${appOf(e)} `)).sort((a,b)=>(b.used||b.at)-(a.used||a.at)).map(e=>{
+    const slot=e.slot||e.frames?.[0];
+    return {key:e.key,app:appOf(e),typed:Boolean(slot),say:slot?`${slot.before} <value> ${slot.after}`.trim():e.alias?`${e.alias}: ${goalOf(e)}`:goalOf(e)};});
+}
+// A wording that was judged and then worked is kept with its task, so it is never asked about again.
+function phrase(list,key,goal,value=''){
+  return cleanMoves(list).map(e=>{
+    if(e.key!==key)return e;
+    const said=fold(goal);
+    if(!value)return {...e,ways:[...(e.ways||[]).filter(w=>w!==said),said].slice(-WAYS)};
+    const at=` ${said} `.indexOf(` ${fold(value)} `);if(at<0)return e;
+    const frame={before:said.slice(0,at).trim(),after:said.slice(at+fold(value).length).trim()};
+    if(!frame.before&&!frame.after)return e;
+    return {...e,frames:[...(e.frames||[]).filter(f=>f.before!==frame.before||f.after!==frame.after),frame].slice(-WAYS)};
+  });
+}
+const appOf=e=>e.key.slice(e.key.lastIndexOf('|')+1),goalOf=e=>e.key.slice(0,e.key.lastIndexOf('|'));
 // The app a request was learned in, when it is one Talby knows in any wording: it can then come to the front by itself.
 function knows(list,text){
   if(typeof text!=='string'||text.length>300)return null;
@@ -79,7 +106,10 @@ function cleanMoves(value){
     const moves=e.moves.map(cleanMove);if(moves.some(m=>!m))continue;
     const slot=e.slot&&typeof e.slot.before==='string'&&typeof e.slot.after==='string'&&typeof e.slot.app==='string'&&slotOf(e.key.slice(0,e.key.lastIndexOf('|')),moves,e.expect);
     const alias=typeof e.alias==='string'&&/^[^\x00-\x1f\x7f]{2,40}$/.test(e.alias)?e.alias:null;
-    out.push({key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(alias?{alias}:{}),...(Number.isFinite(e.used)?{used:e.used}:{}),...(Number.isSafeInteger(e.runs)&&e.runs>0?{runs:e.runs}:{}),...(slot?{slot:{...slot,app:e.slot.app}}:{}),...(Number.isSafeInteger(e.misses)&&e.misses>0?{misses:e.misses}:{})});
+    const short=v=>typeof v==='string'&&v.length<=300&&!/[\x00-\x1f\x7f]/.test(v);
+    const ways=Array.isArray(e.ways)?e.ways.filter(w=>w&&short(w)).slice(-WAYS):[];
+    const frames=Array.isArray(e.frames)&&moves.filter(m=>m.do==='type').length===1?e.frames.filter(f=>f&&short(f.before)&&short(f.after)&&(f.before||f.after)).map(f=>({before:f.before,after:f.after})).slice(-WAYS):[];
+    out.push({...(ways.length?{ways}:{}),...(frames.length?{frames}:{}),key:e.key,expect:e.expect,moves,at:Number.isFinite(e.at)?e.at:0,...(alias?{alias}:{}),...(Number.isFinite(e.used)?{used:e.used}:{}),...(Number.isSafeInteger(e.runs)&&e.runs>0?{runs:e.runs}:{}),...(slot?{slot:{...slot,app:e.slot.app}}:{}),...(Number.isSafeInteger(e.misses)&&e.misses>0?{misses:e.misses}:{})});
   }
   return out.slice(-MAX);
 }
@@ -163,4 +193,4 @@ function mend(list,key,index,move){
 }
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={knows,followed,chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={choices,phrase,filled,knows,followed,chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};

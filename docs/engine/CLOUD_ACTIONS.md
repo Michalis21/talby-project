@@ -200,3 +200,7 @@ With no AI of any kind, a request to do something offers “watch me” instead 
 ## Said loosely (CAT-A563)
 
 The same words in another order, with only empty ones added (get, for me, go ahead), also run a learned task. Every word that matters must be there, and order is kept wherever it carries meaning. Likeness by an embedding model was tried and dropped: on Windows it took “archive the quarterly report” for “open the quarterly report”.
+
+## Any wording (CAT-A564)
+
+When the rules find nothing and a taught or shared task exists for the app in front, an AI picks which one the request means and is asked again whether doing it is exactly what was asked. Both must agree; numbers, “on/off” and “not” must too, and a new word must be the person’s own. A wording that then works is kept, and runs on the PC with no AI. Sent: the request and the taught tasks’ words, only with cloud actions agreed to; the on-PC model is used otherwise, and with no AI at all only the rules apply. Measured by `scripts/wording-bench.cjs`.
