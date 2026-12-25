@@ -39,6 +39,7 @@ class Yard:Form{
   var token=new Button{Text="Red disc",Location=new Point(260,30),Size=new Size(160,34)};var tray=new Button{Text="Finished tray",Location=new Point(260,180),Size=new Size(160,60)};
   token.MouseUp+=(s,e)=>{if(!tray.RectangleToScreen(tray.ClientRectangle).Contains(Cursor.Position))return;state.Text="Disc is in the tray";File.AppendAllText(log,"dragged\\n");};
   var seen=false;var t=new Timer{Interval=60};t.Tick+=(s,e)=>{if(seen||list.TopIndex==0)return;seen=true;state.Text="List moved down";File.AppendAllText(log,"scrolled\\n");};t.Start();
+  KeyPreview=true;KeyDown+=(s,e)=>{if(e.KeyCode!=Keys.F6)return;state.Text="Key was received";File.AppendAllText(log,"keyed\\n");};
   Controls.Add(new CheckBox{Text="Night mode",Checked=true,Location=new Point(260,90),Width=160});Controls.Add(list);Controls.Add(token);Controls.Add(tray);Controls.Add(state);
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();keybd_event(0x1B,0,0,UIntPtr.Zero);keybd_event(0x1B,0,2,UIntPtr.Zero);list.Focus();};}
 }`;
@@ -170,10 +171,12 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     assert('The planner is told that a ticked box is on (CAT-A546)',/Night mode \[on\]/.test(String(sent.at(-1))));
     wanted={steps:n=>[{do:'drag',n:n('Red disc'),to:n('Finished tray')}],expect:'Disc is in the tray'};const dragged=await say('On my screen, file the red disc under finished');
     assert('Cloud actions drag one thing onto another in a real window (CAT-A543) · '+dragged.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-20)+' · saw '+String(sent.at(-1)).split('Controls').slice(1).join(' ').replace(/\s+/g,' ').slice(0,400),/^Done\./.test(dragged)&&/dragged/.test(did()));
+    wanted={steps:()=>[{do:'key',combo:'f6'}],expect:'Key was received'};const keyed=await say('On my screen, refresh that pane for me');
+    assert('Cloud actions press a key in a real window (CAT-A578) · '+keyed.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-20),/^Done\./.test(keyed)&&/keyed/.test(did()));
     wanted={steps:()=>[{do:'open',name:'notepad'}],expect:''};const openedApp=await say('On my screen, get me somewhere to jot this');let there=null;
     for(let i=0;i<40&&!/notepad/i.test(there?.app||'');i++){await wait(200);there=await front().catch(()=>null);}
     const running=/notepad/i.test(String(execFileSync('tasklist',['/fi','imagename eq notepad.exe'],{windowsHide:true})));
-    assert('Cloud actions start an app (CAT-A543) · running '+running+' · front '+(there?.app||'none')+' · '+openedApp.replace(/\s+/g,' ').slice(0,160),running);
+    assert('Cloud actions start an app (CAT-A543) · running '+running+' · front '+(there?.app||'none')+' · '+openedApp.replace(/\s+/g,' ').slice(0,160),running&&/notepad/i.test(there?.app||''));
     try{execFileSync('taskkill',['/im','notepad.exe','/f'],{windowsHide:true,stdio:'ignore'});}catch{}
 
     const count=sent.length,off=await say('Turn off cloud actions');

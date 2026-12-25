@@ -122,7 +122,7 @@ function learn(list,{goal,result,now=Date.now()}){
     // A repaired replay keeps the new names; what was typed stays as first learned (CAT-A515).
     const fixed=e=>result.repaired&&run.moves.length===e.moves.length?e.moves.map((m,i)=>m.name&&m.kind?cleanMove({...m,name:run.moves[i].name,kind:run.moves[i].kind})||m:m):e.moves;
     return old.map(e=>{if(e!==entry)return e;const {misses,...rest}=e;return {...rest,moves:fixed(e),used:now,runs:(e.runs||0)+1};});}
-  if(result?.state!=='done'||result.learned||!run||run.show||run.risky||run.game||run.bad||!run.moves.length||run.moves.length>MAX_STEPS)return old;
+  if(result?.state!=='done'||result.learned||!run||run.show||run.helped||run.risky||run.game||run.bad||!run.moves.length||run.moves.length>MAX_STEPS)return old;
   const said=` ${fold(goal)} `;
   if(run.moves.some(m=>m.do==='type'&&!said.includes(` ${fold(m.text)} `)))return old;
   const moves=run.moves.map(cleanMove);if(moves.some(m=>!m))return old;

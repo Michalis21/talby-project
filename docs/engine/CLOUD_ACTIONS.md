@@ -237,3 +237,27 @@ When a press opens something new, planned arrow keys are not sent. Talby looks a
 - A request that says “here” is not moved to another app.
 - Words offered by a menu that just opened are not proof of “Done”.
 - “Get it off my screen” minimises; it does not close.
+
+## Casual words, wrong turns and opened apps (CAT-A579 to A581)
+
+- Casual wording is read by what the person wants to end up with; “this” is what is open.
+- A wrong menu is backed out of with Escape, and presses that led nowhere are remembered.
+- An app opened for a task is brought to the front before the next look.
+
+## Meaning kept safe (CAT-A582 to A584)
+
+- Nothing is typed into a menu that just opened and has not been looked at.
+- Asked to get something out of sight, a planned “Close” becomes “Minimize”.
+- The planner is told that opening something may be the whole job.
+
+## Never a dead end (CAT-A585)
+
+A task that stops says what to do next; if its own words name nothing, it offers “watch me” and learns from you.
+
+## Your turn, then mine (CAT-A586)
+
+Stuck partway, Talby asks for your one step, sees the screen change and finishes. Such a task is not learned, since your step is not yet recorded.
+
+## What can you do here? (CAT-A587)
+
+In any app or website, a list of things to say, read from the window’s own names on this PC. No AI.

@@ -304,3 +304,36 @@ test('a guessed number for the next screen keeps the steps before it (CAT-A573)'
   const reply=ca.parseReply({steps:[click(2),click(9)],finished:true,expect:'x',say:''},3);
   assert.deepEqual(reply.steps,[{do:'click',n:2}]);assert.equal(reply.finished,false);
 });
+
+test('a press that brought nothing is remembered, so another is tried (CAT-A580)',async()=>{
+  const {deps}=desk({controls:['Help','Tools']});const ask=model({steps:[click(1)]},{steps:[],say:'I could not find it.'});
+  await ca.runCloudAction({goal:'turn on word wrap',...deps,ask,capable:true});
+  assert.match(ask.seen[1][1].content,/Pressed already with nothing to show for it: “Help”/);
+});
+
+test('nothing is typed into a menu that just opened, and hiding minimises (CAT-A582, A583)',async()=>{
+  const menu=desk({controls:['New','View'],on:{New:s=>{s.controls=['New','View','Folder','Shortcut'];}}});
+  await ca.runCloudAction({goal:'make a folder',ask:model({steps:[click(1),{do:'type',text:'Folder'}],finished:true,expect:'x'},{}),...menu.deps});
+  assert.deepEqual(menu.state.did,['click New']);
+  const hide=desk({controls:['Back','Minimize','Close']});
+  await ca.runCloudAction({goal:'my boss is coming, get this off my screen',ask:model({steps:[click(3)],finished:true,expect:''},{}),...hide.deps});
+  assert.deepEqual(hide.state.did,['click Minimize']);
+});
+
+test('every unfinished task ends with something to do next (CAT-A585)',()=>{
+  const stuck=message=>ca.report({state:'stuck',message,requests:0,run:{done:[],moves:[],goal:'sort it'}});
+  for(const m of ['I tried that and nothing changed, so I stopped.','This is taking too long, so I stopped.','The free AI couldn’t plan this one.','That step didn’t work. Nothing was changed.'])assert.match(stuck(m),/watch me/,m);
+  assert.equal((stuck('Click into the app you want first, then say it again by voice.').match(/watch me/g)||[]).length,0);
+});
+
+test('stuck partway, the person does one step and Talby finishes (CAT-A586)',async()=>{
+  const {state,deps}=desk({controls:['View','Save'],on:{View:s=>{s.controls=['Zoom','Panel'];}}});
+  const ask=model({steps:[click(1)]},{say:'I cannot find it.'},{say:'Still not there.'},{finished:true,expect:'Wrapped'});
+  const result=await ca.runCloudAction({goal:'turn on word wrap',...deps,ask,capable:true,handover:async()=>{setTimeout(()=>{state.controls=['View','Save'];state.texts.push('Wrapped');},0);}});
+  assert.equal(result.state,'done');assert.match(ca.report(result),/the two of us/);assert.equal(moves.learn([],{goal:'turn on word wrap',result}).length,0,'a task with the person’s own step is not replayed as if it were whole');
+});
+test('“What can you do here?” answers from the window’s own names (CAT-A587)',()=>{
+  assert.deepEqual(ca.parseCloudActions('what can you do on this website?'),{op:'here'});
+  const text=ca.canDo({title:'Recipes'},[{name:'Print',kind:'Button'},{name:'Delete account',kind:'Button'},{name:'Close',kind:'Button'},{name:'Save recipe',kind:'Hyperlink'}]);
+  assert.match(text,/Click Print/);assert.match(text,/Save recipe/);assert.doesNotMatch(text,/Delete|Close/);
+});
