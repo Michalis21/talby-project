@@ -337,3 +337,26 @@ test('“What can you do here?” answers from the window’s own names (CAT-A58
   const text=ca.canDo({title:'Recipes'},[{name:'Print',kind:'Button'},{name:'Delete account',kind:'Button'},{name:'Close',kind:'Button'},{name:'Save recipe',kind:'Hyperlink'}]);
   assert.match(text,/Click Print/);assert.match(text,/Save recipe/);assert.doesNotMatch(text,/Delete|Close/);
 });
+
+test('“undo that” takes back typing and switches, and says what it can’t (CAT-A588)',async()=>{
+  assert.deepEqual(ca.parseCloudActions('undo that'),{op:'undo'});
+  const did=[],deps={window:{app:'n',title:'t'},ctrlZ:async()=>did.push('z'),press:async n=>did.push('press '+n)};
+  const run={app:'n',flipped:['Night mode'],moves:[{do:'click',name:'View'},{do:'click',name:'Night mode'},{do:'type',text:'a'},{do:'type',text:'b'}]};
+  const said=await ca.undo(run,deps);assert.deepEqual(did,['z','press Night mode']);assert.match(said,/Left as it is: the click on “View”/);
+  did.length=0;assert.match(await ca.undo({...run,risky:true},deps),/haven’t pressed/);assert.match(await ca.undo(run,{...deps,window:{app:'other',title:'x'}}),/Click back into n/);assert.deepEqual(did,[]);
+});
+
+test('the planner is given the window’s shortcuts, and each one can be pressed (CAT-A589)',()=>{
+  const {SETS,shortcutsFor}=require('../src/core/shortcuts.cjs'),{validateKeyStep}=require('../src/core/key-press.cjs');
+  for(const set of SETS)for(const combo of Object.keys(set.keys))assert.ok(validateKeyStep({type:'keys',combo,repeat:1}),combo);
+  const tube=shortcutsFor({app:'chrome',title:'Turtles - YouTube'}).map(x=>x[0]);assert.ok(tube.includes('shift+n')&&tube.includes('ctrl+t'));
+  assert.ok(!shortcutsFor({app:'chrome',title:'News'}).some(x=>x[0]==='shift+n'));
+  const sent=ca.buildMessages('pause it',{window:{app:'spotify',title:'Spotify'},items:[]},[])[1].content;assert.match(sent,/Shortcuts that work in this window: space play or pause/);
+});
+
+test('“do the same for …” repeats the last learned task once for each name (CAT-A590)',()=>{
+  const list=moves.learn([],{goal:'label this jar Plum',result:{state:'done',expect:'Plum',run:{app:'n',moves:[{do:'click',name:'Label',kind:'Edit'},{do:'type',text:'Plum'}]}}});
+  const steps=moves.again(list,'Now do the same for Damson, Kiwi and Sour Cherry.');
+  assert.deepEqual(steps.map(s=>s.goal),['label this jar Damson','label this jar Kiwi','label this jar Sour Cherry']);
+  assert.equal(moves.again(list,'do the same for me tomorrow please, thanks, a, b, c, d, e, f, g'),null);assert.equal(moves.again([],'do the same for Kiwi'),null);
+});
