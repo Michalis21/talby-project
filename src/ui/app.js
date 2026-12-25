@@ -129,6 +129,12 @@ function createMessageRow(message){
   let route=null;
   if(message.role==='assistant'){route=document.createElement('p');route.className='message-route';route.hidden=true;}
   body.append(...[text,route,time].filter(Boolean));article.append(body);
+  // Every chat app lets you copy a reply; it shows when you point at the reply or tab to it.
+  if(message.role==='assistant'){
+    const copy=document.createElement('button');copy.type='button';copy.className='message-copy';copy.textContent='Copy';copy.setAttribute('aria-label','Copy this reply');
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText(text.innerText.trim());copy.textContent='Copied';}catch{copy.textContent='Couldn’t copy';}setTimeout(()=>{copy.textContent='Copy';},1400);};
+    body.append(copy);
+  }
   return {article,text,time,route};
 }
 function answerProvenance(message){
@@ -1758,6 +1764,9 @@ document.addEventListener('keydown',event=>{
     history(true);
   }
   if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key==='.'){event.preventDefault();toggleFocus();}
+  // The two shortcuts people bring from other chat apps.
+  if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key.toLowerCase()==='n'){event.preventDefault();$('new-chat').click();}
+  if(state&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&event.key===','){event.preventDefault();settingsModal();}
 });
 window.talby.subscribeLevel?.(level=>{
   window.TalbyMotion?.input(level);
