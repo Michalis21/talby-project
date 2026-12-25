@@ -93,3 +93,10 @@ test('a question about the list’s own numbers, or one asking the person to do 
   const twice=await run('turn on word wrap',desk({a:{items:['View']}}),script(ask),{capable:true});
   assert.equal(twice.state,'stuck');assert.doesNotMatch(twice.message,/number/);
 });
+
+test('a long list does not crowd the buttons out of what the planner sees',async()=>{
+  const d=desk({a:{items:['x']}});const rows=Array.from({length:150},(_,i)=>({ref:'r'+i,name:'Row '+i,kind:'ListItem'}));
+  d.deps.look=async()=>({window:{app:'explorer',title:'Files',handle:'1',pid:1},items:[...rows,{ref:'b',name:'Archive',kind:'Button'}]});
+  let seen='';await run('archive these',d,async m=>{seen=m[1].content;return plan([]);});
+  assert.match(seen,/Archive/);
+});

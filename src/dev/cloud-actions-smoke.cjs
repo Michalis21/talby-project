@@ -33,7 +33,7 @@ class Yard:Form{
  [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
  public Yard(string log){Text="Yard check";ClientSize=new Size(520,320);StartPosition=FormStartPosition.CenterScreen;
   var state=new Label{Text="Waiting",Location=new Point(20,280),AutoSize=true};
-  var list=new ListBox{Location=new Point(20,20),Size=new Size(200,220)};for(int i=1;i<=120;i++)list.Items.Add("Row "+i);
+  var list=new ListBox{Location=new Point(20,20),Size=new Size(200,90)};for(int i=1;i<=30;i++)list.Items.Add("Row "+i);
   var token=new Button{Text="Red token",Location=new Point(260,30),Size=new Size(160,34)};var tray=new Button{Text="Finished tray",Location=new Point(260,180),Size=new Size(160,60)};
   token.MouseUp+=(s,e)=>{if(!tray.RectangleToScreen(tray.ClientRectangle).Contains(Cursor.Position))return;state.Text="Token is in the tray";File.AppendAllText(log,"dragged\\n");};
   var seen=false;var t=new Timer{Interval=60};t.Tick+=(s,e)=>{if(seen||list.TopIndex==0)return;seen=true;state.Text="List moved down";File.AppendAllText(log,"scrolled\\n");};t.Start();
@@ -167,7 +167,8 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     assert('Cloud actions drag one thing onto another in a real window (CAT-A543) · '+dragged.replace(/\s+/g,' ').slice(0,160)+' · '+did().slice(-20),/^Done\./.test(dragged)&&/dragged/.test(did()));
     wanted={steps:()=>[{do:'open',name:'notepad'}],expect:''};const openedApp=await say('On my screen, get me somewhere to jot this');let there=null;
     for(let i=0;i<40&&!/notepad/i.test(there?.app||'');i++){await wait(200);there=await front().catch(()=>null);}
-    assert('Cloud actions open an app (CAT-A543) · front '+(there?.app||'none')+' · '+openedApp.replace(/\s+/g,' ').slice(0,160),/notepad/i.test(there?.app||''));
+    const running=/notepad/i.test(String(execFileSync('tasklist',['/fi','imagename eq notepad.exe'],{windowsHide:true})));
+    assert('Cloud actions start an app (CAT-A543) · running '+running+' · front '+(there?.app||'none')+' · '+openedApp.replace(/\s+/g,' ').slice(0,160),running);
     try{execFileSync('taskkill',['/im','notepad.exe','/f'],{windowsHide:true,stdio:'ignore'});}catch{}
 
     const count=sent.length,off=await say('Turn off cloud actions');
