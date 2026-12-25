@@ -65,3 +65,13 @@ body.dropping::after{content:'Drop to have Talby read it';position:fixed;inset:1
 .profile-option:hover,.profile-option:focus-visible{background:color-mix(in srgb,currentColor 9%,transparent)}
 .profile-note{font-size:.8125rem;padding:0 8px}
 @media (prefers-reduced-motion:reduce){.profile-button::before,.profile-face,.profile-swatch{transition:none}}
+.profile-item.profile-usage{display:grid;gap:6px;justify-content:stretch;padding:8px 12px 10px;margin-bottom:6px;background:color-mix(in srgb,currentColor 5%,transparent)}
+.profile-usage-line{display:flex;justify-content:space-between;gap:10px;font-size:.875rem}
+.profile-bar{display:block;height:7px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,currentColor 12%,transparent)}
+.profile-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3f9d8a,#8fe3c4);transform-origin:left;animation:bar-in .6s var(--spring) both}
+.profile-bar[data-level=low] i{background:linear-gradient(90deg,#c9862b,#f0c36a)}
+.profile-bar[data-level=out] i{background:linear-gradient(90deg,#c4553f,#e8917c)}
+.profile-usage .profile-note{padding:0;opacity:.7}
+@keyframes bar-in{from{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.profile-bar i{animation:none}}
+@media (forced-colors:active){.profile-bar{border:1px solid CanvasText}.profile-bar i{background:Highlight}}
