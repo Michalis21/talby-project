@@ -337,3 +337,11 @@ test('“What can you do here?” answers from the window’s own names (CAT-A58
   const text=ca.canDo({title:'Recipes'},[{name:'Print',kind:'Button'},{name:'Delete account',kind:'Button'},{name:'Close',kind:'Button'},{name:'Save recipe',kind:'Hyperlink'}]);
   assert.match(text,/Click Print/);assert.match(text,/Save recipe/);assert.doesNotMatch(text,/Delete|Close/);
 });
+
+test('“undo that” takes back typing and switches, and says what it can’t (CAT-A588)',async()=>{
+  assert.deepEqual(ca.parseCloudActions('undo that'),{op:'undo'});
+  const did=[],deps={window:{app:'n',title:'t'},ctrlZ:async()=>did.push('z'),press:async n=>did.push('press '+n)};
+  const run={app:'n',flipped:['Night mode'],moves:[{do:'click',name:'View'},{do:'click',name:'Night mode'},{do:'type',text:'a'},{do:'type',text:'b'}]};
+  const said=await ca.undo(run,deps);assert.deepEqual(did,['z','press Night mode']);assert.match(said,/Left as it is: the click on “View”/);
+  did.length=0;assert.match(await ca.undo({...run,risky:true},deps),/haven’t pressed/);assert.match(await ca.undo(run,{...deps,window:{app:'other',title:'x'}}),/Click back into n/);assert.deepEqual(did,[]);
+});

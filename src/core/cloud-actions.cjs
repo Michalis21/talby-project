@@ -109,6 +109,23 @@ const namedIn=goal=>(String(goal).match(/(?:\b(?:called|named)|^(?:please )?rena
 // A press or double-click names a control of the list.
 const onControl=step=>step.do==='click'||step.do==='double'||step.do==='right'||step.do==='drag';
 // The model's words become steps only after this. Anything unknown, out of range or malformed is refused as a whole.
+// “Undo that” right after a task (CAT-A588): typing and drags get one Ctrl+Z each, a flipped switch is pressed again,
+// and everything else is named as not taken back. Nothing is pressed in another app.
+async function undo(run,{window,press,ctrlZ}){
+  if(!window||clip(window.app,60)!==run.app||refusal(window))return `Click back into ${run.app||'that app'} first, then say “undo that”. Nothing was pressed.`;
+  if(run.risky)return 'That task included a step you approved because it can’t be taken back, so I haven’t pressed anything.';
+  const done=[],left=[];let typing=false;
+  for(const m of [...run.moves].reverse()){
+    if(m.do==='type'||m.do==='drag'){if(m.do==='type'&&typing)continue;typing=m.do==='type';await ctrlZ();done.push(m.do==='type'?'the typing':`the move of “${m.name||'that item'}”`);continue;}
+    typing=false;
+    if(m.do==='click'&&run.flipped?.includes(m.name)){await press(m.name);done.push(`“${m.name}” switched back`);}
+    else if(m.do==='click'||m.do==='double'||m.do==='right')left.push(`the click on “${m.name}”`);
+    else if(m.do==='key')left.push(`the ${m.combo} key`);
+    else if(m.do==='open'||m.do==='search')left.push('what was opened');
+  }
+  if(!done.length)return `I can’t take that one back safely${left.length?` (${left.slice(0,3).join(', ')})`:''}. Nothing was pressed.`;
+  return `Took back: ${done.join(', ')}. Please have a look.${left.length?` Left as it is: ${left.slice(0,3).join(', ')}.`:''}`;
+}
 // “What can you do here?” (CAT-A587): any app or website, read from its own control names on this PC. No AI, nothing sent.
 function canDo(window,items,tasks=[]){
   if(!window)return 'Click into the app or website you mean, then ask me again.';
@@ -255,6 +272,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const why=needsYes(step,item,{window:screen.window,typed:run.typed,tabbed:run.tabbed,items:screen.items});
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
     say(onControl(step)?`${step.do==='double'?'Double-clicking':step.do==='right'?'Right-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
+    // A switch that was flipped is the one press that pressing again takes back (CAT-A588).
+    if(step.do==='click'&&(item.state==='on'||item.state==='off'))(run.flipped||(run.flipped=[])).push(item.name);
     // A press the PC refuses ends the run, but what was already done is still told.
     // A closing key press that changes nothing has proved nothing (CAT-A568): what it reads now is kept for the check.
     run.still=step.do==='key'&&run.finished&&run.queue.length===1?await visible():null;
@@ -439,6 +458,7 @@ function parseCloudActions(text){
   const sent=/^(?:send|share) (?:that|this|the last) task (?:to|with) (?:a|my) friend$/.test(s)?[null,null]:/^(?:send|share) (?:my |the )?(.{2,40}?) task (?:to|with) (?:a|my) friend$/.exec(s);if(sent)return {op:'send',name:sent[1]};
   if(/^(?:add|open|import) (?:my friend(?:['’ ]? ?s)?|the shared|the sent) task$/.test(s))return {op:'receive'};
   if(/^keep that task$/.test(s))return {op:'keep'};
+  if(/^(?:undo (?:that|it|that task|what you (?:just )?did)|take (?:that|it) back)$/.test(s))return {op:'undo'};
   if(/^what (?:can|could) (?:you|i|we) do (?:here|(?:on|in|with) this (?:page|site|website|app|window|screen|program))\??$/.test(s))return {op:'here'};
   if(/^(?:fix|correct) that step$/.test(s))return {op:'mend'};
   if(/^(?:turn off|stop|disable|switch off) (?:the )?cloud actions$/.test(s))return {op:'off'};
@@ -501,4 +521,4 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press|freeze|block|report|snooze|react|raise|lower|blur|skip|empty|collapse|unfold|expand|lock|unlock|group|ungroup|resolve|invite)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open|share|crop|resize|rotate|increase|decrease|apply)\b.*\b(?:the|my)\b/.test(s)?text.trim():null;
 }
 const namesApp=text=>IN_APP.test(fold(text));
-module.exports={fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};
+module.exports={fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};

@@ -261,3 +261,7 @@ Stuck partway, Talby asks for your one step, sees the screen change and finishes
 ## What can you do here? (CAT-A587)
 
 In any app or website, a list of things to say, read from the window’s own names on this PC. No AI.
+
+## Undo that (CAT-A588)
+
+Right after a task: typing and drags get one Ctrl+Z, a flipped switch is pressed again, and the rest is named as left alone. Never after an approved step, and never in another app.

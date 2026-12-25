@@ -701,8 +701,11 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(intent.type==='help'&&intent.topic==='screen-read')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-xray')intent=await screenHasRequest(intent);
   if(intent.type==='help'&&intent.topic==='screen-ask')intent=await screenAskRequest(intent);
+  const undoable=lastCloud&&Date.now()-lastCloud.at<600000?lastCloud.run:null;if(source!=='schedule')lastCloud=null;
   if(!write&&source!=='schedule'){const ca=require('./core/cloud-actions.cjs').parseCloudActions(text);
-    if(ca?.op==='list'||ca?.op==='forget-last'){const moves=require('./core/learned-moves.cjs'),last=moves.newest(db.settings.learnedMoves);
+    if(ca?.op==='undo'){if(undoable){const lib=require('./core/cloud-actions.cjs'),signal=new AbortController().signal;let window=null;try{({window}=await desktopBridge.listFront({talbyPid:process.pid}));}catch{}
+      intent={type:'help',topic:'note-answer',message:await lib.undo(undoable,{window,ctrlZ:()=>executeLocal({type:'keys',combo:'ctrl+z',repeat:1},signal),press:name=>executeLocal(interpretRequest('click “'+name+'”',{messages:[]}),signal)}).catch(()=>'I couldn’t take that back. Please have a look.')};}}
+    else if(ca?.op==='list'||ca?.op==='forget-last'){const moves=require('./core/learned-moves.cjs'),last=moves.newest(db.settings.learnedMoves);
       if(ca.op==='forget-last'&&last)persistField('settings',{...db.settings,learnedMoves:moves.forgetLast(db.settings.learnedMoves)});
       intent={type:'help',topic:'note-answer',message:ca.op==='list'?moves.tell(db.settings.learnedMoves):last?`Forgot “${last.key.slice(0,last.key.lastIndexOf('|'))}”.`:'I haven’t learned any tasks yet.'};}
     else if(ca?.op==='name'){const moves=require('./core/learned-moves.cjs');
@@ -1331,6 +1334,8 @@ function watchForKey(id){
   pickup=setInterval(()=>{const text=clipboard.readText().trim();if(Date.now()>until)return clearInterval(pickup);if(text===before.trim()||!p.key.test(text))return;clearInterval(pickup);ownAccounts().connect(id,text).then(()=>{clipboard.clear();}).catch(()=>{});},1000);
   pickup.unref?.();
 }
+// The task just done, kept only until the next request, so “undo that” means it (CAT-A588).
+let lastCloud=null;
 async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=null,source='text',mine=null,maybe=false}){
   const ca=require('./core/cloud-actions.cjs'),moves=require('./core/learned-moves.cjs'),{personalReason}=require('./core/free-eligibility.cjs');
   const waiting=cloudWaiting(text);cloudPause=null;lastGoAhead=null;
@@ -1494,6 +1499,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
     else shareLearned(known.key);
   }
   // Said once, when something new has been learned (CAT-A514).
+  if(result.run.moves.length)lastCloud={run:result.run,at:Date.now()};
   const grew=moves.cleanMoves(db.settings.learnedMoves).length,learnedNow=result.state==='done'&&!result.learned&&!known&&moves.recall(db.settings.learnedMoves,goal,result.run.app);
   const lesson=learnedNow?`\n\n_I’ve learned this one: next time I’ll do it myself, with no AI, even if you word it a bit differently. ${grew===1?'That’s the first thing I’ve learned.':`That’s ${grew} things learned.`}_`:'';
   const state=result.state==='done'?'verified':result.steps?'handoff':'unchanged';
