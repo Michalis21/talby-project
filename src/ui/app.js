@@ -79,7 +79,7 @@ function updateChatOpening(next){
   const name=(onboarding?.name||'').trim()||(next.account?.signedIn&&next.account.displayName?.trim().split(/\s+/u)[0])||'';
   const greeting=next.moments?moments.greeting:(name?`Hi ${name}.`:'');
   setText($('chat-welcome-title'),greeting||'');$('chat-welcome-title').hidden=!greeting;
-  window.TalbyProfile?.name(name);
+  window.TalbyProfile?.name(name);window.TalbyProfile?.google(next.account?.signedIn?next.account.photo:null);
   const talk=shortcutKeys()?`Press ${shortcutKeys()} to talk, or type below.`:next.native?'Use the microphone button to talk, or type below.':'Type below. Talking needs the Windows app.';
   setText(line,talk);
   const fact=$('welcome-fact');setText(fact,(moments.morning&&moments.facts?.length>1?moments.facts.map(f=>f.line).join(' '):moments.opening)||'');fact.title=moments.facts?.[0]?.why||'';fact.hidden=!moments.opening;
