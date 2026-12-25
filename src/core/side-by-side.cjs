@@ -48,7 +48,7 @@ function findBrowser(env=process.env,exists=fs.existsSync){
 }
 
 // deps: exe (or null); start(exe,args); openExternal(url); host.call(packet); wait(ms).
-async function open({pair,urls,exe,start,openExternal,host,talbyPid,wait,signal,tries=125}){
+async function open({pair,urls,exe,start,openExternal,host,talbyPid,wait,signal,tries=200}){
   const halves=['left','right'].filter(h=>pair[h]),names=halves.map(h=>`“${pair[h].what}”`).join(' and ');
   const by=' Press Windows + Left on one and Windows + Right on the other.';
   if(!exe||!host?.available){for(const u of urls)await openExternal(u);
