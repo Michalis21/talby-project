@@ -41,7 +41,6 @@ const RULES=[
   // Said about the thing in front of you.
   [/^(?:take me|jump|skip|go) (?:(?:all )?the way )?to the (bottom|top)(?: of (?:the |this )?page)?$/i,'scroll to the $1'],
   [/^rename (?:this|that|the selected)(?: (?:file|folder))?$|^rename it$/i,'press f2'],
-  [/^remember (?:that )?((?:my|the|our) .+ is .+)$/i,'take a note $1'],
   [/^(?:tile|arrange) (?:my |the |these )?windows(?: side by side)?$/i,'split the screen'],
   [/^(?:write|compose|draft|send) (?:an? )?(?:new )?e-?mail to (.+)$/i,'email $1'],
   // Friendly words at the end that belong to the person, not the request.
