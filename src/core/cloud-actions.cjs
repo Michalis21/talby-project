@@ -256,13 +256,14 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     return false;
   };
   run.game=game;run.show=Boolean(show);run.local=local;
-  // Always a way (CAT-A551): where this window can't, a web search is opened and the work carries on there. Once per task.
+  // Always a way (CAT-A551): where this window can't, the planner is sent to an app or a site that can. Once per task.
   // A window that is only drawn keeps its own second way: the picture (CAT-A521).
-  const another=async()=>{
-    if(run.detoured||run.sight||!capable||game||show||local||maybe||run.requests-from.requests>=most.requests)return null;
-    Object.assign(run,{detoured:true,urged:true,planned:null,last:'',finished:false,expect:'',queue:[{do:'search',text:goal.slice(0,200)}]});
-    run.done.push('(That window could not do it, so a web search for the request is being opened. Use a website that does the job; if it wants a sign-in, ask the person to sign in.)');
-    return await drain()||true;
+  // It is asked once more, and picks the app or site itself: a search forced on every dead end made it score worse (CAT-A556).
+  const another=()=>{
+    if(run.detoured||run.sight||!capable||game||show||local||maybe||run.requests-from.requests>=most.requests)return false;
+    Object.assign(run,{detoured:true,last:''});
+    run.done.push('(Do not stop here. If another app or a website does this job, open it or search for it now. Only if nothing can, reply with no steps.)');
+    return true;
   };
   if(run.app===null){run.app=clip(screen.window?.app,60);const no=refusal(screen.window);if(no)return end('refused',no);
     if(known?.moves.some(m=>m.kind==='Words')){run.sight=true;screen=await lookWithWords();}run.before=await visible();}
@@ -319,10 +320,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       const step=next?{do:'click',want:{ref:next.ref,name:next.name,kind:next.kind}}:run.scrolled?null:{do:'scroll',direction:'down'};
       if(step){run.explored=(run.explored||0)+1;if(next)tried.push(fold(next.name));else run.scrolled=true;run.planned=null;run.queue=[step];run.finished=false;run.expect='';const out=await drain();if(out)return out;continue;}
     }
-    if(!reply.steps.length&&!reply.finished){const way=await another();if(way===true)continue;if(way)return way;}
+    if(!reply.steps.length&&!reply.finished&&another())continue;
     if(!reply.steps.length&&!reply.finished)return end('stuck',reply.say||'I couldn’t find a way to do that in this window.');
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
-    const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last){const way=await another();if(way===true)continue;return way||end('stuck','I tried that and nothing changed, so I stopped.');}run.last=mark;
+    const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last){if(another())continue;return end('stuck','I tried that and nothing changed, so I stopped.');}run.last=mark;
     run.planned=game?null:namesOf(items);run.acted=false;run.seen=[...new Set([...(run.seen||[]),...namesOf(items)])];
     const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?{do:s.do,want:wanted(s.n)}:s);
     run.finished=reply.finished;run.expect=reply.finished?reply.expect:'';
@@ -360,7 +361,7 @@ function report(result,{remaining=null}={}){
   if(result.run.show&&result.state==='unproven')return `Those were the steps. I couldn’t confirm the result on the screen, so please have a look.${list}${cost}`;
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${cost}`;
-  const next=result.state==='stuck'&&result.run.detoured?'\n\nNext way: say watch me, and do it once. After that I do it for you.':result.reason&&result.ask&&!result.run.local&&!result.run.game?`\n\nAnother way: say “search the web for ${result.ask.slice(0,120)}”.`:'';
+  const next=result.state==='stuck'&&result.run.detoured?`\n\nAnother way: say “search the web for ${result.run.goal.slice(0,120)}”, or say watch me and do it once.`:result.reason&&result.ask&&!result.run.local&&!result.run.game?`\n\nAnother way: say “search the web for ${result.ask.slice(0,120)}”.`:'';
   return `${result.message}${list}${next}${cost}`;
 }
 const CONSENT='I can work this out with your free AI. It would get your request, the name of this window and the names of its buttons, never a picture and never what’s written in your fields. Say “Go ahead” to allow cloud actions from now on, or “Turn off cloud actions” at any time.';

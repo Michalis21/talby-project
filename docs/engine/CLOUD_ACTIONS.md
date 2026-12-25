@@ -167,7 +167,7 @@ Without Blender installed, Talby says it has no browser version, opens Tinkercad
 
 ## CAT-A551: always a way
 
-- Where the window in front can't do a task, Talby opens a web search for it once and carries on there. Not for games, show-me, on-device planning or chat-like requests.
+- Where the window in front can’t do a task, the planner is asked once to open or search for something that can (CAT-A556: a search forced on every dead end scored 29/48 against 33/48). Not for games, show-me, on-device planning or chat-like requests.
 - When the free AI is busy or used up, or a request is unsupported, the reply offers a phrase that moves it forward.
 - Chat answers are told never to stop at "I can't".
 - The limits stay: Talby never types passwords or card details, stays out of private and terminal windows, and asks before buy, send or delete. Those replies now say what to do instead.
