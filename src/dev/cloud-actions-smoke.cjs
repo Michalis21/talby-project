@@ -1,4 +1,6 @@
 'use strict';
+// The question “which taught task is this?” (CAT-A564) is answered “none” and is not one of the requests counted below.
+const matching=messages=>String(messages[0]?.content).startsWith('You match a new request'),NO_MATCH='{"n":0,"value":""}';
 // Real Windows proof for cloud actions (CAT-A501, CAT-A502). A small window of its own, built here with Windows' own compiler, is worked
 // through the real helper: real control names, real presses, and the result read back by the window itself. Only the AI's reply is
 // written here (no account and no paid credit in CI), so this proves the hands, the checks and the privacy, not how clever a model is.
@@ -64,7 +66,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     child=spawn(exe,[log],{stdio:'ignore'});let at=null;for(let i=0;i<40&&at?.title!=='Desk check';i++){await wait(150);at=await front().catch(()=>null);}
     // The pretend planner finds a control by its name in the list it was sent, as a real one must.
     const sent=[];let wanted=null;
-    restore=swapFree({act:async messages=>{const text=messages[1].content;
+    restore=swapFree({act:async messages=>{const text=messages[1].content;if(matching(messages))return NO_MATCH;
       // The picture request: kept as its type and size, answered with the second painted line.
       if(Array.isArray(text)){sent.push('picture '+text[1].image_url.url.length);return JSON.stringify({found:true,x:150,y:550,label:'Red brush'});}
       sent.push(text);
@@ -152,7 +154,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     // With no free AI, the model on the PC plans a “show me” and nothing is sent anywhere. Its reply is written here.
     await press('Start over');await wait(400);await inFront();
     const cloudAsks=sent.length,localAsks=[],noCloud=swapFree({usable:()=>false,act:async()=>{throw new Error('the cloud was asked');}});
-    const noLocal=swapLocal({act:async messages=>{localAsks.push(messages);const n=Number(/(\d+)\. \w+: Wrap lines/.exec(messages[1].content)?.[1]);return JSON.stringify({steps:[{do:'click',n}],finished:true,expect:'Lines are wrapped',say:''});}});
+    const noLocal=swapLocal({act:async messages=>{if(matching(messages))return NO_MATCH;localAsks.push(messages);const n=Number(/(\d+)\. \w+: Wrap lines/.exec(messages[1].content)?.[1]);return JSON.stringify({steps:[{do:'click',n}],finished:true,expect:'Lines are wrapped',say:''});}});
     const ear=listen();
     try{
       let over=false,reply='';const before=did(),waiting=say('Show me how to make these lines wrap here',{source:'voice'}).then(r=>{over=true;reply=r;});
