@@ -65,13 +65,9 @@ test('with no AI, only a request to do something is offered to be shown once, in
   assert.ok(SHOW_ME.includes('Say watch me')&&parseShowOnce('watch me'));
 });
 
-test('Talby takes a learned task only when sure: never for opposites, other numbers, two close ones or nothing named in both',()=>{
-  const {likest}=require('../src/core/meaning.cjs'),list=['turn on focus view','zoom to 150'],v=(a,b)=>[[1,0],[a,0],[b,0]];
-  assert.deepStrictEqual(likest('get the focus view on',list,v(0.9,0.1)),{index:0,score:0.9});
-  assert.strictEqual(likest('turn off focus view',list,v(0.99,0.1)),null);
-  assert.strictEqual(likest('zoom to 200',list,v(0.1,0.99)),null);
-  assert.strictEqual(likest('get the focus view on',list,v(0.9,0.88)),null);
-  assert.strictEqual(likest('switch on the quiet page',list,v(0.9,0.1)),null,'the model alone is not enough');
-  assert.strictEqual(likest('get the focus view on',list,v(0.7,0.1)),null,'likely is not sure');
-  assert.deepStrictEqual(moves.askable([...learned('turn on focus view','word',[{do:'click',name:'Focus',kind:'Button'}]),...learned('find kiwi','word',[{do:'type',text:'kiwi'}])],'Word'),['turn on focus view']);
+test('loose wording is the same only when every word that matters is there',()=>{
+  for(const [a,b] of [['turn on focus view','get the focus view on for me'],['turn on focus view','focus view, switch it on'],['open the quarterly report','quarterly report, go ahead and open it']])
+    assert.ok(same(a,b),`${a} / ${b}`);
+  for(const [a,b] of [['open the quarterly report','archive the quarterly report'],['turn on focus view','turn off focus view'],['copy notes to backup','copy backup to notes'],['export the report','export the report as pdf'],['open focus view','open view'],['zoom 150','zoom 200']])
+    assert.ok(!same(a,b),`${a} / ${b}`);
 });

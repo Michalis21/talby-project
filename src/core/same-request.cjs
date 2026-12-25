@@ -37,5 +37,19 @@ function words(goal,app=''){
   return out;
 }
 const line=(goal,app)=>words(goal,app).map(x=>x.c).join(' ');
-function same(a,b,app=''){const left=line(a,app);return Boolean(left)&&left===line(b,app);}
+// Said loosely (CAT-A563): “get the focus view on for me” is “turn on focus view”. The same words in another order, with
+// only words that add nothing. Where order carries the meaning (to, from, by …), order must be kept, so nothing is guessed.
+const EMPTY=new Set(['get','put','go','ahead','me','you','it','for','want','need','bit','real','quick','quickly','again','now','thing','hey','talby']);
+const ORDERED=/\b(?:to|from|into|before|after|than|by|with|in|as|and|then)\b/;
+function bare(goal,app){
+  let list=words(goal,app).map(x=>x.c).join(' ').replace(/\bgo ahead and /,'').split(' ').filter(w=>!EMPTY.has(w));
+  if(list.includes('on')||list.includes('off'))list=list.filter(w=>w!=='turn'&&w!=='switch');
+  return list;
+}
+function same(a,b,app=''){
+  const left=line(a,app);if(!left)return false;const right=line(b,app);if(left===right)return true;
+  const one=bare(a,app),two=bare(b,app);
+  if(one.length<2||ORDERED.test(one.join(' '))||ORDERED.test(two.join(' ')))return false;
+  return [...one].sort().join(' ')===[...two].sort().join(' ');
+}
 module.exports={words,line,same,LITTLE};

@@ -197,6 +197,6 @@ The model's first question goes back to it with the request, because models ofte
 
 With no AI of any kind, a request to do something offers “watch me” instead of a dead end (CAT-A562).
 
-## Quite different words (CAT-A563)
+## Said loosely (CAT-A563)
 
-A learned task that types nothing also runs for quite different words, only when sure: the on-PC meaning model scores at least 0.8, leads the next by 0.08, opposites and numbers agree, and something is named in both. Talby then says which taught task it used. It never asks. These limits are chosen, not measured; the Windows check prints real scores.
+The same words in another order, with only empty ones added (get, for me, go ahead), also run a learned task. Every word that matters must be there, and order is kept wherever it carries meaning. Likeness by an embedding model was tried and dropped: on Windows it took “archive the quarterly report” for “open the quarterly report”.

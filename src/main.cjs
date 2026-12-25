@@ -1359,12 +1359,6 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
       await issueApproval(text,{window:first.window});cloudPause={kind:'shared',request:text,goal,at:Date.now()};
       return {message:`Other PCs learned this one:\n\n${require('./core/task-file.cjs').steps(found.moves)}\n\nSay “Go ahead” and I’ll do it here.`,evidence:{state:'unchanged',method:'local-state'}};}
   }
-  // Quite different words for a learned task (CAT-A563): run when the model on this PC and the words both say so, never asked.
-  let took='';
-  if(!known&&!waiting&&!mine&&first.window&&!ca.isGame(goal)&&meaning&&meaningModel.ready()){
-    const learned=moves.askable(db.settings.learnedMoves,first.window.app),near=await meaning.closest(goal,learned);
-    if(near){known=moves.recall(db.settings.learnedMoves,learned[near.index],first.window.app);if(known)took=`That’s your “${learned[near.index]}”, so I used what you taught me.\n\n`;}
-  }
   // A task you named runs from anywhere, because Talby brings its app forward first (CAT-A514).
   if(mine&&!known&&!waiting&&mine.app){
     try{const go=interpretRequest('switch to '+mine.app,{messages:[]});await executeLocal(go,signal);await new Promise(r=>setTimeout(r,250));first=await look();known=first.window?moves.recall(db.settings.learnedMoves,goal,first.window.app):null;}
@@ -1461,7 +1455,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   const lesson=learnedNow?`\n\n_I’ve learned this one: next time I’ll do it myself, with no AI, even if you word it a bit differently. ${grew===1?'That’s the first thing I’ve learned.':`That’s ${grew} things learned.`}_`:'';
   const state=result.state==='done'?'verified':result.steps?'handoff':'unchanged';
   // For the free count: cloud AI was asked, or Talby did remembered steps by itself.
-  return {used:result.requests&&!onDevice?'cloud':result.steps?'pc':null,message:took+ca.report(result,{remaining:freeCloud?.snapshot().remaining})+lesson+notice,evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
+  return {used:result.requests&&!onDevice?'cloud':result.steps?'pc':null,message:ca.report(result,{remaining:freeCloud?.snapshot().remaining})+lesson+notice,evidence:{state,method:state==='verified'?'uia-read-back':state==='handoff'?'uia-invoke':'uia-read'}};
 }
 async function executeLocal(intent,signal,beforeDispatch,prepared,index=0){
     const scope=memoryScope(),taskId=activeTaskId;
@@ -4385,9 +4379,7 @@ app.whenReady().then(async()=>{
           assert('“Add up what I copied” totals the clipboard and “copy that” copies the number alone (CAT-A633) · '+added.slice(0,40),/^Total 1,284\.50 from 2 numbers/.test(added)&&figure==='1,284.50');}
         // Other wordings (CAT-A636), with the real model where the runner installed it: a sure one runs, chat does not.
         if(process.env.TALBY_SMOKE_MEANING){await meaning.warm();await command('Which day is it today, then');const day=currentChat().messages.filter(x=>x.role==='assistant').at(-1)?.text||'';
-          assert('Other wordings are understood by the model on this PC, and said back (CAT-A636) · '+day.slice(0,60),meaningModel.ready()&&/I took that as “what's the date today”/.test(day));
-          const taught=['turn on focus view','export the sales report'],hit=await meaning.closest('switch the focus view on for me',taught,{timeoutMs:3000}),miss=await meaning.closest('order a pizza for tonight',taught,{timeoutMs:3000});
-          assert('A learned task is taken only when sure, and unrelated words never (CAT-A563) · '+JSON.stringify({hit,miss}),!miss&&(!hit||hit.index===0));}
+          assert('Other wordings are understood by the model on this PC, and said back (CAT-A636) · '+day.slice(0,60),meaningModel.ready()&&/I took that as “what's the date today”/.test(day));}
         // Clean what I copied (CAT-A634): the real clipboard loses the tracking tags, and undo puts the original back.
         {const before=await clip.readText(),dirty='https://example.com/a?id=7&utm_source=mail&fbclid=abc';await clip.writeText(dirty);await command('Clean the link I copied');const cleaned=await clip.readText();
           await command('Undo the clipboard change');const back=await clip.readText();await clip.writeText(before);
