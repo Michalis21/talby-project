@@ -228,3 +228,12 @@ A bare letter key inside a plan is not pressed. The steps before it run, the res
 ## No blind arrow keys (CAT-A570)
 
 When a press opens something new, planned arrow keys are not sent. Talby looks at what opened and plans again.
+
+## The model is told what happened (CAT-A572 to A577)
+
+- After its steps, it hears what they brought up, or that nothing changed.
+- A number past the list ends the plan there; the earlier steps still run.
+- The one extra look also happens after a question was sent back.
+- A request that says “here” is not moved to another app.
+- Words offered by a menu that just opened are not proof of “Done”.
+- “Get it off my screen” minimises; it does not close.

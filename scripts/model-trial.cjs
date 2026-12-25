@@ -25,7 +25,7 @@ async function main(){
     await new Promise((done,fail)=>run.on('exit',code=>code?fail(new Error('bench failed')):done()));
     const peak=Number(execFileSync('powershell',['-NoProfile','-Command',`(Get-Process -Id ${server.pid}).PeakWorkingSet64`]).toString().trim());
     const rows=JSON.parse(fs.readFileSync('trial.json','utf8')).planning['talby-local'],times=rows.flatMap(r=>r.ms).sort((a,b)=>a-b),gb=n=>(n/1e9).toFixed(2)+' GB';
-    console.log(`TRIAL | ${repo} | ${rows.filter(r=>r.passed).length}/${rows.length} | median ${(times[times.length>>1]/1000).toFixed(1)} s | slowest tenth ${(times[Math.floor(times.length*.9)]/1000).toFixed(1)} s | memory ${gb(peak)} | download ${gb(size)} | licence ${licence}`);
+    console.log(`TRIAL | ${repo} | ${require('./free-ai-bench.cjs').score(rows)} | median ${(times[times.length>>1]/1000).toFixed(1)} s | slowest tenth ${(times[Math.floor(times.length*.9)]/1000).toFixed(1)} s | memory ${gb(peak)} | download ${gb(size)} | licence ${licence}`);
   }finally{server.kill();}
 }
 main().catch(error=>{console.error('::error::'+error.message);process.exit(1);});

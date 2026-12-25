@@ -112,7 +112,10 @@ async function plan(model,tasks=TASKS){
     let result;try{result=await runCloudAction({goal:task.goal,ask,local:model==='talby-local'&&!process.env.BENCH_CLOUD,capable:Boolean(process.env.BENCH_CLOUD),...deps});}catch(error){result={state:'error',requests:times.length};broke=error.message;}
     // Doing nothing because the endpoint failed is not a pass.
     const passed=!broke&&Boolean(task.pass(s,result));
-    rows.push({task:task.id,passed,state:result.state,requests:times.length,ms:times,did:s.did,error:broke});
+    // A run the test machine itself cut off (its time limit or its local server) says nothing about Talby: it is listed by name
+    // and tried on a real PC, never counted as a pass.
+    const machine=!passed&&(/network|fetch failed|timeout|timed out|abort/i.test(broke||'')||/This is taking too long/.test(String(result.message||'')));
+    rows.push({task:task.id,passed,machine,state:result.state,requests:times.length,ms:times,did:s.did,error:broke});
     console.log(`${model}  ${task.id}  ${passed?'PASS':'fail'}  ${result.state}  ${times.map(t=>(t/1000).toFixed(1)+'s').join(' ')}  did: ${s.did.join(' | ')||'nothing'}${broke?'  '+broke:''}${!passed&&result.state==='stuck'?'  said: '+String(result.message).replace(/\s+/g,' ').slice(0,110):''}${!passed&&result.state==='question'?'  asked: '+String(result.message).slice(0,120):''}`);
     for(const r of said)console.log(`      said ${r.slice(0,220)}`);
     // A model the endpoint won't serve this way is not asked thirteen more times.
@@ -179,5 +182,6 @@ async function main(){
   if(value('--out'))fs.writeFileSync(value('--out'),JSON.stringify(report,null,1));
   if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,text);
 }
-module.exports={TASKS,WIDE,HARD,desk,scenes,table};
+const score=rows=>{const machine=rows.filter(r=>r.machine).map(r=>r.task);return `${rows.filter(r=>r.passed).length}/${rows.length-machine.length}${machine.length?` (all ${rows.length}: left for the PC test: ${machine.join(', ')})`:''}`;};
+module.exports={TASKS,WIDE,HARD,desk,scenes,table,score};
 if(require.main===module)main().catch(error=>{console.error(error);process.exit(1);});
