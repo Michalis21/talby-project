@@ -27,3 +27,11 @@ test('everyday wordings reach the right place',()=>{
   for(const s of ['send an email to George saying the meeting moved to 5','search airrack and play the first video and then full screen it','rename this folder to holidays'])assert.match(route(s),/^CLOUD ACTION/,s);
   assert.doesNotMatch(route('find the biggest files on my computer'),/app-search/);
 });
+
+test('messy spoken wordings',()=>{
+  const {route}=require('../scripts/try-sentences.cjs');
+  assert.deepEqual(side.parse('play krillion on the right side of my screen'),{right:{how:'video',what:'krillion'}});
+  assert.match(route('close that annoying pop up'),/escape/);
+  assert.doesNotMatch(route('get me directions to the airport'),/microsoft/);
+  for(const s of ['zip the photos folder and email it','i wanna watch the new mr beast video'])assert.match(route(s),/^CLOUD ACTION/,s);
+});

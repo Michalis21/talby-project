@@ -14,6 +14,7 @@ const PUT=/^(?:please )?put (.+?) on one (?:screen|side|half)(?: of (?:the|my) s
 const TWO=/^(?:please )?(?:open|play|put|show) (?:two )?(?:youtube )?videos? side by side[,:]? (?:of )?(.+?) and (.+)$/i;
 const PAIR=/^(?:please )?(?:open|put|show) (.+?) and (.+?) side by side$/i;
 const SITE_NAMES=/^(?:youtube|gmail|google(?: (?:docs|drive|maps|calendar))?|netflix|spotify|discord|whatsapp(?: web)?|facebook|instagram|reddit|twitter|x|twitch|wikipedia|chatgpt|claude|amazon|linkedin|outlook)$/i;
+const ONE=/^(?:please )?(play|watch|open|put on) (.+?) on (?:the )?(left|right)(?: (?:side|half))?(?: of (?:the|my) screen)$/i;
 const tidy=q=>q.replace(/[.!?]+$/,'').replace(/^(?:a |the )?video (?:of|by) /i,'').trim();
 const side=(verb,q)=>({how:/^(?:play|watch|put)/i.test(verb)?'video':'page',what:tidy(q)});
 
@@ -21,6 +22,7 @@ function parse(text){
   if(typeof text!=='string'||text.length>200||/[\r\n]/.test(text))return null;
   const s=text.trim().replace(HEAD,'').replace(/[.!?]+$/,'');
   const both=SIDES.exec(s);if(both)return {left:side(both[1],both[2]),right:side(both[3]||both[1],both[4])};
+  const one=ONE.exec(s);if(one&&!/ on (?:one side|the left| the right)/i.test(one[2]))return {[one[3].toLowerCase()]:side(one[1],one[2])};
   const put=PUT.exec(s)||TWO.exec(s);if(put)return {left:side('play',put[1]),right:side('play',put[2])};
   // Two windows already open are arranged by the window rules, so only known websites count here.
   const sites=PAIR.exec(s);if(sites&&SITE_NAMES.test(sites[1])&&SITE_NAMES.test(sites[2]))return {left:side('open',sites[1]),right:side('open',sites[2])};
@@ -46,26 +48,26 @@ function findBrowser(env=process.env,exists=fs.existsSync){
 }
 
 // deps: exe (or null); start(exe,args); openExternal(url); host.call(packet); wait(ms).
-async function open({pair,urls,exe,start,openExternal,host,talbyPid,wait,signal,tries=40}){
-  const names=`“${pair.left.what}” and “${pair.right.what}”`;
+async function open({pair,urls,exe,start,openExternal,host,talbyPid,wait,signal,tries=125}){
+  const halves=['left','right'].filter(h=>pair[h]),names=halves.map(h=>`“${pair[h].what}”`).join(' and ');
   const by=' Press Windows + Left on one and Windows + Right on the other.';
   if(!exe||!host?.available){for(const u of urls)await openExternal(u);
     return {message:`I opened ${names}.${by}`,kind:'window',evidence:{state:'handoff',method:'shell-open'}};}
   const front=async()=>(await host.call({action:'foreground'},{timeout:2000}).catch(()=>null))?.window;
   const used=new Set();let placed=0;
-  for(const [i,half] of ['left','right'].entries()){
+  for(const [i,half] of halves.entries()){
     signal?.throwIfAborted?.();
     const was=(await front())?.handle;
     await start(exe,['--new-window',urls[i]]);
     let w=null;
-    for(let n=0;n<tries&&!w;n++){await wait(250);signal?.throwIfAborted?.();const now=await front();
+    for(let n=0;n<tries&&!w;n++){await wait(80);signal?.throwIfAborted?.();const now=await front();
       if(now&&now.handle!==was&&!used.has(now.handle)&&/^(?:chrome|msedge)$/i.test(now.app))w=now;}
     if(!w)continue;
     used.add(w.handle);
     const done=await host.call({action:'window',op:half,target:{handle:w.handle,pid:w.pid},talbyPid},{signal}).catch(()=>null);
     if(done?.verified)placed++;
   }
-  return placed===2?{message:`${names} are side by side.`,kind:'window',evidence:{state:'verified',method:'win32-geometry'}}
+  return placed===halves.length?{message:halves.length>1?`${names} are side by side.`:`${names} is on the ${halves[0]}.`,kind:'window',evidence:{state:'verified',method:'win32-geometry'}}
     :{message:`I opened ${names}, but couldn’t place ${placed?'one of them':'them'}.${by}`,kind:'window',evidence:{state:'handoff',method:'shell-open'}};
 }
 module.exports={parse,url,findBrowser,open};

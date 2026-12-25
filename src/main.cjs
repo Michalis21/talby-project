@@ -854,7 +854,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       // Two things on two halves of the screen needs no AI (CAT-A552).
       const sides=require('./core/side-by-side.cjs'),pair=sides.parse(text);
       if(pair&&['ai','clarify','blocked'].includes(intent.type)&&permissions.policies.search!=='blocked'){runtime.set('executing','Putting them side by side…');
-        const reply=await sides.open({pair,signal,urls:[pair.left,pair.right].map(p=>sides.url(p,w=>interpretRequest(w,{messages:[]}))),exe:process.platform==='win32'&&!smokeMode?sides.findBrowser():null,
+        const reply=await sides.open({pair,signal,urls:[pair.left,pair.right].filter(Boolean).map(p=>sides.url(p,w=>interpretRequest(w,{messages:[]}))),exe:process.platform==='win32'&&!smokeMode?sides.findBrowser():null,
           start:(exe,args)=>{require('node:child_process').spawn(exe,args,{detached:true,stdio:'ignore'}).unref();},openExternal:async u=>{if(!smokeMode)await shell.openExternal(u);},
           host:systemHost,talbyPid:process.pid,wait:ms=>new Promise(r=>setTimeout(r,ms))});
         traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}

@@ -172,6 +172,10 @@ Without Blender installed, Talby says it has no browser version, opens Tinkercad
 - Chat answers are told never to stop at "I can't".
 - The limits stay: Talby never types passwords or card details, stays out of private and terminal windows, and asks before buy, send or delete. Those replies now say what to do instead.
 
+## CAT-A554: less waiting
+
+With your own free accounts, a reply that takes over 2.5 seconds is raced against the next model, and a clearly slower model goes later in the turn. The hedge spends one extra free request only when the first is slow. Window placing checks every 80 ms instead of 250.
+
 ## CAT-A552: two things side by side
 
 “Search X and play the first video, then split my screen and on the other play Y” runs on the PC with no AI: two new Chrome or Edge windows, placed left and right. Without either browser, or if a window can’t be placed, both still open and the reply says which keys place them.

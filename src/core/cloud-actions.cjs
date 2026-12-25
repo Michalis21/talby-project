@@ -397,7 +397,7 @@ const isGame=text=>PLAY.test(fold(text).replace(/^(?:hey |ok |okay )?talby /,'')
 const REFUSED_REASONS=new Set(['unsupported-action','incomplete-workflow','integration-unavailable']);
 // Returns the goal in the person's own words, or null when this should be answered, or done, the usual way.
 // With a capable model (smart), an order in any wording is worked out, not only the ones Talby's own words recognise (CAT-A534).
-const WISH=/^(?:(?:hey|ok|okay|so|now) )*(?:i (?:want|need|would like|d like)(?: you)? to |let s |help me |(?:can|could|would|will) you (?:please )?)/;
+const WISH=/^(?:(?:hey|ok|okay|so|now) )*(?:i (?:wanna|gotta) |i (?:want|need|would like|d like)(?: you)? to |let s |help me |(?:can|could|would|will) you (?:please )?)/;
 const ON_SCREEN=/^(?:(?:who|what|when|where|which|how much|how many|how long)\b.{0,60}\bthis (?:e-?mail|message|invoice|receipt|order|booking|window|chat)\b.{0,40}|translate (?:this|the) (?:page|website|site)(?: (?:in|to|into) \w+)?)[?.!]*$/;
 function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={}){
   if(typeof text==='string'&&text.length<=120&&intent&&['ai','blocked','clarify'].includes(intent.type)&&isGame(text))return text.trim();
@@ -411,6 +411,8 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   const s0=fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
   if(smart&&!/^(?:how|what|why|can i|should i)\b/i.test(s0)&&(/^(?:please )?send\b.*\b(?:e-?mail|message|text)\b.*\bto\b/.test(s0)||/^(?:please )?(?:search|look up|find|play)\b.+\b(?:and then|then|after that)\b.+/.test(s0)&&!/:\s+\S/.test(text)))return text.trim();
   const s=fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
+  // Two steps of which one has no rule (“zip the folder and email it”) are work for the screen, not a refusal.
+  if(smart&&intent.type==='blocked'&&intent.reason==='incomplete-workflow'&&/^Step \d+ needs/.test(String(intent.message||'')))return text.trim();
   // Words after a colon, or words to be turned into something, are for the AI to write. Files are never handed over in bulk.
   if(smart&&intent?.type==='blocked'&&intent.reason==='unsupported-action'&&!/^(?:delete|remove|clear|wipe|erase)\b.*\b(?:all|every)\b/.test(s))return text.trim();
   if(smart&&!writing&&!/:\s+\S/.test(text)&&!/^(?:delete|remove|clear|wipe|erase)\b.*\b(?:all|every)\b/.test(s)){

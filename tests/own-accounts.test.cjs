@@ -27,3 +27,19 @@ test('a picture goes only to a model that can see, and thinking is kept short',a
   await accounts.act([{role:'user',content:'x'}],undefined,{picture:true});await accounts.act([{role:'user',content:'x'}],undefined,{picture:true});
   assert.deepEqual(sent.map(b=>[b.model,b.reasoning_effort]),[['qwen/qwen3.8-27b','none'],['qwen/qwen3.8-27b','none']]);
 });
+
+test('a slow reply is raced against the next model, and the loser is not punished',async()=>{
+  const asked=[];
+  const fetcher=async(url,o)=>{
+    if(url.endsWith('/models'))return {ok:true,status:200,json:async()=>({})};
+    const model=JSON.parse(o.body).model;asked.push(model);
+    if(asked.length===1)await new Promise((_,no)=>o.signal.addEventListener('abort',()=>no(new Error('aborted'))));
+    return {ok:true,status:200,json:async()=>({choices:[{message:{content:'{"ok":1}'}}]})};
+  };
+  let kept='';const accounts=createAccounts({store:{read:async()=>kept,write:async v=>{kept=v;}},fetcher,hedgeMs:20});
+  await accounts.connect('groq','gsk_'+'a'.repeat(52));
+  assert.equal(await accounts.act([{role:'user',content:'x'}]),'{"ok":1}');
+  assert.equal(asked.length,2);assert.notEqual(asked[0],asked[1]);
+  for(let i=0;i<3;i++)await accounts.act([{role:'user',content:'x'}]);
+  assert.ok(asked.includes(asked[0],2));
+});
