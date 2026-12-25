@@ -15,7 +15,7 @@
     setText(byId('ai-setup-title'),downloading?'Downloading on-device AI':paused?'Download paused':failed?'On-device AI needs attention':loading?'Starting on-device AI':'Ask Talby, without signing in.');
     const p=d.download,known=p&&Number.isFinite(p.received)&&Number.isFinite(p.total)&&p.total>0;
     const percent=known?Math.floor(100*Math.max(0,Math.min(1,p.received/p.total))):null;
-    setText(byId('ai-setup-detail'),downloading?(known?(p.stage==='runtime'?'Preparing the engine':'Downloading your on-device AI')+' · '+percent+'%':'Preparing your download…'):paused?(known?percent+'% downloaded. Resume when you’re ready.':'Your progress is saved. Resume when you’re ready.'):failed||loading?d.message:'Enable on-device AI once. A 2.5 GB download, then your questions stay on this computer.');
+    setText(byId('ai-setup-detail'),downloading?(known?(p.stage==='runtime'?'Preparing the engine':'Downloading your on-device AI')+' · '+percent+'%':'Preparing your download…'):paused?(known?percent+'% downloaded. Resume when you’re ready.':'Your progress is saved. Resume when you’re ready.'):failed||loading?d.message:'One 2.5 GB download. Questions then stay on this PC.');
     progress.hidden=!downloading&&!(paused&&known);
     if(known)progress.value=percent;else progress.removeAttribute('value');
     start.hidden=downloading;start.disabled=starting||loading;

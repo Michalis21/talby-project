@@ -10,7 +10,7 @@
   function mount(host){
     if(!window.talby.browser){host.innerHTML='<h3>Chrome</h3><p>The browser connection runs in the Windows app.</p>';return;}
     host.innerHTML=`<div class="access-section-heading chrome-access-heading"><h3>Chrome access</h3><span id="browser-state" role="status" class="access-badge">Off</span></div>
-      <p class="access-note" id="chrome-share-help">Choose which tabs to share. Setup opens Chrome and copies the extension folder path.</p>
+      <p class="access-note" id="chrome-share-help">You choose which tabs to share.</p>
       <div class="access-row-actions">
         <button type="button" class="primary-button" id="browser-legacy-setup" aria-describedby="chrome-share-help">Connect Chrome</button>
         <button type="button" class="text-button" id="browser-disconnect" hidden>Turn off all Chrome access</button>
@@ -65,10 +65,10 @@
       data.proof==='ready'&&(shared||data.workspace)?'Connected':shared?'Tab shared':linked?'Extension linked':extensionEnabled?'Setup incomplete':data.proof==='ready'?'Connected':data.workspace?'Separate window on':'Off');
     setText($('browser-status'),(['ready','probe-failed'].includes(data.proof)&&data.proofMessage)||data.message||(data.workspace?'Only pages in the separate window are available through this switch.':extensionEnabled?'Separate window off.':'Chrome access is off.'));
     $('browser-disconnect').hidden=!data.enabled;
-    setText($('chrome-share-help'),shared?'Choose an authorized tab below. Read only allows viewing. Interactions still require approval.':
+    setText($('chrome-share-help'),shared?'Pick a tab. Talby still asks before acting.':
       linked?'Open the Talby extension on a regular web page and choose Share this tab. Choose Read only to start.':
-      extensionEnabled?'Finish setup in the Chrome profile you want to use. No regular tabs are available yet.':
-      'Choose which tabs to share. Setup opens Chrome and copies the extension folder path.');
+      extensionEnabled?'No tabs yet. Finish setup in your Chrome profile.':
+      'You choose which tabs to share.');
     $('browser-legacy-setup').hidden=!!extensionEnabled;
     $('browser-install').hidden=!extensionEnabled||shared;
     window.TalbyChromeGuide?.update({...data,enabled:extensionEnabled,connected:data.extensionConnected??(data.workspace?0:data.connected)});

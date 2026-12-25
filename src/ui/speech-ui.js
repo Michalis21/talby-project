@@ -8,7 +8,7 @@
     if(!ownsModal(host)||!state)return;
     const assets=state.localSpeech||{},engine=state.mic?.inference,enabled=state.settings?.enhancedSpeech===true,busy=['downloading','verifying'].includes(assets.state);
     text('speech-install-status',assets.message||'Enhanced speech is optional.');
-    text('speech-engine-status',state.mic?.state!=='ready'?(state.mic?.message||'Speech recognition is not ready.'):engine?.quality==='enhanced'?'Enhanced speech is active on this device.':enabled&&assets.installed?engine?.reason==='enhanced-loading'?'Enhanced speech is getting ready. Standard speech answers in the meantime.':engine?.reason?'Using standard speech because enhanced recognition is unavailable. Your audio remains on this computer.':'Enhanced speech is selected; compatibility is checked when voice starts.':'Standard speech is active when voice is enabled.');
+    text('speech-engine-status',state.mic?.state!=='ready'?(state.mic?.message||'Speech recognition is not ready.'):engine?.quality==='enhanced'?'Enhanced speech is active on this device.':enabled&&assets.installed?engine?.reason==='enhanced-loading'?'Enhanced speech is getting ready. Standard speech answers in the meantime.':engine?.reason?'Using standard speech. Audio stays on this PC.':'Enhanced speech is selected; compatibility is checked when voice starts.':'Standard speech is active when voice is enabled.');
     const progress=document.getElementById('speech-install-progress'),download=assets.download;
     const known=download&&Number.isFinite(download.total)&&download.total>0&&Number.isFinite(download.received);
     progress.hidden=!busy&&!(assets.state==='paused'&&known);

@@ -202,7 +202,7 @@ function updateMessageRow(row,message){
         const n=document.createElement('span');n.className='rc-name';n.textContent=r.name;if(r.took){const s=document.createElement('small');s.textContent='took '+r.took;n.append(s);}
         const c=document.createElement('span');c.className='rc-chip';c.dataset.ok=r.good?'1':'0';c.textContent=r.proof?r.outcome+' · '+r.proof:r.outcome;
         line.append(t,n,c);body.append(line);});
-      const foot=document.createElement('div');foot.className='oc-foot';foot.textContent='Kept on this PC only, with no names or file paths. Say “Undo that” to reverse the newest change.';card.append(foot);
+      const foot=document.createElement('div');foot.className='oc-foot';foot.textContent='Kept on this PC, without names or paths. Say “Undo that” to reverse.';card.append(foot);
       row.text.after(card);row.text.classList.add('sr-only');row.receiptsCard=card;changed=true;
     }
   }
@@ -582,7 +582,7 @@ function mountMicrophoneTest(select,form){
       if(!ownsModal(form))return;
       setText(result,({
         signal:'Input detected. Try “Hey Talby, set a timer for five minutes.”',
-        quiet:'Very little sound came through. Move closer, check mute, or choose a different microphone.',
+        quiet:'Very little sound. Move closer, check mute or change microphone.',
         clipping:'The input is too loud. Lower the microphone level or move back, then try again.',
         interrupted:'The input was interrupted. Reconnect the microphone or choose another input.'
       })[quality]||'The microphone test could not finish. Try again.');
@@ -608,7 +608,7 @@ function dictationSection(){
   const d=state.dictation;
   return `<section class="dictation-settings" aria-labelledby="dictation-title">
     <div class="dictation-head"><h3 id="dictation-title">Dictation</h3><label class="dictation-switch"><input type="checkbox" id="dictation-enabled"${d.enabled?' checked':''}${d.available?'':' disabled'}> <span>On</span></label></div>
-    <p class="dialog-copy" id="dictation-help">${d.shortcut?`Press <kbd>${escapeHTML(d.shortcut)}</kbd> in any app and speak. Talby types clean text where your cursor is. Press it again to stop, or hold it while you talk and let go to finish. To fix what Talby just typed, press it again and say “scratch that”, “delete the last sentence” or “replace the last word with …”.`:'The dictation shortcut is in use by another app, so dictation can’t start right now.'}${d.writeShortcut?` To have Talby write for you, press <kbd>${escapeHTML(d.writeShortcut)}</kbd> and say what you want, for example “a short reply saying I’ll be late”. Talby writes it with AI and types it in. Add “let me review it first” and Talby shows the draft and waits until you choose Type it in. To change text you wrote, select it first and say how, for example “make this more polite” or “fix the typos”: Talby rewrites it in place, and Ctrl+Z in that app undoes it.`:''}${d.available?'':' Dictation needs the Talby Windows helper, which isn’t running.'}</p>
+    <p class="dialog-copy" id="dictation-help">${d.shortcut?`Press <kbd>${escapeHTML(d.shortcut)}</kbd> in any app and speak. Talby types clean text where your cursor is. Press it again to stop, or hold it while you talk and let go to finish. To fix what Talby just typed, press it again and say “scratch that”, “delete the last sentence” or “replace the last word with …”.`:'Another app is using the dictation shortcut.'}${d.writeShortcut?` To have Talby write for you, press <kbd>${escapeHTML(d.writeShortcut)}</kbd> and say what you want, for example “a short reply saying I’ll be late”. Talby writes it with AI and types it in. Add “let me review it first” and Talby shows the draft and waits until you choose Type it in. To change text you wrote, select it first and say how, for example “make this more polite” or “fix the typos”: Talby rewrites it in place, and Ctrl+Z in that app undoes it.`:''}${d.available?'':' Dictation needs the Talby Windows helper, which isn’t running.'}</p>
     <label class="field">Your words<textarea id="dictation-words" rows="4" spellcheck="false" aria-describedby="dictation-words-help">${escapeHTML(dictionaryText(d.dictionary))}</textarea><small id="dictation-words-help">One per line. Talby listens for these names and terms and types them exactly as written. To fix something Talby mishears, add what it hears after an equals sign, for example: Alevizos = alevisos, alevizo. Talby also learns a name when you correct it by voice (“replace alevisos with Alevizos”).</small></label>
     <label class="check-row"><input type="checkbox" id="dictation-context"${d.context!==false?' checked':''} aria-describedby="dictation-context-help"> <span>Spell names the way they appear on screen</span></label><p class="dialog-copy" id="dictation-context-help">While you dictate, Talby looks at the app you’re typing into (names in a To: line, a chat, a document) so it spells them right, and learns a name you fixed by hand in what Talby typed. It all stays on this PC and is forgotten when you finish.</p>
     <div class="dictation-actions"><button type="button" class="secondary-button" id="dictation-save-words">Save words</button>${d.last?`<button type="button" class="text-button" id="dictation-copy-last">Copy last dictation (${d.last.words} ${d.last.words===1?'word':'words'})</button>`:''}</div>
@@ -802,7 +802,7 @@ const LEGACY_ROUTE_MODES={free:'local',best:'quality'};
 function currentRouteMode(){const raw=state.settings?.routeMode,mode=LEGACY_ROUTE_MODES[raw]||raw;return ROUTE_MODES.some(([value])=>value===mode)?mode:'auto';}
 function routeModeLabel(mode){return (ROUTE_MODES.find(([key])=>key===mode)||ROUTE_MODES[0])[1];}
 function routeModeNote(a,mode){
-  if(mode==='local')return state.onDevice?.installed?'':'Local only needs on-device AI to answer questions. Timers and quick actions work either way.';
+  if(mode==='local')return state.onDevice?.installed?'':'Local only needs on-device AI. Actions work without it.';
   if(mode==='manual'&&state.settings?.manualRoute==='on-device')return state.onDevice?.installed?'':'On this PC needs on-device AI to answer questions.';
   if(['ready','used-up','offline','connecting'].includes(state.intelligence?.freeCloud?.state))return '';
   if(!a.configured)return 'Right now every answer comes from this PC.';
@@ -1018,7 +1018,7 @@ function freePanel(){
   const f=state.intelligence?.freeCloud||{state:'disconnected'};
   if(f.state==='disconnected')return '';
   const time=f.resetsAt?TalbyClock.text(f.resetsAt):'';
-  const privacy='Only hard, general questions are sent. Anything personal, your files, the clipboard and every action stay on this PC. Your key is stored encrypted on this PC, and only free models that keep no prompts are used.';
+  const privacy='Only hard, general questions are sent, to free models that keep no prompts. Personal text, files and actions stay here. Your key is encrypted.';
   let body,actions;
   if(f.state==='connecting'){body='Finish connecting in your browser. Talby is waiting…';actions='<button type="button" class="secondary-button" id="free-cancel">Cancel</button>';}
   else if(f.state==='disconnected'||f.state==='reconnect'){
@@ -1055,7 +1055,7 @@ function enginePanel(){
   const status={unchecked:'Not checked yet.',checking:'Looking for Ollama on this PC…',unavailable:'Ollama is not running on this PC. Install it from ollama.com, start it, then check again.'}[o.state]
     ||(models.length?`Ollama ${o.version?escapeHTML(o.version)+' ':''}is running with ${models.length} model${models.length===1?'':'s'} on this PC.`:'Ollama is running, but no models that run on this PC are installed.');
   const picker=models.length?`<label class="engine-model">Model <select id="ollama-model">${models.map(m=>`<option value="${escapeHTML(m.name)}"${m.name===o.model?' selected':''}>${escapeHTML(m.name)}${m.parameters?' · '+escapeHTML(m.parameters):''}${m.plans?'':' · answers only'}</option>`).join('')}</select></label>`:'';
-  const gpuText={active:'Your graphics card is speeding up on-device AI.',preparing:'Setting up graphics-card acceleration in the background…',ready:'Graphics-card acceleration is ready and is used the next time on-device AI starts.',unavailable:'Graphics-card acceleration is not available on this PC, so the processor is used.'}[state.onDevice?.gpu]||'';
+  const gpuText={active:'Your graphics card is speeding up on-device AI.',preparing:'Setting up graphics-card acceleration in the background…',ready:'Graphics card ready for the next AI start.',unavailable:'No usable graphics card, so the processor is used.'}[state.onDevice?.gpu]||'';
   return `<section class="engine-panel" id="engine-panel" aria-labelledby="engine-title"><h3 id="engine-title">What answers on this PC</h3>
     <div class="engine-choice" role="radiogroup" aria-label="On-device engine">
       <label><input type="radio" name="local-engine" value="auto"${choice==='auto'?' checked':''}> Automatic <small>recommended: built-in AI, or an Ollama model if that is all you have</small></label>
@@ -1091,7 +1091,7 @@ function bindAccounts(){
 // What has been learned and whether it helps other PCs, in one place (CAT-A531).
 function learnedPanel(){
   const count=(state.settings?.learnedMoves||[]).length,on=state.settings?.shareMoves!==false;
-  return `<details class="intelligence-more" id="learned-panel"><summary>What Talby has learned</summary><p class="dialog-copy">${count===0?'Nothing yet. When a task on your screen works once, Talby can usually do it again by itself.':`${count===1?'1 task':`${count} tasks`}, done on this PC with no AI. Say “what have you learned” to hear them.`}</p><label class="learned-share"><input type="checkbox" id="share-learned"${on?' checked':''}> Help other PCs with what works here <small>Only button names and your request, locked until three places learn the same one.</small></label></details>`;
+  return `<details class="intelligence-more" id="learned-panel"><summary>What Talby has learned</summary><p class="dialog-copy">${count===0?'Nothing yet. A task that works once can usually repeat itself.':`${count===1?'1 task':`${count} tasks`}, done on this PC with no AI. Say “what have you learned” to hear them.`}</p><label class="learned-share"><input type="checkbox" id="share-learned"${on?' checked':''}> Help other PCs with what works here <small>Only button names and your request, locked until three places learn the same one.</small></label></details>`;
 }
 function bindLearned(){
   const box=$('share-learned');if(!box)return;
@@ -1228,18 +1228,18 @@ async function xrayCopy(button,text){
 }
 const SCREEN_SKILLS=[
   {title:'Point at anything and ask',example:'What can I do with this?',permission:'Names what the mouse is on and the words to say. Read on this PC.'},
-  {title:'Use what you point at',example:'Call this number',permission:'Also “email this address”, “open this address”, “show this address on the map”. Your own app opens filled in; you press send or call.'},
+  {title:'Use what you point at',example:'Call this number',permission:'Also “email this address” or “show it on the map”. You press send or call.'},
   {title:'Change words where they stand',example:'Change Tuesday to Wednesday',permission:'Types only after the app confirms the exact words. “Undo that” puts them back.'},
   {title:'Fix the sentence you point at',example:'Fix this sentence',permission:'Rewritten by your own AI, right where it stands. “Undo that” puts it back.'},
-  {title:'Tidy the text you selected',example:'Sort these lines',permission:'Also “number them”, “remove duplicates”, “make this uppercase”. No AI, and your clipboard stays as it was.'},
-  {title:'Read what you point at',example:'Translate this paragraph',permission:'Also “define this word”, “copy this sentence”, “spell this word”. Nothing to select first.'},
+  {title:'Tidy the text you selected',example:'Sort these lines',permission:'Also “number them” or “remove duplicates”. No AI; clipboard untouched.'},
+  {title:'Read what you point at',example:'Translate this paragraph',permission:'Also “define this word” or “spell this word”. No selecting.'},
   {title:'Scroll to the words you want',example:'Scroll until you see pricing',permission:'Stops at the words and marks them, or says it reached the end.'},
-  {title:'Screen X-ray',example:'X-ray my screen',permission:'Pulls every email, link, phone number, code, amount and error off the window as tap-to-copy chips. On this PC, no AI.'},
-  {title:'Ask about your screen',example:'Is there an error on my screen?',permission:'Reads only the window in front, on this PC; the picture is deleted at once. Skips banks and password managers.'},
-  {title:'Copy it off the screen',example:'Copy the email address on my screen',permission:'Also links, phone numbers, codes and error lines; says exactly what it copied. Nothing leaves this PC.'},
-  {title:'Add up the numbers on screen',example:'Add up the numbers on my screen',permission:'Worked out exactly on this PC and lists the numbers used, so you can check the read.'},
+  {title:'Screen X-ray',example:'X-ray my screen',permission:'Emails, links, numbers and errors as tap-to-copy chips. No AI.'},
+  {title:'Ask about your screen',example:'Is there an error on my screen?',permission:'Reads only the front window; skips banks and passwords. Picture deleted at once.'},
+  {title:'Copy it off the screen',example:'Copy the email address on my screen',permission:'Also links, numbers and codes. Nothing leaves this PC.'},
+  {title:'Add up the numbers on screen',example:'Add up the numbers on my screen',permission:'Exact, and shows the numbers it used.'},
   {title:'Read the screen aloud',example:'Read the error on my screen aloud',permission:'Speaks the window’s words or just its error lines in your Windows voice.'},
-  {title:'Did that work?',example:'Did that work?',permission:'Answers from Talby’s own log: confirmed, failed with the reason, or not sure. Never claims more than it read back.'},
+  {title:'Did that work?',example:'Did that work?',permission:'Confirmed, failed with the reason, or not sure. Never guesses.'},
   {title:'Preview before running',example:'Rehearse opening Notepad and typing hello',permission:'Shows each step and what it touches; nothing runs until you say Go ahead.'},
   {title:'Private mode',example:'Go private',permission:'Stops screen memory and watching until you say Leave private mode.'}
 ];
@@ -1777,7 +1777,7 @@ function renderNotice(){
   else if(state?.tolby?.quietUntil>Date.now()&&window.TalbyPip){const d=new Date(state.tolby.quietUntil);text=(state.tolby.name||'Tolby')+' is quiet until '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'. Nothing is lost; “What did I miss?” still shows everything.';action=['Talk again',()=>window.talby.command((state.tolby.name||'Tolby')+', you can talk again')];tone='tolby-quiet';}
   else if(state?.tolby?.focusUntil>Date.now()&&window.TalbyPip){const d=new Date(state.tolby.focusUntil);text='Focus session until '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+'. '+(state.tolby.name||'Tolby')+' is holding its nudges and will say so afterwards if anything mattered.';tone='tolby-quiet';}
   else if(state?.screenMemory?.on){const n=state.screenMemory.count;text='Screen memory is on: '+n+(n===1?' moment':' moments')+', kept in memory only.';action=['Turn off',()=>window.talby.command('Turn off screen memory')];tone='privacy';}
-  else if(pinHint){text='Keep Talby one click away: right-click its icon on the taskbar, then choose Pin to taskbar.';action=['Got it',endPinHint];tone='pin';}
+  else if(pinHint){text='Pin Talby: right-click its taskbar icon, Pin to taskbar.';action=['Got it',endPinHint];tone='pin';}
   notice.hidden=!text;notice.dataset.tone=tone;if(tone==='tolby'||tone==='tolby-quiet')notice.dataset.pip=state.tolby.tone||'sand';else delete notice.dataset.pip;setText($('app-notice-text'),text);
   // Pip, Tolby's sandpiper, stands in for the dot while Tolby has something to say.
   let pip=$('app-notice-pip');
