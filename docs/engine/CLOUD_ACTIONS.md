@@ -174,7 +174,7 @@ Without Blender installed, Talby says it has no browser version, opens Tinkercad
 
 ## CAT-A554: less waiting
 
-With your own free accounts, a reply that takes over 2.5 seconds is raced against the next model, and a clearly slower model goes later in the turn. The hedge spends one extra free request only when the first is slow. Window placing checks every 80 ms instead of 250.
+With your own free accounts, a reply that takes over 1.2 seconds (CAT-A596) is raced against the next model, and a clearly slower model goes later in the turn. The hedge spends one extra free request only when the first is slow. Window placing checks every 80 ms instead of 250.
 
 ## CAT-A552: two things side by side
 
@@ -273,3 +273,19 @@ The planner is given the keyboard shortcuts of the window in front (src/core/sho
 ## Do the same for … (CAT-A590)
 
 After a task with one typed name, “do the same for Maria, John and Eleni” runs it for each, checked on screen, with no AI. It stops at the first one that doesn’t prove itself.
+
+## Fill this form from what I copied (CAT-A591)
+
+Details are read from the clipboard and matched to empty boxes on this PC, then read back. An AI, when cloud actions are on, is sent box and detail names only, never the details. Passwords, cards and account numbers are skipped, and nothing is submitted.
+
+## Cookie banners (CAT-A592)
+
+Before a screen task starts, a “Reject all” or “necessary cookies only” button is pressed and said. Accept buttons are never pressed.
+
+## How it works (CAT-A594)
+
+The planner is told the rules of the game or app in front (2048, chess, minesweeper, spreadsheets, shops and more), one line, only when it matches.
+
+## Waiting only as long as needed (CAT-A595)
+
+After opening an app, or when something is loading, the next step starts as soon as the screen has changed and held still, instead of after a fixed pause.

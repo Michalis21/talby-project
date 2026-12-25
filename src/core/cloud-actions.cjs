@@ -7,7 +7,7 @@
 // The free allowance is small, so one request plans several steps. Each step is checked on this PC before it runs: the control
 // must still be there, a click that can't be taken back waits for "Go ahead", and "finished" is only said when the screen shows it.
 const {riskyName}=require('./risky-click.cjs');
-const {shortcutLine,shortcutsFor,said:keyName}=require('./shortcuts.cjs');
+const {shortcutLine,shortcutsFor,said:keyName}=require('./shortcuts.cjs'),{guideFor}=require('./how-it-works.cjs');
 const {quoteUntrusted}=require('./untrusted.cjs');
 const {withProof}=require('./answer-proof.cjs');
 const {blocked,redact,fold}=require('./screen-memory.cjs');
@@ -23,7 +23,7 @@ const MESSAGE_APPS=/whats ?app|messenger|telegram|signal|discord|slack|teams|out
 const RISKY_KEYS=new Set(['ctrl+enter','alt+s','delete','shift+delete','ctrl+d','alt+f4','ctrl+w','ctrl+shift+w','ctrl+shift+enter','ctrl+shift+delete']);
 // With a capable model a long journey gets more room, and it may ask the person one thing instead of guessing (CAT-A536).
 const ROOMY=Object.freeze({requests:12,steps:48,totalMs:240000});
-const ASKING=' Never give up because this window is the wrong one: open or search for something that does the job. Act rather than ask. Something not visible yet is never a reason to ask: open the menu, settings, page or search that holds it. Only if the request itself leaves open a detail that changes the result (which of several, what size, what name) and nothing can settle it, reply with no steps, "finished" false, and put one short question ending in "?" in "say". Do not give up because the wrong window is in front: open the app or website that can do it (a search site helps with almost anything). If the app isn’t on this PC, use a website that does the same job, and if it wants a sign-in, stop and ask them to sign in. Give up only if no app or website could, and then say what the person can do instead. If the person wants to know something that the screen shows, reply with no steps, "finished" true, and put the answer in "say" beginning with "Answer:".';
+const ASKING=' Never give up because this window is the wrong one: open or search for something that does the job. Act rather than ask. When several settings or places could be meant, take the most general one (the main switch or page) and say which you chose. Something not visible yet is never a reason to ask: open the menu, settings, page or search that holds it. Only if the request itself leaves open a detail that changes the result (which of several, what size, what name) and nothing can settle it, reply with no steps, "finished" false, and put one short question ending in "?" in "say". Do not give up because the wrong window is in front: open the app or website that can do it (a search site helps with almost anything). If the app isn’t on this PC, use a website that does the same job, and if it wants a sign-in, stop and ask them to sign in. Give up only if no app or website could, and then say what the person can do instead. If the person wants to know something that the screen shows, reply with no steps, "finished" true, and put the answer in "say" beginning with "Answer:".';
 // A game has no single end to prove, so it may go on longer and stops with “continue”. Some requests are always left for other questions.
 const GAME=Object.freeze({requests:10,steps:60,totalMs:240000,keep:10});
 const GAME_RULES='\nThis is a game the person asked you to play. Words are listed with their place as (left%, top%): use them to see the board. Plan your next moves, as many as stay right whatever happens in between. Set "finished" to true only when the game is over, with the words that show it in "expect".';
@@ -89,7 +89,7 @@ function describeScreen(screen){
 function buildMessages(goal,screen,done,game=false,places=[],capable=false,before=''){
   // The last task, so “the other one”, “not that” or “again” mean something (CAT-A547).
   const history=(before?`\nJust before this (use it only if the request points back to it, as in “it”, “the other one”, “again” or a correction): ${clip(redact(before),600)}`:'')+(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
-  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${!game&&shortcutLine(screen.window)?`\nShortcuts that work in this window: ${shortcutLine(screen.window)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
+  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window)?`\nShortcuts that work in this window: ${shortcutLine(screen.window)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
 }
 
 // Controls on this screen that weren't among these names: a menu, a dialog or a page has opened.
@@ -208,6 +208,9 @@ const instruction=(step,item)=>step.do==='drag'?`drag “${labelOf(item)||'it'}�
 const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return reject(new Error('Task cancelled.'));const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);resolve();},ms);function stop(){clearTimeout(t);reject(new Error('Task cancelled.'));}signal?.addEventListener('abort',stop,{once:true});});
 
 // deps: look() → {window,items} | {window:null,items:[]}; words(window) → visible text, read and used on this PC only;
+// Cookie banners are turned down, never accepted, before a task starts (CAT-A592). Only wordings no other button uses.
+const TURN_DOWN=/^(?:reject all(?: cookies| optional cookies)?|decline all(?: cookies)?|refuse all(?: cookies)?|deny all cookies|(?:use )?(?:only )?(?:strictly )?(?:necessary|essential) cookies(?: only)?|continue without accepting)$/i;
+const banner=items=>items.find(i=>/^(?:Button|Hyperlink)$/.test(i.kind)&&TURN_DOWN.test(String(i.name).trim())&&/cookie|reject|decline|refuse|accepting/i.test(i.name));
 // click(item,handle), keys(step), open(name); ask(messages,schema) → reply; say(text); known: learned moves for this request.
 // see(window) → {items,text}: words read from the window's pixels on this PC (screen-words.cjs). Used for clicking and proof whenever a
 // step needs it; sent to the AI only with maySee, the person's separate yes.
@@ -219,7 +222,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
   const lookWithWords=async()=>{const s=await look();if(!see||!s.window||refusal(s.window))return s;const seen=await see(s.window);return {window:s.window,items:withWords(s.items,seen.items),text:seen.text};};
   const visible=async()=>screen.window?` ${fold([screen.window.title,...screen.items.map(x=>x.name),await words(screen.window),screen.text||''].join(' '))} `:' ';
-  const end=(state,message,more={})=>({state,message,run,requests:run.requests,steps:count(run,true),...more});
+  if(!resume&&!show&&!game&&!/cookie/i.test(goal)&&screen.window&&!refusal(screen.window)){
+    const no=banner(screen.items);
+    if(no){try{await click(no,screen.window.handle,'click');run.cleared=true;await wait(settle*2,signal);screen=await look();}catch(error){if(signal?.aborted)throw error;}}
+  }
+  const end=(state,message,more={})=>({state,message:run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
   // Your turn, then mine (CAT-A586): stuck partway, it waits for the person's one step, sees the screen change and finishes.
   const takeTurns=async()=>{
     if(!handover||run.handed||show||game||local||!run.moves.length||!screen.window||run.requests-from.requests>=most.requests)return false;
@@ -229,6 +236,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     waited+=now()-since;run.helped=true;run.last='';run.planned=null;run.done.push('(The person did the next step themselves and the screen changed. Carry on from here. If the request is done now, say finished with no steps.)');return true;
   };
   const played=()=>end('paused',`I made ${count(run)==='1 step'?'1 move':`${count(run,true)} moves`} so far. Say “continue” and I’ll keep playing.`);
+  // Waits only as long as the screen is still changing (CAT-A595): it moves on once something new has appeared and held still.
+  const print=s=>`${s.window?.title||''}|${s.window?.app||''}|${s.items.map(i=>i.name).join('|')}`;
+  const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
   const perform=async step=>{
     signal?.throwIfAborted?.();
     // One go-ahead is for one step, whatever happens to it.
@@ -255,7 +265,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do==='type'&&run.planned&&run.moves.at(-1)?.do==='click'&&OPENER_MENU.test(run.moves.at(-1).name||'')&&unseen(screen.items,run.planned)>=2)return {lost:true};
     if(step.do==='drag'){const target=sameControl(screen.items,step.wantTo);if(!target)return {lost:true};step={...step,target};}
     // Nothing is pressed while something loads; the next look sees what has appeared.
-    if(step.do==='wait'){say('Waiting for it to load…');await wait(settle*12,signal);run.done.push(describe(step,item));run.moves.push({do:'wait'});return {};}
+    if(step.do==='wait'){say('Waiting for it to load…');await settled(print(screen),settle*12);run.done.push(describe(step,item));run.moves.push({do:'wait'});return {};}
     // Shown, not done: the step is pointed at, and the next one waits until the person's own action has changed the screen.
     if(show){
       const picture=async()=>`${describeScreen(screen)} ${screen.window?await words(screen.window):''}`;
@@ -289,7 +299,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do==='type')run.typed=true;else if(why)run.typed=false;
     run.tabbed=step.do==='key'?/(?:^|\+)tab$/.test(step.combo)||(run.tabbed&&/^(?:up|down|left|right)$/.test(step.combo)):false;
     run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
-    run.acted=true;await wait(step.do==='open'?settle*4:settle,signal);return {};
+    run.acted=true;if(step.do==='open')await settled(print(screen),settle*8);else await wait(step.do==='type'?settle/3:settle,signal);return {};
   };
   // Runs the queued steps. Returns a final result, or null to look again.
   const drain=async()=>{
@@ -523,4 +533,4 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press|freeze|block|report|snooze|react|raise|lower|blur|skip|empty|collapse|unfold|expand|lock|unlock|group|ungroup|resolve|invite)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open|share|crop|resize|rotate|increase|decrease|apply)\b.*\b(?:the|my)\b/.test(s)?text.trim():null;
 }
 const namesApp=text=>IN_APP.test(fold(text));
-module.exports={fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};
+module.exports={banner,fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};

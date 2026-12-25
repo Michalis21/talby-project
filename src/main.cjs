@@ -862,6 +862,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(want){const reply=await runShop(want,{text,signal,scope,taskId,source});if(reply){if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'website'),...reply};}}
       const shown=require('./core/show-once.cjs').parseShowOnce(text);
       if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
+      if(require('./core/blind-fill.cjs').parse(text)){const reply=await runBlindFill({signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const taskLib=require('./core/learned-moves.cjs'),steps=taskLib.again(db.settings.learnedMoves,text)||taskLib.chain(db.settings.learnedMoves,text);
       if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       // Two things on two halves of the screen needs no AI (CAT-A552).
@@ -1334,8 +1335,8 @@ const ownUp=()=>!smokeMode&&db.settings.cloudActions!==false&&!privateActive()&&
 // After “Get my key”, a copied Groq key is picked up by itself. Its shape is unmistakable, and watching ends in three minutes.
 function watchForKey(id){
   clearInterval(pickup);const p=require('./core/own-accounts.cjs').PROVIDERS[id];if(!p?.pickup)return;
-  const until=Date.now()+180000,before=clipboard.readText();
-  pickup=setInterval(()=>{const text=clipboard.readText().trim();if(Date.now()>until)return clearInterval(pickup);if(text===before.trim()||!p.key.test(text))return;clearInterval(pickup);ownAccounts().connect(id,text).then(()=>{clipboard.clear();}).catch(()=>{});},1000);
+  const until=Date.now()+180000,before=clip.readText();
+  pickup=setInterval(async()=>{const text=(await clip.readText()).trim();if(Date.now()>until)return clearInterval(pickup);if(text===(await before).trim()||!p.key.test(text))return;clearInterval(pickup);ownAccounts().connect(id,text).then(()=>{clipboard.clear();}).catch(()=>{});},1000);
   pickup.unref?.();
 }
 // The task just done, kept only until the next request, so “undo that” means it (CAT-A588).
@@ -3252,6 +3253,29 @@ async function runShop(want,{text,signal,scope,taskId,source}){
   return {message:`I pressed “${action.name}”, but the page didn’t confirm it. If it asks for a size or colour, pick one and say “buy me this” again.`,evidence:{state:'handoff',method:'uia-invoke'}};
 }
 // Learned tasks one after another, stopping at the first that the screen doesn't confirm (CAT-A525).
+// “Fill this form from what I copied” (CAT-A591): matched on this PC; an AI, when on, gets box names only.
+async function runBlindFill({signal,scope,taskId}){
+  const unchanged=message=>({message,evidence:{state:'unchanged',method:'local-state'}});
+  if(privateActive())return unchanged('Private mode is on, so I’m not reading the screen or what you copied.');
+  if(process.platform!=='win32'&&!smokeMode)return unchanged('Filling forms works on Windows for now.');
+  const {window,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
+  if(!window)return unchanged('Click into the form first, then say it again by voice.');
+  const no=require('./core/cloud-actions.cjs').refusal(window);if(no)return unchanged(no);
+  const online=db.settings.cloudActions===true&&!['local','manual'].includes(normalizeMode(db.settings.routeMode)),sources=cloudSources(online&&freeCloud?.usable()===true,online&&ownUp());
+  runtime.set('executing','Filling the form…');
+  const done=await require('./core/blind-fill.cjs').run({window,items,text:await clip.readText(),signal,
+    read:at=>desktopBridge.pointElement(at,{signal,open:true}),
+    click:async(box,handle)=>{const action={type:'click',name:box.name.trim().slice(0,80)};
+      const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label:action.name}}):null;
+      signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
+      await desktopBridge.clickRef(box.ref,handle,{signal});},
+    type:async value=>{const action={type:'keys',text:value,repeat:1};
+      const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label:'form box'}}):null;
+      signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
+      await dispatchLocal(action,signal);},
+    ask:sources.length?async(messages,schema)=>(await aiRouter.act(sources,messages,schema,AbortSignal.any([signal,AbortSignal.timeout(6000)]))).reply:null});
+  return {used:'pc',message:done.message,evidence:{state:done.filled.length?'verified':'unchanged',method:done.filled.length?'uia-read-back':'uia-read'}};
+}
 async function runChain(steps,{signal,scope,taskId,source}){
   const done=[];
   for(const mine of steps){
@@ -5522,7 +5546,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
       if(localAI.installed()){await command('Answer with just the number: What is 12 plus 15?');assert('Actual on-device AI answers without sign-in',currentChat().messages.at(-1).kind==='ai-local'&&currentChat().messages.at(-1).text.trim()==='27');
         // Everyday AI requests with the exact model Talby ships, on this PC's processor (TALBY_SMOKE_AI_SUITE).
         if(process.env.TALBY_SMOKE_AI_SUITE==='1'){
-          const ask=async(request,copied)=>{if(copied!==undefined)clipboard.writeText(copied);const begun=performance.now();await command(request);const reply=currentChat().messages.at(-1);return {text:String(reply.text||''),local:reply.kind==='ai-local',s:((performance.now()-begun)/1000).toFixed(1)};};
+          const ask=async(request,copied)=>{if(copied!==undefined)await clip.writeText(copied);const begun=performance.now();await command(request);const reply=currentChat().messages.at(-1);return {text:String(reply.text||''),local:reply.kind==='ai-local',s:((performance.now()-begun)/1000).toFixed(1)};};
           // A failed check prints the whole answer (up to 400 characters) so the log shows why.
           const show=r=>` · ${r.s} s · ${r.text.length} chars · ${r.text.replace(/\s+/g,' ').slice(0,110)}`,aiCheck=(label,r,ok)=>assert(label+(ok?show(r):show(r).replace(/ · [^·]*$/,' · '+r.text.replace(/\s+/g,' ').slice(0,400))+(r.local?'':' · not on-device')),ok);
           let r=await ask('Fix the grammar in what I copied','we has a meeting tomorow and Anna will sends the slides by friday.');

@@ -6,7 +6,7 @@ const PROVIDERS=Object.freeze({
   mistral:{name:'Mistral',base:'https://api.mistral.ai/v1',page:'https://console.mistral.ai/api-keys',key:/^[A-Za-z0-9]{32}$/,pickup:false,models:['mistral-small-latest'],eyes:[],note:'Turn training off in your Mistral privacy settings.'},
 });
 const fail=(message,code)=>Object.assign(new Error(message),{code});
-function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs=2500}){
+function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs=1200}){
   let keys={},turn=0;const resting=new Map(),pace=new Map();
   const save=async()=>{await store.write(Object.keys(keys).length?JSON.stringify(keys):'');changed();};
   const snapshot=()=>Object.entries(PROVIDERS).map(([id,p])=>({id,name:p.name,connected:Boolean(keys[id]),note:p.note||''}));

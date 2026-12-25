@@ -13,7 +13,7 @@ class Desk:Form{
  Button Make(string name,int y,string after){var b=new Button{Text=name,Location=new Point(20,y),Size=new Size(260,34)};b.Click+=(s,e)=>{state.Text=after;File.AppendAllText(log,name+"\\n");};Controls.Add(b);return b;}
  Desk(string file,string hint=""){log=file;Text="Desk check";ClientSize=new Size(420,200);StartPosition=FormStartPosition.CenterScreen;Make("Wrap lines"+hint,10,"Lines are wrapped");Make("Start over",50,"Nothing yet");Make("Send",90,"Message has left");var night=Make("Night mode",10,"Night is on");night.Location=new Point(300,50);night.Size=new Size(100,34);night.Visible=false;var more=Make("More",10,"More is open");more.Location=new Point(300,10);more.Size=new Size(100,34);more.Click+=(s,e)=>night.Visible=!night.Visible;Controls.Add(state);
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();};}
- [STAThread]static void Main(string[] a){Application.Run(a.Length<2?(Form)new Desk(a[0]):a[1]=="renamed"?(Form)new Desk(a[0]," (Ctrl+L)"):a[1]=="jar"?(Form)new Jar(a[0]):a[1]=="yard"?(Form)new Yard(a[0]):new Drawn(a[0]));}
+ [STAThread]static void Main(string[] a){Application.Run(a.Length<2?(Form)new Desk(a[0]):a[1]=="renamed"?(Form)new Desk(a[0]," (Ctrl+L)"):a[1]=="jar"?(Form)new Jar(a[0]):a[1]=="yard"?(Form)new Yard(a[0]):a[1]=="signup"?(Form)new Signup(a[0]):new Drawn(a[0]));}
 }`;
 // A box to type a name into and a button that uses it, for steps learned with one name and repeated with another.
 const JAR=`
@@ -43,6 +43,15 @@ class Yard:Form{
   Controls.Add(new CheckBox{Text="Night mode",Checked=true,Location=new Point(260,90),Width=160});Controls.Add(list);Controls.Add(token);Controls.Add(tray);Controls.Add(state);
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();keybd_event(0x1B,0,0,UIntPtr.Zero);keybd_event(0x1B,0,2,UIntPtr.Zero);list.Focus();};}
 }`;
+// Empty boxes to be filled from what was copied, one of them filled in already (CAT-A591).
+const SIGNUP=`
+class Signup:Form{
+ [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr h);[DllImport("user32.dll")]static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
+ public Signup(string log){Text="Signup check";ClientSize=new Size(420,240);StartPosition=FormStartPosition.CenterScreen;int y=20;
+  foreach(var name in new[]{"First name","Surname","Email address","Company","City"}){var n=name;var box=new TextBox{Location=new Point(140,y),Width=250,AccessibleName=n,Text=n=="City"?"Athens":""};
+   Controls.Add(new Label{Text=n,Location=new Point(20,y+3),AutoSize=true});Controls.Add(box);box.TextChanged+=(s,e)=>File.AppendAllText(log,n+"="+box.Text+"\\n");y+=40;}
+  Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();keybd_event(0x1B,0,0,UIntPtr.Zero);keybd_event(0x1B,0,2,UIntPtr.Zero);};}
+}`;
 // A window that only paints its words, like a game: Windows knows no button in it.
 const DRAWN=`
 class Drawn:Form{
@@ -57,7 +66,7 @@ class Drawn:Form{
 }`;
 async function run({assert,report,db,command,last,front,swapFree,lookError,clearSettings,pointing,press,swapLocal,listen,pause,planned,tap}){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'desk-check-')),exe=path.join(dir,'DeskCheck.exe'),log=path.join(dir,'log.txt'),source=path.join(dir,'desk.cs');
-  fs.writeFileSync(source,SOURCE+JAR+YARD+DRAWN);fs.writeFileSync(log,'');let child=null,restore=()=>{};
+  fs.writeFileSync(source,SOURCE+JAR+YARD+DRAWN+SIGNUP);fs.writeFileSync(log,'');let child=null,restore=()=>{};
   const did=()=>fs.readFileSync(log,'utf8').trim().split('\n').filter(Boolean).join(', ');
   const say=async(text,how)=>{try{await command(text,how);}catch(error){return 'ERROR '+error.message;}return last();};
   // The installed app can lose the front for a moment after a click: wait for the test window, and ask for it if it stays away, as a person would.
@@ -183,6 +192,13 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
     // A learned task stays on the PC, so it may still run; a new one is neither sent nor pressed.
     await say('Turn on line wrapping in this window');const settled=did();await say('On my screen, make these lines wrap for me');
     assert('“Turn off cloud actions” really stops them (CAT-A501) · '+off.slice(0,60),/are off/.test(off)&&sent.length===count&&did()===settled);
+    // Copied details fill a form, with no AI and nothing sent (CAT-A591).
+    const {clipboard}=require('electron'),was=await clipboard.readText();
+    try{
+      child.kill();await wait(300);child=spawn(exe,[log,'signup'],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Signup check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
+      await clipboard.writeText('Maria Papadopoulos\nAcme Trading Ltd\nmaria@acme.example');const n=sent.length,filled=await say('Fill this form from what I copied');
+      assert('Copied details fill a real form, each box read back, with nothing sent (CAT-A591) · '+filled.replace(/\s+/g,' ').slice(0,220)+' · '+did().slice(-120),/^Filled 4 boxes/.test(filled)&&/Email address=maria@acme\.example/.test(did())&&!/City=/.test(did())&&sent.length===n);
+    }finally{await clipboard.writeText(String(was||''));}
     // The same on an app Talby didn't build: Windows' own Notepad and its View menu (CAT-A519).
     const note=spawn('notepad.exe',[],{stdio:'ignore'});
     try{
