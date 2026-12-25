@@ -43,3 +43,11 @@ test('a fill-in task whose blank follows “called” is shared, and works on an
   assert.strictEqual(moves.recall([accept(recipe).entry],'create a new folder named Work','explorer').moves[1].text,'Work');
   assert.strictEqual(shareable({...entry,key:moves.keyOf('make a folder for Anna called Holiday','explorer')}),null);
 });
+
+test('a question the request already answers is not asked back',()=>{
+  const {answeredAlready}=require('../src/core/cloud-actions.cjs');
+  assert.ok(answeredAlready('Which theme do you want to use, dark or light?','Switch to dark mode'));
+  assert.ok(answeredAlready('What do you want to do in Spotify?','my eyes are hurting make this darker'));
+  for(const [q,goal] of [['Which theme do you want, dark or light?','change the theme'],['Which item would you like to rename to "Summer"?','rename this to Summer'],['Send it to Anna or Ben?','send it to Anna and Ben']])
+    assert.ok(!answeredAlready(q,goal),q);
+});
