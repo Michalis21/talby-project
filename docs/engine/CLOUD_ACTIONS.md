@@ -149,4 +149,4 @@ The second hard test scored 33/48. Several misses were questions such as "Which 
 
 ## CAT-A546: it sees the state, not only the names
 
-The helper reads a window's controls in one cached UI Automation call and marks each as on, off, selected or focused. The planner is told not to press what is already as wanted.
+The rebuilt Windows helper reads a window's controls in one cached UI Automation call and marks each as on, off, selected or focused. The planner is told not to press what is already as wanted.
