@@ -6,3 +6,10 @@ test('the planner is told how the thing in front works (CAT-A594)',()=>{
   assert.match(guideFor(window),/arrow keys/);assert.match(guideFor({title:'Book1 - Excel',app:'EXCEL'}),/formula/);assert.equal(guideFor({title:'Desk check',app:'desk'}),'');
   assert.match(ca.buildMessages('play it',{window,items:[]},[],true)[1].content,/How this works: 2048/);
 });
+test('a task is taken to its place first (CAT-A598)',()=>{
+  const at={title:'Desktop',app:'explorer'};
+  for(const [goal,place] of [['play chess','lichess.org'],['draw a cat','Paint'],['like the first video on YouTube','youtube'],['add my song on spotify','spotify']])assert.equal(ca.placeFor(goal,at),place,goal);
+  for(const goal of ['turn on word wrap','rename the chess folder','search for chess openings'])assert.equal(ca.placeFor(goal,at),null,goal);
+  assert.equal(ca.placeFor('play chess',{title:'Play Chess - lichess.org',app:'chrome'}),null);
+  assert.match(guideFor({title:'lichess.org',app:'chrome'}),/never against people/);
+});

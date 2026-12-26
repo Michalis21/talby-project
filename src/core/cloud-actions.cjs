@@ -208,6 +208,13 @@ const instruction=(step,item)=>step.do==='drag'?`drag “${labelOf(item)||'it'}�
 const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return reject(new Error('Task cancelled.'));const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);resolve();},ms);function stop(){clearTimeout(t);reject(new Error('Task cancelled.'));}signal?.addEventListener('abort',stop,{once:true});});
 
 // deps: look() → {window,items} | {window:null,items:[]}; words(window) → visible text, read and used on this PC only;
+// Get there first (CAT-A598): a task that names its place, or can only happen in one, is taken there before anything else.
+// [what the request says, what to open, how the window in front shows it is already there]
+const PLAYS=(word,site)=>[new RegExp(`\\b(?:play|start|solve)\\b.*\\b${word}\\b`,'i'),site,new RegExp(`\\b${word}\\b`,'i')];
+const PLACES=[PLAYS('chess','lichess.org'),PLAYS('2048','play2048.co'),PLAYS('wordle','nytimes.com/games/wordle'),PLAYS('minesweeper','minesweeper.online'),PLAYS('sudoku','sudoku.com'),PLAYS('solitaire','solitr.com'),
+  [/^(?:please )?draw\b/i,'Paint',/paint|photoshop|gimp|figma|canva|whiteboard/i],
+  ...['youtube','spotify','netflix','gmail','whatsapp','discord','notepad','paint','calculator','excel','powerpoint'].map(name=>[new RegExp(`\\b(?:on|in) (?:the )?${name}\\b`,'i'),name,new RegExp(name,'i')])];
+const placeFor=(goal,window)=>{const at=`${window?.title||''} ${window?.app||''}`,found=PLACES.find(([says])=>says.test(goal));return found&&!found[2].test(at)?found[1]:null;};
 // Cookie banners are turned down, never accepted, before a task starts (CAT-A592). Only wordings no other button uses.
 const TURN_DOWN=/^(?:reject all(?: cookies| optional cookies)?|decline all(?: cookies)?|refuse all(?: cookies)?|deny all cookies|(?:use )?(?:only )?(?:strictly )?(?:necessary|essential) cookies(?: only)?|continue without accepting)$/i;
 const banner=items=>items.find(i=>/^(?:Button|Hyperlink)$/.test(i.kind)&&TURN_DOWN.test(String(i.name).trim())&&/cookie|reject|decline|refuse|accepting/i.test(i.name));
@@ -226,6 +233,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const no=banner(screen.items);
     if(no){try{await click(no,screen.window.handle,'click');run.cleared=true;await wait(settle*2,signal);screen=await look();}catch(error){if(signal?.aborted)throw error;}}
   }
+  const place=!resume&&!show&&!local&&!known&&!maybe&&placeFor(goal,screen.window);
+  if(place){say(`Going to ${place}…`);if(await open(place)!==false){await wait(settle*8,signal);screen=await look();}}
   const end=(state,message,more={})=>({state,message:run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
   // Your turn, then mine (CAT-A586): stuck partway, it waits for the person's one step, sees the screen change and finishes.
   const takeTurns=async()=>{
@@ -533,4 +542,4 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press|freeze|block|report|snooze|react|raise|lower|blur|skip|empty|collapse|unfold|expand|lock|unlock|group|ungroup|resolve|invite)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open|share|crop|resize|rotate|increase|decrease|apply)\b.*\b(?:the|my)\b/.test(s)?text.trim():null;
 }
 const namesApp=text=>IN_APP.test(fold(text));
-module.exports={banner,fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};
+module.exports={placeFor,banner,fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};

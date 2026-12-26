@@ -289,3 +289,7 @@ The planner is told the rules of the game or app in front (2048, chess, mineswee
 ## Waiting only as long as needed (CAT-A595)
 
 After opening an app, or when something is loading, the next step starts as soon as the screen has changed and held still, instead of after a fixed pause.
+
+## Get there first (CAT-A598)
+
+A task that names an app or site, or can only happen in one (a game, a drawing), is taken there before the first step. Games are played against a computer only.
