@@ -21,6 +21,9 @@ function shortcutsFor(window){
   for(const set of SETS)if(set.app.test(app)&&(!set.title||set.title.test(title))){for(const [combo,what] of Object.entries(set.keys))if(!out.has(combo))out.set(combo,what);if(!set.title)break;}
   return [...out];
 }
-const shortcutLine=window=>shortcutsFor(window).map(([combo,what])=>`${combo} ${what}`).join('; ');
+// The planner hears only of the ones the request is about: a long list sent it hunting by keyboard.
+const SMALL=new Set(['the','new','and','one','for','this','closed','page']);
+const about=(what,goal)=>what.split(' ').some(w=>w.length>2&&!SMALL.has(w)&&new RegExp(`\\b${w}`,'i').test(goal));
+const shortcutLine=(window,goal)=>shortcutsFor(window).filter(([,what])=>goal===undefined||about(what,String(goal))).map(([combo,what])=>`${combo} ${what}`).join('; ');
 const said=combo=>combo.split('+').map(p=>p.length===1?p.toUpperCase():p[0].toUpperCase()+p.slice(1)).join('+');
 module.exports={shortcutsFor,shortcutLine,said,SETS};
