@@ -522,6 +522,10 @@ const PLAY=/^(?:please |can you |could you )*(?:play (?:this|the|my) (?:game|boa
 // “Show me how to …”: the same plan, but the person does each step. It must say it is about what is in front of them.
 const SHOW=/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?(?:(?:show me where to|teach me where to)\s+(.+?)(?:\s+(?:here|in this (?:app|window|program)|on this (?:page|screen|window)))?|(?:show me how to|teach me how to|teach me to|walk me through how to|guide me through how to)\s+(.+?)\s+(?:here|in this (?:app|window|program)|on this (?:page|screen|window)))\s*[.!?]*\s*$/i;
 const parseShow=text=>{const m=typeof text==='string'&&text.length<=200&&SHOW.exec(text);return m?(m[1]||m[2]).trim():null;};
+// Several things in one breath (CAT-A602): “make …, send it to …, and arrange …” is a task, not a question.
+const DOES='(?:send|email|share|schedule|arrange|book|set up|post|save|print|add|upload|attach|invite)';
+const CHAINED=new RegExp(`^(?:(?:hey |ok |okay )?(?:talby|tabby|tolby)[,!]? )?(?:please |can you |could you )*(?:make|write|create|draft|find|get|take|download|prepare|summari[sz]e|copy)\\b.*(?:\\band\\b|\\bthen\\b|,) (?:then )?${DOES}\\b`,'i');
+const chained=text=>CHAINED.test(String(text).replace(/\s+/g,' ').trim());
 // Any game by name (CAT-A601), said the way only a game is: “play until the end X”, “play a game of X”, “play X until you win”.
 const ANY_GAME=/^(?:please |can you |could you )*(?:play (?:till|until) (?:the )?(?:end|you win) (?:of )?(.{2,40})|play (?:a game of|the game) (.{2,40}?)(?: (?:till|until) the end)?|play (.{2,40}?) (?:till|until) (?:you win|you lose|i win|the game (?:ends|is over)))[.!]?$/;
 const bare=text=>fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
@@ -534,6 +538,7 @@ const WISH=/^(?:(?:hey|ok|okay|so|now) )*(?:i (?:wanna|gotta) |i (?:want|need|wo
 const ON_SCREEN=/^(?:(?:who|what|when|where|which|how much|how many|how long)\b.{0,60}\bthis (?:e-?mail|message|invoice|receipt|order|booking|window|chat)\b.{0,40}|translate (?:this|the) (?:page|website|site)(?: (?:in|to|into) \w+)?)[?.!]*$/;
 function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={}){
   if(typeof text==='string'&&text.length<=120&&intent&&['ai','blocked','clarify'].includes(intent.type)&&isGame(text))return text.trim();
+  if(typeof text==='string'&&text.length<=400&&intent&&['ai','blocked','clarify'].includes(intent.type)&&chained(text))return text.trim();
   // “Show me how to … here” is otherwise a search for one control of that name, which a whole task never is.
   const shown=intent&&(['ai','blocked'].includes(intent.type)||intent.type==='numbers'&&intent.op==='find')?parseShow(text):null;if(shown)return shown;
   if(typeof text!=='string'||text.length>300||/[\r\n]/.test(text)||!intent||!['ai','blocked'].includes(intent.type)&&!(smart&&intent.type==='clarify'&&/^(?:please )?rename this (?:folder|file) to \S/i.test(text.trim())))return null;

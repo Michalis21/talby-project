@@ -32,3 +32,9 @@ test('a game by any name is recognised and searched for (CAT-A601)',()=>{
   assert.equal(ca.placeFor('play until the end krillion',{title:'Krillion',app:'chrome'}),null);
   assert.equal(ca.isGame('play some ambient music'),false);
 });
+
+test('a request with several steps is a task, not a question (CAT-A602)',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs'),goal=t=>ca.cloudGoal(t,interpretRequest(t,{messages:[]}),{smart:true});
+  assert.ok(goal('Hey tabby make a brief about ai and send it to my boss and arrange a meeting at 5 with my boss again'));
+  assert.equal(goal('make me laugh and tell me about ai'),null);
+});
