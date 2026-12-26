@@ -325,3 +325,11 @@ When models race, a reply that cannot be carried out no longer wins just by arri
 ## Whole menus are mapped (CAT-A672)
 
 When a cloud task opens a menu, every item in it is remembered, not only the one pressed. The planner is told the whole way to what was asked, so it can plan several presses at once. Names that look like files, addresses or accounts are left out. They reach the shared library only when every word is an everyday app word (CAT-A673), so contacts, file titles and account names never leave the PC.
+
+## Three reports, any wording (CAT-A675)
+
+A shared task unlocks after three PCs report the same app and steps, even if each said it differently. This applies when every word is everyday; otherwise the exact words must match.
+
+## The AI has the last word (CAT-A676)
+
+With a free AI connected, Talby asks it before showing a canned question or refusal. If it says this is not a task, the usual reply follows.

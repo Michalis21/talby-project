@@ -52,3 +52,11 @@ test('menu names reach the shared library only when they are app words (CAT-A673
   for(const mine of ['Maria Jones','Budget 2026 final','report.docx','john@x.com','Acme invoices','Mum','Holiday in Crete','mike','Sign out Maria'])assert.equal(edge(mine),null,mine);
   assert.deepEqual(Object.keys(edge('Zoom in')).sort(),['app','from','fromKind','map','to','toKind','v']);
 });
+test('three PCs count even when each worded the task differently (CAT-A675)',()=>{
+  const shared=require('../src/core/shared-moves.cjs');
+  const recipe=goal=>({v:1,app:'reader',goal,expect:'night mode',moves:[{do:'click',name:'View',kind:'Button'},{do:'click',name:'Night mode',kind:'MenuItem'}]});
+  const sent=['turn on night mode','make the screen darker','set night mode'].map((goal,i)=>shared.seal(recipe(goal),'device-number-'+i+'-xxxxxxxx'));
+  assert.equal(new Set(sent.map(p=>p.tag)).size,1);assert.deepEqual(shared.openAll(sent.slice(0,2)),[]);
+  assert.deepEqual(shared.openAll(sent).map(r=>r.goal).sort(),['make the screen darker','set night mode','turn on night mode']);
+  const own=['turn on zorblat mode','turn on quux mode'].map((goal,i)=>shared.seal(recipe(goal),'device-other-'+i+'-xxxxxxxx'));assert.notEqual(own[0]?.tag,own[1]?.tag);
+});
