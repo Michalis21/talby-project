@@ -13,3 +13,12 @@ test('a named step still waits for a yes when it can’t be undone (CAT-A664)',a
     ask:async()=>JSON.stringify({steps:[{do:'click',n:1},{do:'click',name:'Delete'}],finished:true,expect:'',say:''})});
   assert.equal(out.state,'approval');assert.equal(at,1);
 });
+test('a taught task runs once for every copied line (CAT-A668)',()=>{
+  const moves=require('../src/core/learned-moves.cjs');
+  const list=moves.learn([],{goal:'open the file of Maria',result:{state:'done',expect:'Maria',run:{app:'crm',moves:[{do:'click',name:'Search',kind:'Edit'},{do:'type',text:'Maria'}],requests:1}}});
+  assert.equal(moves.wantsCopied('Now do that for everything I copied'),true);assert.equal(moves.wantsCopied('do that again'),false);
+  const names=Array.from({length:20},(_,i)=>'Name '+i).join('\n')+'\n';
+  const steps=moves.again(list,'do the same for every line I copied',Date.now(),names);
+  assert.equal(steps?.length,20);assert.equal(steps[3].goal,'open the file of Name 3');
+  assert.equal(moves.again(list,'do the same for Ana and Bo').length,2);
+});

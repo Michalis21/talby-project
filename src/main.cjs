@@ -865,8 +865,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       {const rows=require('./core/row-entry.cjs').parse(text);
         if(rows==='start'||rows==='go'&&rowsWaiting&&Date.now()-rowsWaiting.at<300000){takenAs='';const reply=await runRows(rows==='go',{signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}}
       if(require('./core/blind-fill.cjs').parse(text)){const reply=await runBlindFill({signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
-      const taskLib=require('./core/learned-moves.cjs'),steps=taskLib.again(db.settings.learnedMoves,text)||taskLib.chain(db.settings.learnedMoves,text);
-      if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
+      const taskLib=require('./core/learned-moves.cjs'),steps=taskLib.again(db.settings.learnedMoves,text,Date.now(),taskLib.wantsCopied(text)&&!privateActive()?await clip.readText():'')||taskLib.chain(db.settings.learnedMoves,text);
+      if(!steps&&taskLib.wantsCopied(text))return complete('Do it once for one of them first (I learn it), copy the list, then say this again. I take up to 100 lines, the first column of each.','window');
+      if(steps){takenAs='';const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       // Two things on two halves of the screen needs no AI (CAT-A552).
       const sides=require('./core/side-by-side.cjs'),pair=sides.parse(text);
       if(pair&&['ai','clarify','blocked'].includes(intent.type)&&permissions.policies.search!=='blocked'){runtime.set('executing','Putting them side by side…');
@@ -3302,11 +3303,12 @@ async function runChain(steps,{signal,scope,taskId,source}){
   const done=[];
   for(const mine of steps){
     signal.throwIfAborted();
+    if(steps.length>8)runtime.set('executing',`${done.length+1} of ${steps.length}: ${mine.alias}`);
     const reply=await cloudAction(mine.goal,{text:mine.said,wentAhead:false,again:false,signal,scope,taskId,source,mine});
-    if(reply?.evidence?.state!=='verified')return {used:done.length?'pc':null,message:`${done.length?`Done: ${done.join(', ')}. `:''}“${mine.alias}” stopped here, so I did nothing after it.\n\n${reply?.message||'I couldn’t run it from here.'}`,evidence:{state:done.length?'handoff':'unchanged',method:'uia-read'}};
+    if(reply?.evidence?.state!=='verified')return {used:done.length?'pc':null,message:`${done.length?(done.length>8?`Done: ${done.length} of ${steps.length}. `:`Done: ${done.join(', ')}. `):''}“${mine.alias}” stopped here, so I did nothing after it.\n\n${reply?.message||'I couldn’t run it from here.'}`,evidence:{state:done.length?'handoff':'unchanged',method:'uia-read'}};
     done.push(`“${mine.alias}”`);
   }
-  return {used:'pc',message:`Done: ${done.join(', then ')}. I checked each one on the screen.`,evidence:{state:'verified',method:'uia-read-back'}};
+  return {used:'pc',message:done.length>8?`Done all ${done.length}. I checked each one on the screen.`:`Done: ${done.join(', then ')}. I checked each one on the screen.`,evidence:{state:'verified',method:'uia-read-back'}};
 }
 // The step where a learned task last stopped, so it can be put right by showing it once (CAT-A526).
 let stuckStep=null,lastTask=null;

@@ -309,3 +309,7 @@ Asked to play a person online, Talby opens the game and starts the match, then h
 ## Detailed tasks (CAT-A667)
 
 A request that names its app (“In Gmail, …”), says where to stop, or runs to several sentences is worked out on the screen. It is not refused or cut down to one command. Checked with the 121 sample requests published for Skydive (promptslove.com): routing only, not execution.
+
+## Once for the whole list (CAT-A668)
+
+Do a task once, copy a list, say “do that for everything I copied”. Talby repeats the learned task for each line (up to 100), with no AI, checks each one, and stops at the first that fails or needs a yes.
