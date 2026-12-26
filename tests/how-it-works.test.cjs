@@ -25,3 +25,10 @@ test('a switch in front is flipped with no AI and read back (CAT-A600)',async()=
   assert.match(ca.report(result),/“Word wrap” is now on/);
   assert.equal(ca.switchAsked('turn off the firewall',[{name:'Firewall',state:'on'}]),null);
 });
+
+test('a game by any name is recognised and searched for (CAT-A601)',()=>{
+  assert.equal(ca.isGame('Hey talby play until the end krillion'),true);
+  assert.equal(ca.placeFor('play until the end krillion',{title:'Desktop',app:'explorer'}),'search:play krillion game online');
+  assert.equal(ca.placeFor('play until the end krillion',{title:'Krillion',app:'chrome'}),null);
+  assert.equal(ca.isGame('play some ambient music'),false);
+});

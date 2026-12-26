@@ -214,7 +214,8 @@ const PLAYS=(word,site)=>[new RegExp(`\\b(?:play|start|solve)\\b.*\\b${word}\\b`
 const PLACES=[PLAYS('chess','lichess.org'),PLAYS('2048','play2048.co'),PLAYS('wordle','nytimes.com/games/wordle'),PLAYS('minesweeper','minesweeper.online'),PLAYS('sudoku','sudoku.com'),PLAYS('solitaire','solitr.com'),
   [/^(?:please )?draw\b/i,'Paint',/paint|photoshop|gimp|figma|canva|whiteboard/i],
   ...['youtube','spotify','netflix','gmail','whatsapp','discord','notepad','paint','calculator','excel','powerpoint'].map(name=>[new RegExp(`\\b(?:on|in) (?:the )?${name}\\b`,'i'),name,new RegExp(name,'i')])];
-const placeFor=(goal,window)=>{const at=`${window?.title||''} ${window?.app||''}`,found=PLACES.find(([says])=>says.test(goal));return found&&!found[2].test(at)?found[1]:null;};
+const placeFor=(goal,window)=>{const at=`${window?.title||''} ${window?.app||''}`,found=PLACES.find(([says])=>says.test(goal));if(found)return found[2].test(at)?null:found[1];
+  const name=gameNamed(goal);return name&&!fold(at).includes(name)?`search:play ${name} game online`:null;};
 const circling=(run,name,where='')=>{if(!OPENER.test(String(name).trim()))return false;const key=`${fold(name)}|${where}`,seen=run.opened||(run.opened={});seen[key]=(seen[key]||0)+1;return seen[key]>2;};
 const GUARDED=/firewall|antivirus|defender|security|protection|password|two.?factor|2fa|encrypt|location|camera|microphone/i;
 function switchAsked(goal,items){
@@ -521,7 +522,11 @@ const PLAY=/^(?:please |can you |could you )*(?:play (?:this|the|my) (?:game|boa
 // “Show me how to …”: the same plan, but the person does each step. It must say it is about what is in front of them.
 const SHOW=/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?(?:(?:show me where to|teach me where to)\s+(.+?)(?:\s+(?:here|in this (?:app|window|program)|on this (?:page|screen|window)))?|(?:show me how to|teach me how to|teach me to|walk me through how to|guide me through how to)\s+(.+?)\s+(?:here|in this (?:app|window|program)|on this (?:page|screen|window)))\s*[.!?]*\s*$/i;
 const parseShow=text=>{const m=typeof text==='string'&&text.length<=200&&SHOW.exec(text);return m?(m[1]||m[2]).trim():null;};
-const isGame=text=>PLAY.test(fold(text).replace(/^(?:hey |ok |okay )?talby /,''));
+// Any game by name (CAT-A601), said the way only a game is: “play until the end X”, “play a game of X”, “play X until you win”.
+const ANY_GAME=/^(?:please |can you |could you )*(?:play (?:till|until) (?:the )?(?:end|you win) (?:of )?(.{2,40})|play (?:a game of|the game) (.{2,40}?)(?: (?:till|until) the end)?|play (.{2,40}?) (?:till|until) (?:you win|you lose|i win|the game (?:ends|is over)))[.!]?$/;
+const bare=text=>fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
+const gameNamed=text=>{const m=ANY_GAME.exec(bare(text)),name=(m?.[1]||m?.[2]||m?.[3]||'').trim();return /^(?:this|that|it|the game|my game)$/.test(name)?'':name;};
+const isGame=text=>PLAY.test(bare(text))||ANY_GAME.test(bare(text));
 const REFUSED_REASONS=new Set(['unsupported-action','incomplete-workflow','integration-unavailable']);
 // Returns the goal in the person's own words, or null when this should be answered, or done, the usual way.
 // With a capable model (smart), an order in any wording is worked out, not only the ones Talby's own words recognise (CAT-A534).
