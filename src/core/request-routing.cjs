@@ -339,7 +339,16 @@ function everyday(text){
   if(m)return {type:'search',site:'youtube',query:`${m[1]||m[2]} music`};
   return null;
 }
+// A looser way of saying a command Talby already knows (CAT-A597): it is read as that command.
+const SAID_AS=[
+  [/^(?:let me see|show me|get me to) (?:the |my )?desktop$/i,'show desktop'],
+  [/^open (?:the (?:thing|app|one)|whatever) i (?:use|listen) (?:for|to) (?:my )?music(?: with)?$/i,'open Spotify'],
+  [/^(?:my |the )?(?:screen|text|everything)(?: on (?:my|the) screen)? is (?:way )?too small(?: to (?:read|see))?$/i,'open display settings'],
+  [/^shut (?:everything|it all) down(?: for (?:the night|tonight|today))?$/i,'shut down the computer'],
+];
+const saidAs=text=>SAID_AS.find(([re])=>re.test(String(text).replace(/\s+/g,' ').trim().replace(/[.!?]+$/,'')))?.[1]||null;
 function interpretRequest(text,options={}){
+  if(typeof text==='string'&&!options.preparedPlan&&text.length<=120){const known=saidAs(text);if(known)text=known;}
   if(typeof text==='string'&&!options.preparedPlan&&text.length<=120){const plain=everyday(text);if(plain)return plain;}
   if(typeof text==='string'&&!options.preparedPlan)text=text.replace(LEAD_PAUSE,'$1');
   const got=interpretWords(text,options);
