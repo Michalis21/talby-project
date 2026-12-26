@@ -13,3 +13,8 @@ test('a task is taken to its place first (CAT-A598)',()=>{
   assert.equal(ca.placeFor('play chess',{title:'Play Chess - lichess.org',app:'chrome'}),null);
   assert.match(guideFor({title:'lichess.org',app:'chrome'}),/never against people/);
 });
+
+test('the same menu is not pressed a third time, but a number key is (CAT-A599)',()=>{
+  const run={};assert.deepEqual([1,2,3].map(()=>ca.circling(run,'User settings')),[false,false,true]);
+  assert.deepEqual([1,2,3].map(()=>ca.circling(run,'One')),[false,false,false]);
+});

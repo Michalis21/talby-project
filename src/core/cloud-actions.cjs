@@ -215,6 +215,7 @@ const PLACES=[PLAYS('chess','lichess.org'),PLAYS('2048','play2048.co'),PLAYS('wo
   [/^(?:please )?draw\b/i,'Paint',/paint|photoshop|gimp|figma|canva|whiteboard/i],
   ...['youtube','spotify','netflix','gmail','whatsapp','discord','notepad','paint','calculator','excel','powerpoint'].map(name=>[new RegExp(`\\b(?:on|in) (?:the )?${name}\\b`,'i'),name,new RegExp(name,'i')])];
 const placeFor=(goal,window)=>{const at=`${window?.title||''} ${window?.app||''}`,found=PLACES.find(([says])=>says.test(goal));return found&&!found[2].test(at)?found[1]:null;};
+const circling=(run,name)=>{if(!OPENER.test(String(name).trim()))return false;const key=fold(name),seen=run.opened||(run.opened={});seen[key]=(seen[key]||0)+1;return seen[key]>2;};
 // Cookie banners are turned down, never accepted, before a task starts (CAT-A592). Only wordings no other button uses.
 const TURN_DOWN=/^(?:reject all(?: cookies| optional cookies)?|decline all(?: cookies)?|refuse all(?: cookies)?|deny all cookies|(?:use )?(?:only )?(?:strictly )?(?:necessary|essential) cookies(?: only)?|continue without accepting)$/i;
 const banner=items=>items.find(i=>/^(?:Button|Hyperlink)$/.test(i.kind)&&TURN_DOWN.test(String(i.name).trim())&&/cookie|reject|decline|refuse|accepting/i.test(i.name));
@@ -249,6 +250,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const print=s=>`${s.window?.title||''}|${s.window?.app||''}|${s.items.map(i=>i.name).join('|')}`;
   const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
   const perform=async step=>{
+    // A menu opened twice and left both times isn't the way (CAT-A599): pressing it a third time is going in circles.
+    if(!game&&!show&&!step.learned&&step.do==='click'&&circling(run,step.want.name)){run.done.push(`(“${step.want.name}” was already pressed twice. Do not press it again: use what it showed, another control, a search box or another way.)`);return {lost:true};}
     signal?.throwIfAborted?.();
     // One go-ahead is for one step, whatever happens to it.
     const yes=allowed;allowed=null;
@@ -542,4 +545,4 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press|freeze|block|report|snooze|react|raise|lower|blur|skip|empty|collapse|unfold|expand|lock|unlock|group|ungroup|resolve|invite)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open|share|crop|resize|rotate|increase|decrease|apply)\b.*\b(?:the|my)\b/.test(s)?text.trim():null;
 }
 const namesApp=text=>IN_APP.test(fold(text));
-module.exports={placeFor,banner,fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};
+module.exports={circling,placeFor,banner,fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};
