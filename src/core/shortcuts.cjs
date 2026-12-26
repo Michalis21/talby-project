@@ -10,7 +10,7 @@ const SETS=[
   {app:/excel/i,keys:{'ctrl+s':'save','f2':'edit the cell','ctrl+shift+l':'filter','ctrl+home':'first cell','ctrl+f':'find','ctrl+z':'undo','ctrl+p':'print'}},
   {app:/notepad|code|sublime|wordpad/i,keys:{'ctrl+s':'save','ctrl+f':'find','ctrl+h':'replace','ctrl+z':'undo','ctrl+y':'redo','ctrl+a':'select all','ctrl+p':'print','ctrl+plus':'zoom in','ctrl+minus':'zoom out'}},
   {app:/spotify/i,keys:{space:'play or pause','ctrl+right':'next song','ctrl+left':'previous song','ctrl+l':'search','ctrl+up':'louder','ctrl+down':'quieter'}},
-  {app:/discord|slack/i,keys:{'ctrl+k':'jump to a chat or channel','ctrl+f':'search'}},
+  {app:/discord|slack/i,keys:{'ctrl+k':'jump to a chat or channel'}},
   {app:/teams/i,keys:{'ctrl+e':'search'}},
   {app:/outlook|olk/i,keys:{'ctrl+n':'new email','ctrl+r':'reply','ctrl+e':'search'}},
 ];
@@ -21,6 +21,9 @@ function shortcutsFor(window){
   for(const set of SETS)if(set.app.test(app)&&(!set.title||set.title.test(title))){for(const [combo,what] of Object.entries(set.keys))if(!out.has(combo))out.set(combo,what);if(!set.title)break;}
   return [...out];
 }
-const shortcutLine=window=>shortcutsFor(window).map(([combo,what])=>`${combo} ${what}`).join('; ');
+// The planner hears only of the ones the request is about: a long list sent it hunting by keyboard.
+const SMALL=new Set(['the','new','and','one','for','this','closed','page']);
+const about=(what,goal)=>what.split(' ').some(w=>w.length>2&&!SMALL.has(w)&&new RegExp(`\\b${w}`,'i').test(goal));
+const shortcutLine=(window,goal)=>shortcutsFor(window).filter(([,what])=>goal===undefined||about(what,String(goal))).map(([combo,what])=>`${combo} ${what}`).join('; ');
 const said=combo=>combo.split('+').map(p=>p.length===1?p.toUpperCase():p[0].toUpperCase()+p.slice(1)).join('+');
 module.exports={shortcutsFor,shortcutLine,said,SETS};
