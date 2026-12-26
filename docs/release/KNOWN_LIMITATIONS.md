@@ -2,7 +2,7 @@
 
 - "Hey Talby" is a beta setting and is off by default. It can miss in noisy rooms. Use the shortcut or the microphone button.
 - The first voice request after starting Talby can take up to a minute while the speech model loads.
-- Cloud AI (Claude, ChatGPT, Gemini models) is not available yet. On-device AI answers short questions after a 2.5 GB download.
+- On-device AI answers short questions after a 2.5 GB download. Free cloud answers and cloud actions are optional and use your own free account.
 - Calendar and email are not connected yet.
 - Browser research (comparing pages, cited reports) is not available yet.
 - Talby works on Windows only. It has been tested on one Windows 11 PC with an NVIDIA GPU.
@@ -50,3 +50,9 @@
 - **Cloud builds aren't signed.** The installer the cloud builds is the same kind as the PC build, but Windows SmartScreen warns about it until a code-signing certificate exists (B-4).
 - **Voice runtime Python:** the bundled voice runtime uses CPython 3.12.10. That is the last 3.12 release with Windows installers, and newer 3.12 security fixes are source-only. Moving to 3.13 needs a review of the 3.12-specific WMI workaround in `audio/platform_support.py`.
 - **What the cloud can't prove:** real microphones and voices, your own apps (Spotify, Discord, Steam), graphics-card animation, high-DPI hardware and the tray menu click itself. Those stay in owner guide A-3 and A-4.
+
+## Metis (cloud actions)
+- It can be wrong or give up: the latest benchmark, on practice screens, is shown in the project report. Real apps and real accounts are not proven yet.
+- It asks before anything that buys, sends or deletes, and never types passwords or card details.
+- It plays games against the computer only, and does not use password, sign-in, bank or health windows.
+- Apps that do not name their buttons to Windows (many games) work only with the optional words or picture permissions.
