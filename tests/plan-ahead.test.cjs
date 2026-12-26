@@ -1,23 +1,15 @@
 'use strict';
-// CAT-A517: a screen task is planned while the person is still finishing.
 const test=require('node:test'),assert=require('node:assert/strict');
-const {PlanAhead,WASTED_MOST,REST}=require('../src/core/plan-ahead.cjs');
-const ask=text=>[{role:'system',content:'plan'},{role:'user',content:`Request: ${text}`}];
-const slow=signal=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new Error('stopped'))));
-
-test('the same request gets the early plan, once, whatever its punctuation',async()=>{
-  const ahead=new PlanAhead();assert.equal(ahead.start(ask('sort this column'),async()=>'plan'),true);
-  assert.equal(await ahead.take(ask('Sort this column.')),'plan');assert.equal(await ahead.take(ask('Sort this column.')),null);assert.equal(ahead.used,1);
+const ca=require('../src/core/cloud-actions.cjs');
+test('a whole multi-screen task is planned once and pressed by name (CAT-A604)',async()=>{
+  const screens=[['File'],['Save as','Delete'],['PDF'],['Done']];let at=0,asked=0;
+  const pressed=[],look=async()=>({window:{handle:1,app:'editor',title:'Editor '+at},items:screens[at].map((name,i)=>({ref:'r'+at+i,name,kind:'Button'}))});
+  const out=await ca.runCloudAction({goal:'export this as a PDF',look,words:async()=>'',click:async item=>{pressed.push(item.name);at++;},keys:async()=>{},open:async()=>true,settleMs:1,
+    ask:async()=>{asked++;return JSON.stringify({steps:[{do:'click',n:1},{do:'click',name:'Save as'},{do:'click',name:'PDF'}],finished:true,expect:'Done',say:''});}});
+  assert.deepEqual(pressed,['File','Save as','PDF']);assert.equal(asked,1);assert.equal(out.state,'done');
 });
-test('different words or screen stop the early plan before anything else is asked',async()=>{
-  const ahead=new PlanAhead();let stopped=false;
-  ahead.start(ask('sort this'),signal=>slow(signal).finally(()=>{stopped=true;}));await new Promise(r=>setImmediate(r));
-  assert.equal(await ahead.take(ask('sort this from Z to A')),null);assert.equal(stopped,true);
-});
-test('an old or failed plan is not used, and wrong guesses in a row make it rest',async()=>{
-  let now=0;const ahead=new PlanAhead({now:()=>now});
-  ahead.start(ask('a'),async()=>{throw new Error('busy');});assert.equal(await ahead.take(ask('a')),null);
-  ahead.start(ask('a'),async()=>'x');now=30000;assert.equal(await ahead.take(ask('a')),null);
-  for(let i=1;i<WASTED_MOST;i++){ahead.start(ask('a'),slow);await ahead.cancel();}
-  assert.equal(ahead.start(ask('a'),slow),false);now+=REST;assert.equal(ahead.ready(),true);
+test('a named step still waits for a yes when it can’t be undone (CAT-A604)',async()=>{
+  let at=0;const out=await ca.runCloudAction({goal:'remove the old draft',look:async()=>({window:{handle:1,app:'editor',title:'T'+at},items:[{ref:'a'+at,name:at?'Delete':'Draft',kind:'Button'}]}),words:async()=>'',click:async()=>{at++;},keys:async()=>{},open:async()=>true,settleMs:1,
+    ask:async()=>JSON.stringify({steps:[{do:'click',n:1},{do:'click',name:'Delete'}],finished:true,expect:'',say:''})});
+  assert.equal(out.state,'approval');assert.equal(at,1);
 });

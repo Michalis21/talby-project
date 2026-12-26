@@ -48,10 +48,10 @@ Steps, at most ${LIMITS.batch}, run in order:
 {"do":"key","combo":"ctrl+s"} presses a key or shortcut (enter, tab, escape, arrows, page down, f1 to f12, ctrl/alt/shift + key); never a single letter unless it is in the shortcuts listed for this window. A shortcut written in a control’s name works too. Prefer a listed shortcut to hunting through menus
 {"do":"scroll","direction":"down"}
 {"do":"open","name":"Notepad"} opens an app or a well-known website
-Plan as many steps as you are sure of in one reply; requests are limited. When a step opens something whose controls you can't see yet, stop there and set "finished" to false.
+Plan as many steps as you are sure of in one reply; requests are limited. Plan the whole task in one reply. A control that will only appear after an earlier step (in a menu, a dialog or the next page) is named by its label instead of a number: {"do":"click","name":"Save as"} (also "double" and "right"). Talby waits for it and checks it is there; if it is not, you are shown the screen again. Only when you can't know what comes next, stop there and set "finished" to false.
 To get something off the screen, minimise it; close only when asked to close. To hide that something was looked up, remove it from history; a new private window hides nothing already done. Set "finished" to true when the request is complete after these steps. "expect" is then a short word or phrase that will be visible on the screen as proof, else "".
 What you need is often not in the list yet. It may be inside another control (Menu, More, View, Settings, Preferences, a profile button): press that one and you will be shown what is inside. It may be further down: scroll. Shortcuts work even when no control shows them (ctrl+plus zooms in, ctrl+f finds, ctrl+p prints).
-Never guess the number of a control that will only appear after a step.
+Never guess the number of a control that will only appear after a step: name it.
 If it can't be done here (the window is clearly the wrong kind of app), reply with no steps, "finished" false and the reason in "say". "say" is one short plain sentence for the person.
 People speak casually: act on what they want to end up with, not their exact words. “This” or “it” means what is open in the window now, so don't ask which one.
 If a step opened the wrong menu or panel, press escape and try a different one.
@@ -149,6 +149,8 @@ function parseReply(raw,count){
     if(s.do==='key'&&steps.length&&typeof s.combo==='string'&&/^[a-z0-9]$/i.test(s.combo.trim())){cut=true;break;}
     if(s.do==='drag'){if(![s.n,s.to].every(v=>Number.isInteger(v)&&v>=1&&v<=count)||s.n===s.to)return null;steps.push({do:'drag',n:s.n,to:s.to});}
     // A number past the list is a guess about the next screen: the steps before it still run (CAT-A573).
+    // A control on a screen not seen yet, named by its label (CAT-A604).
+    else if(onControl(s)&&s.do!=='drag'&&s.n===undefined){const name=clip(s.name,80);if(!name)return null;steps.push({do:s.do,name});}
     else if(onControl(s)){if(!Number.isInteger(s.n)||s.n<1||s.n>count){if(!steps.length||!Number.isInteger(s.n)||s.n<1)return null;cut=true;break;}steps.push({do:s.do,n:s.n});}
     else if(s.do==='search'){const text=typeof s.text==='string'?s.text.trim():'';if(!text||text.length>120||/[\x00-\x1f\x7f]/.test(text))return null;steps.push({do:'search',text});}
     else if(s.do==='wait')steps.push({do:'wait'});
@@ -178,6 +180,11 @@ function repairedControl(items,want){
   if(want.kind==='Words')return null;const name=plain(want.name,want.kind);if(!name)return null;
   const same=items.filter(i=>i.kind!=='Words'&&plain(i.name,i.kind)===name),kin=same.filter(i=>i.kind===want.kind);
   return kin.length===1?kin[0]:!kin.length&&same.length===1?same[0]:null;
+}
+// The control a plan named before it could be seen (CAT-A604): exactly one must answer to the label.
+function namedControl(items,name){
+  const real=items.filter(i=>i.kind!=='Words'),exact=real.filter(i=>fold(i.name)===fold(name));if(exact.length)return exact.length===1?exact[0]:null;
+  const same=real.filter(i=>plain(i.name,i.kind)===plain(name));return same.length===1?same[0]:null;
 }
 // Why a step must wait for the person, or null.
 function needsYes(step,item,{window,typed,tabbed,items=[]}){
@@ -274,7 +281,14 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do!=='open'&&step.do!=='search')screen=await (onControl(step)&&step.want.kind==='Words'?lookWithWords():look());
     const no=refusal(screen.window);if(no&&step.do!=='open'&&step.do!=='search')return {stop:end('refused',no)};
     if(!screen.window&&step.do!=='open'&&step.do!=='search')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
-    let item=null;if(onControl(step)){item=sameControl(screen.items,step.want);
+    let item=null;if(step.ahead){
+      item=namedControl(screen.items,step.want.name);
+      // It waits for the screen the plan expected, and no longer than that takes.
+      for(let spent=0;!item&&spent<settle*14;spent+=settle*2){await wait(settle*2,signal);screen=await look();if(!screen.window||refusal(screen.window))return {lost:true};item=namedControl(screen.items,step.want.name);}
+      if(!item){run.done.push(`(“${step.want.name}” did not appear.)`);return {lost:true};}
+      // The next named press is judged against this screen.
+      run.planned=namesOf(screen.items);
+    }else if(onControl(step)){item=sameControl(screen.items,step.want);
       // A window that is still drawing may not list it yet: one more look, then it counts as gone.
       if(!item){await wait(settle*2,signal);screen=await (step.want.kind==='Words'?lookWithWords():look());if(!screen.window||refusal(screen.window))return {lost:true};item=sameControl(screen.items,step.want);
         // Remembered steps may start inside a menu that is closed: the app map says what to open (CAT-A519).
@@ -443,7 +457,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
     const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last){if(await takeTurns()||another())continue;return end('stuck','I tried that and nothing changed, so I stopped.');}run.last=mark;
     run.planned=game?null:namesOf(items);run.acted=false;run.seen=[...new Set([...(run.seen||[]),...namesOf(items)])];
-    const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?{do:s.do,want:wanted(s.n)}:s);
+    const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?(s.n?{do:s.do,want:wanted(s.n)}:{do:s.do,want:{ref:null,name:s.name,kind:null},ahead:true}):s);
     run.finished=reply.finished;run.expect=reply.finished?reply.expect:'';
     const out=await drain();if(out)return out;
     if(run.finished){
