@@ -172,6 +172,8 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
       for(let i=0;i<60&&!over&&!pointing();i++)await wait(200);
       for(let i=0;i<5&&!over&&did()===before;i++){await press('Wrap lines').catch(()=>{});await wait(300);}await waiting;
       assert('With no free AI, “Show me how” is planned on this PC and nothing is sent (CAT-A508) · '+reply.replace(/\s+/g,' ').slice(0,120),/^That’s it, you did it/.test(reply)&&/Worked out on this PC/.test(reply)&&localAsks.length===1&&sent.length===cloudAsks);
+      // Speaking starts on its own clock, so the check waits for it rather than racing it.
+      for(let i=0;i<30&&!ear.said.some(t=>/Wrap lines/.test(t));i++)await wait(200);
       assert('With spoken replies on, the step to do is said aloud (CAT-A509) · '+ear.said.join(' | ').slice(0,100),ear.said.some(t=>/^Click “Wrap lines”\.$/.test(t)));
     }finally{ear.stop();noLocal();noCloud();}
     // The moves nothing above needs: scroll, drag, open an app and search (CAT-A543).
