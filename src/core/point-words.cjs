@@ -1,5 +1,5 @@
 'use strict';
-// "Define this word", "copy this paragraph", "translate this sentence" (CAT-A660): the mouse points, the voice asks. The words come from a
+// "Define this word", "copy this paragraph", "translate this sentence" (CAT-A600): the mouse points, the voice asks. The words come from a
 // picture of the window read on this PC, so it works in any app, needs no selecting and changes nothing there.
 const {joinRows}=require('./click-by-sight.cjs');
 const UNIT='(word|line|sentence|paragraph)';

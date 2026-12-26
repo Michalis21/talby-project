@@ -1,5 +1,5 @@
 'use strict';
-// "Select this paragraph", "select from budget to deadline", "select the words net total" (CAT-A661): no dragging, no steady hand.
+// "Select this paragraph", "select from budget to deadline", "select the words net total" (CAT-A601): no dragging, no steady hand.
 // The words are found in a picture of the window read on this PC. Talby then clicks before the first word and Shift-clicks after the
 // last: unlike a drag, that can never pick something up and drop it elsewhere. Where the app tells Windows what is selected, it is read back.
 const {findWords,fold}=require('./click-by-sight.cjs'),{wordsAt}=require('./point-words.cjs');
@@ -29,7 +29,7 @@ function parseSelectThen(text){
   if((m=s.match(/^make this (word|line|sentence|paragraph) (bold|italic|underlined)$|^(bold|underline) this (word|line|sentence|paragraph)$/)))return plan({type:'click',name:'the pointer',at:'pointer',how:'select',unit:m[1]||m[4]},(m[2]||m[3]).replace(/^underlined$/,'underline'));
   return null;
 }
-// "Change Tuesday to Wednesday", "replace this word with happy", "delete this sentence" (CAT-A662): the edit happens only after the app has
+// "Change Tuesday to Wednesday", "replace this word with happy", "delete this sentence" (CAT-A602): the edit happens only after the app has
 // confirmed that exactly those words are selected, in a place that can be edited. Settings and lists keep their own meaning.
 const NOT_TEXT=/^(?:it|that|this|them|these|those|me|(?:all|every)\b.*|everything|(?:the|my|your|our) .*|\d{1,2}|.*\b(?:volume|brightness|theme|mode|language|voice|timer|alarm|reminder|name|location|city|wallpaper|background|resolution|input|output|microphone|speaker|speed|tab|window|channel|song|track|station|font|size|colou?r|settings?|password|account|meeting|appointment|event|call)s?)$/i;
 function parseEditWords(text){
@@ -45,7 +45,7 @@ function parseEditWords(text){
   for(const [form,how] of FORM)if((m=s.match(form))){const unit=(m[1]||m[3]||'').toLowerCase();return unit?{type:'click',name:'the pointer',at:'pointer',how:'select',unit,edit:'form',put:how}:{type:'click',name:m[2],how:'select',edit:'form',put:how};}
   if((m=s.match(/^(?:add|insert|put|type|write) (?:the words? )?(.{1,120}?) (before|after) (?:the words? )?(.{1,60})$/i))&&!/\b(?:list|calendar|reminder|timer|alarm|event|meeting|note|task|cursor|caret|song|queue|am|pm|o'?clock|lunch|dinner|breakfast|work|school|noon|midnight|today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?\b/i.test(m[1]+' '+(/^the words? /i.test(m[3])?'':m[3])))return {type:'click',name:m[3],how:'select',edit:'insert',put:m[1],side:m[2].toLowerCase()};
   if((m=s.match(/^(?:put|place|move|set) (?:the|my) (?:cursor|caret) (?:right )?(before|after) (?:the words? )?(.{1,60})$/i))||(m=s.match(/^(?:click|go) (?:right )?(before|after) the words? (.{1,60})$/i)))return {type:'click',name:m[2],how:'select',edit:'caret',side:m[1].toLowerCase()};
-  // "Fix this sentence", "make this paragraph shorter" (CAT-A663): the person's own AI rewrites it right where it stands.
+  // "Fix this sentence", "make this paragraph shorter" (CAT-A603): the person's own AI rewrites it right where it stands.
   if((m=s.match(/^(?:fix|correct|proofread|rewrite|rephrase|reword|shorten|simplify|polish|improve|tidy up|expand) this (line|sentence|paragraph)(?: .{1,120})?$/i))||(m=s.match(/^(?:fix|correct) (?:the |any )?(?:spelling|grammar|typos?|mistakes?|spelling and grammar) (?:in|of|on) this (line|sentence|paragraph)$/i))||(m=s.match(/^make this (line|sentence|paragraph) (?:sound )?(?!bold|italic|underlined?|bigger|larger|smaller)(?:a (?:bit|little) )?.{3,80}$/i)))
     return {type:'click',name:'the pointer',at:'pointer',how:'select',unit:m[1].toLowerCase(),edit:'rewrite',put:s};
   if((m=s.match(/^(?:delete|remove|erase) this (word|line|sentence|paragraph)$/i)))return {type:'click',name:'the pointer',at:'pointer',how:'select',unit:m[1].toLowerCase(),edit:'delete'};

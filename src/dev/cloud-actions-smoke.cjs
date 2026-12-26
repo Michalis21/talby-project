@@ -202,7 +202,7 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
       child.kill();await wait(300);child=spawn(exe,[log,'signup'],{stdio:'ignore'});at=null;for(let i=0;i<40&&at?.title!=='Signup check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
       await clipboard.writeText('First name\tSurname\tEmail address\nAda\tLovelace\tada@x.example\nAlan\tTuring\talan@x.example\nGrace\tHopper\tgrace@x.example');
       const first=await say('Enter all of these from what I copied'),t0=performance.now(),all=await say('Enter them all'),allMs=Math.round(performance.now()-t0),added=did().split(', ').filter(x=>x.startsWith('added:'));
-      assert('Copied spreadsheet rows are typed into a real form and saved one by one, with no AI (CAT-A663) · '+allMs+' ms · '+first.replace(/\s+/g,' ').slice(0,120)+' · '+all.replace(/\s+/g,' ').slice(0,160)+' · '+added.join(' '),/^Saved all 3 rows/.test(all)&&added.length===3&&sent.length===n);
+      assert('Copied spreadsheet rows are typed into a real form and saved one by one, with no AI (CAT-A603) · '+allMs+' ms · '+first.replace(/\s+/g,' ').slice(0,120)+' · '+all.replace(/\s+/g,' ').slice(0,160)+' · '+added.join(' '),/^Saved all 3 rows/.test(all)&&added.length===3&&sent.length===n);
     }finally{await clipboard.writeText(String(was||''));}
     // The same on an app Talby didn't build: Windows' own Notepad and its View menu (CAT-A519).
     const note=spawn('notepad.exe',[],{stdio:'ignore'});
