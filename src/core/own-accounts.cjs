@@ -30,14 +30,17 @@ function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs
       const all=Object.keys(keys).flatMap(id=>PROVIDERS[id][picture?'eyes':'models'].map(model=>({id,model,base:PROVIDERS[id].base})));
       const awake=all.filter(x=>(resting.get(x.id+x.model)||0)<=now()),first=turn++;
       const took=x=>pace.get(x.id+x.model)||0,best=Math.min(...awake.map(took).filter(Boolean)),slow=x=>took(x)>best*2?1:0;
-      const queue=awake.map((_,i)=>awake[(first+i)%awake.length]).sort((x,y)=>slow(x)-slow(y)).slice(0,4);
+      const queue=awake.map((_,i)=>awake[(first+i)%awake.length]).sort((x,y)=>slow(x)-slow(y)).slice(0,messages.deep===true?9:4);
+      // A rescue (CAT-A669) goes to the strongest model first and lets it think.
+      const deep=messages.deep===true,rank=x=>/gpt-oss-120b/.test(x.model)?0:/qwen/.test(x.model)?1:2;
+      if(deep)queue.sort((x,y)=>rank(x)-rank(y));
       const running=new AbortController();
       const one=async x=>{
         if(!keys[x.id])return '';
         const started=now();
         try{
           const r=await fetcher(x.base+'/chat/completions',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+keys[x.id]},
-            body:JSON.stringify({model:x.model,temperature:0,max_tokens:1500,messages,response_format:{type:'json_object'},...(x.id!=='groq'?{}:x.model.includes('gpt-oss')?{reasoning_effort:'low'}:x.model.startsWith('qwen/')?{reasoning_effort:'none'}:{})}),signal:AbortSignal.any([signal||new AbortController().signal,running.signal,AbortSignal.timeout(20000)])});
+            body:JSON.stringify({model:x.model,temperature:0,max_tokens:deep?4000:1500,messages,response_format:{type:'json_object'},...(x.id!=='groq'?{}:x.model.includes('gpt-oss')?{reasoning_effort:deep?'medium':'low'}:x.model.startsWith('qwen/')?{reasoning_effort:'none'}:{})}),signal:AbortSignal.any([signal||new AbortController().signal,running.signal,AbortSignal.timeout(20000)])});
           if(r.status===401){delete keys[x.id];await save();return '';}
           if(!r.ok){const wait=Number(r.headers?.get('retry-after'));resting.set(x.id+x.model,now()+(r.status===429?Math.min(wait>0?wait:60,3600):600)*1000);return '';}
           const text=String((await r.json()).choices?.[0]?.message?.content||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
@@ -53,7 +56,7 @@ function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs
           if(next>=queue.length){if(!live)end(resolve,'');return;}
           const x=queue[next++];live++;
           one(x).then(v=>{live--;if(v)end(resolve,v);else start();},e=>end(reject,e));
-          if(next<queue.length)timer=setTimeout(start,hedgeMs);
+          if(next<queue.length)timer=setTimeout(start,deep?hedgeMs*5:best<Infinity?Math.min(hedgeMs,Math.max(500,Math.round(best*1.6))):hedgeMs);
         };
         start();
       });

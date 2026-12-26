@@ -1444,7 +1444,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   pausableWorkflow=showing?null:{id:taskId,requested:false};syncHandsOff();let result;
   try{
     result=await ca.runCloudAction({goal,maybe,before:justBefore(),capable:usable||boosted,look,signal,known,map:fullMap(),resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
-      paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
+      paused:()=>pausableWorkflow?.requested===true,deeper:!onDevice&&ownUp(),say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
       show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
         // With spoken replies on, a spoken request hears each step too, softly after a whisper (CAT-A509).
         if(source==='voice'&&speaksAnswers())readAloud(step[0].toUpperCase()+step.slice(1)+'.',{quiet:lastLoudness.whisper});if(item?.bounds)try{await showNumbers(window,[item],{highlight:true,signal});}catch(error){if(signal.aborted)throw error;}}:null,

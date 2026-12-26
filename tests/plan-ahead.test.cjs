@@ -22,3 +22,9 @@ test('a taught task runs once for every copied line (CAT-A668)',()=>{
   assert.equal(steps?.length,20);assert.equal(steps[3].goal,'open the file of Name 3');
   assert.equal(moves.again(list,'do the same for Ana and Bo').length,2);
 });
+test('a stuck task is rescued once, by the strongest model, before giving up (CAT-A669)',async()=>{
+  let asked=0,at=0;const deep=[];
+  const out=await ca.runCloudAction({goal:'turn the page to print view',capable:true,deeper:true,look:async()=>({window:{handle:1,app:'editor',title:'T'+at},items:[{ref:'a',name:'Layout',kind:'Button'}]}),words:async()=>'',click:async()=>{at++;},keys:async()=>{},open:async()=>true,settle:1,
+    ask:async messages=>{deep.push(messages.deep===true);asked++;return JSON.stringify(asked===3?{steps:[{do:'click',n:1}],finished:true,expect:'',say:''}:{steps:[],finished:false,expect:'',say:'No button for that.'});}});
+  assert.equal(at,1,out.message);assert.deepEqual(deep,[false,false,true]);
+});

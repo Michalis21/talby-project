@@ -244,7 +244,7 @@ const banner=items=>items.find(i=>/^(?:Button|Hyperlink)$/.test(i.kind)&&TURN_DO
 // step needs it; sent to the AI only with maySee, the person's separate yes.
 // resume continues an earlier run. With approved, the one step that waited for "Go ahead" may run; without it (the person took over
 // and said "continue") the screen may have changed, so the next steps are planned afresh.
-async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,maybe=false,capable=false,resume=null,approved=false,paused=()=>false,handover=null,show=null,local=false,map=null,see=null,maySee=false,before='',game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
+async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,maybe=false,capable=false,resume=null,approved=false,paused=()=>false,handover=null,deeper=false,show=null,local=false,map=null,see=null,maySee=false,before='',game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
   const most=game?GAME:capable?ROOMY:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
   let waited=0;const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
@@ -254,8 +254,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const no=banner(screen.items);
     if(no){try{await click(no,screen.window.handle,'click');run.cleared=true;await wait(settle*2,signal);screen=await look();}catch(error){if(signal?.aborted)throw error;}}
   }
+  // Waits only as long as the screen is still changing (CAT-A595): it moves on once something new has appeared and held still.
+  const print=s=>`${s.window?.title||''}|${s.window?.app||''}|${s.items.map(i=>i.name).join('|')}`;
+  const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
   const place=!resume&&!show&&!local&&!known&&!maybe&&placeFor(goal,screen.window);
-  if(place){say(`Going to ${place}…`);if(await open(place)!==false){await wait(settle*8,signal);screen=await look();}}
+  if(place){say(`Going to ${place}…`);if(await open(place)!==false){await settled(print(screen),settle*8);screen=await look();}}
   const end=(state,message,more={})=>({state,message:state==='done'&&AGAINST_PEOPLE.test(goal)?'The online match is open. Your moves are yours: playing a real person for you would be cheating them.':run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
   // A switch named in the request and standing in front needs no AI (CAT-A660): flipped, then read back.
   const flip=!resume&&!show&&!game&&!known&&!local&&screen.window&&!refusal(screen.window)&&switchAsked(goal,screen.items);
@@ -274,9 +277,6 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     waited+=now()-since;run.helped=true;run.last='';run.planned=null;run.done.push('(The person did the next step themselves and the screen changed. Carry on from here. If the request is done now, say finished with no steps.)');return true;
   };
   const played=()=>end('paused',`I made ${count(run)==='1 step'?'1 move':`${count(run,true)} moves`} so far. Say “continue” and I’ll keep playing.`);
-  // Waits only as long as the screen is still changing (CAT-A595): it moves on once something new has appeared and held still.
-  const print=s=>`${s.window?.title||''}|${s.window?.app||''}|${s.items.map(i=>i.name).join('|')}`;
-  const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
   const perform=async step=>{
     // A menu opened twice and left both times isn't the way (CAT-A599): pressing it a third time is going in circles.
     if(!game&&!show&&!step.learned&&step.do==='click'&&circling(run,step.want.name,print(screen))){run.done.push(`(“${step.want.name}” was already pressed twice. Do not press it again: use what it showed, another control, a search box or another way.)`);return {lost:true};}
@@ -290,7 +290,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     let item=null;if(step.ahead){
       item=namedControl(screen.items,step.want.name);
       // It waits for the screen the plan expected, and no longer than that takes.
-      for(let spent=0;!item&&spent<settle*14;spent+=settle*2){await wait(settle*2,signal);screen=await look();if(!screen.window||refusal(screen.window))return {lost:true};item=namedControl(screen.items,step.want.name);}
+      for(let spent=0;!item&&spent<settle*14;spent+=settle/2){await wait(settle/2,signal);screen=await look();if(!screen.window||refusal(screen.window))return {lost:true};item=namedControl(screen.items,step.want.name);}
       if(!item){run.done.push(`(“${step.want.name}” did not appear.)`);return {lost:true};}
       // The next named press is judged against this screen.
       run.planned=namesOf(screen.items);
@@ -379,6 +379,13 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   // Always a way (CAT-A551): where this window can't, the planner is sent to an app or a site that can. Once per task.
   // A window that is only drawn keeps its own second way: the picture (CAT-A521).
   // It is asked once more, and picks the app or site itself: a search forced on every dead end made it score worse (CAT-A556).
+  // Stuck is not the end (CAT-A669): once per task the strongest model is asked, thinking longer, for a different route.
+  const rescue=()=>{
+    if(run.rescued||!deeper||game||show||local||maybe||run.requests-from.requests>=most.requests)return false;
+    Object.assign(run,{rescued:true,deep:true,last:'',bad:0});
+    run.done.push('(That way is not working. Think again from the start and take a different route: another menu, a keyboard shortcut, a search box, another app or a website. Do not repeat a press that did nothing.)');
+    return true;
+  };
   const another=()=>{
     if(run.detoured||/\bhere\b/i.test(goal)||run.sight||!capable||game||show||local||maybe||run.requests-from.requests>=most.requests)return false;
     Object.assign(run,{detoured:true,last:''});
@@ -419,7 +426,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.names=names;run.movesAt=run.moves.length;
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
-    try{const messages=buildMessages(goal,{...screen,items},note?[...run.done,note]:run.done,game,appMap.hints(map,screen.window?.app,goal),capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};raw=await ask(messages,SCHEMA);}
+    try{const messages=buildMessages(goal,{...screen,items},note?[...run.done,note]:run.done,game,appMap.hints(map,screen.window?.app,goal),capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};if(run.deep){messages.deep=true;run.deep=false;}raw=await ask(messages,SCHEMA);}
     // The free AI is busy, offline or used up: nothing done so far is hidden, and nothing more is tried.
     catch(error){if(signal?.aborted||!error?.code)throw error;
       return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code,ask:goal});}
@@ -458,10 +465,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       if(next){run.peeked=true;run.planned=null;run.queue=[{do:'click',want:{ref:next.ref,name:next.name,kind:next.kind}}];run.finished=false;run.expect='';const out=await drain();if(out)return out;continue;}
     }
     if(!reply.steps.length&&!reply.finished&&another())continue;
+    if(!reply.steps.length&&!reply.finished&&rescue())continue;
     if(!reply.steps.length&&!reply.finished&&await takeTurns())continue;
     if(!reply.steps.length&&!reply.finished)return end('stuck',reply.say||'I couldn’t find a way to do that in this window.');
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
-    const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last){if(await takeTurns()||another())continue;return end('stuck','I tried that and nothing changed, so I stopped.');}run.last=mark;
+    const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last){if(rescue()||await takeTurns()||another())continue;return end('stuck','I tried that and nothing changed, so I stopped.');}run.last=mark;
     run.planned=game?null:namesOf(items);run.acted=false;run.seen=[...new Set([...(run.seen||[]),...namesOf(items)])];
     const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?(s.n?{do:s.do,want:wanted(s.n)}:{do:s.do,want:{ref:null,name:s.name,kind:null},ahead:true}):s);
     run.finished=reply.finished;run.expect=reply.finished?reply.expect:'';

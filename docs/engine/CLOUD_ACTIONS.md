@@ -313,3 +313,7 @@ A request that names its app (“In Gmail, …”), says where to stop, or runs 
 ## Once for the whole list (CAT-A668)
 
 Do a task once, copy a list, say “do that for everything I copied”. Talby repeats the learned task for each line (up to 100), with no AI, checks each one, and stops at the first that fails or needs a yes.
+
+## Rescue and pace (CAT-A669, A670)
+
+When a task is stuck, the strongest model is asked once, thinking longer, for a different route. A slow reply is raced as soon as it is clearly slower than usual, and waits end as soon as the screen is ready.
