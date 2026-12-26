@@ -215,7 +215,7 @@ const PLACES=[PLAYS('chess','lichess.org'),PLAYS('2048','play2048.co'),PLAYS('wo
   [/^(?:please )?draw\b/i,'Paint',/paint|photoshop|gimp|figma|canva|whiteboard/i],
   ...['youtube','spotify','netflix','gmail','whatsapp','discord','notepad','paint','calculator','excel','powerpoint'].map(name=>[new RegExp(`\\b(?:on|in) (?:the )?${name}\\b`,'i'),name,new RegExp(name,'i')])];
 const placeFor=(goal,window)=>{const at=`${window?.title||''} ${window?.app||''}`,found=PLACES.find(([says])=>says.test(goal));return found&&!found[2].test(at)?found[1]:null;};
-const circling=(run,name)=>{if(!OPENER.test(String(name).trim()))return false;const key=fold(name),seen=run.opened||(run.opened={});seen[key]=(seen[key]||0)+1;return seen[key]>2;};
+const circling=(run,name,where='')=>{if(!OPENER.test(String(name).trim()))return false;const key=`${fold(name)}|${where}`,seen=run.opened||(run.opened={});seen[key]=(seen[key]||0)+1;return seen[key]>2;};
 // Cookie banners are turned down, never accepted, before a task starts (CAT-A592). Only wordings no other button uses.
 const TURN_DOWN=/^(?:reject all(?: cookies| optional cookies)?|decline all(?: cookies)?|refuse all(?: cookies)?|deny all cookies|(?:use )?(?:only )?(?:strictly )?(?:necessary|essential) cookies(?: only)?|continue without accepting)$/i;
 const banner=items=>items.find(i=>/^(?:Button|Hyperlink)$/.test(i.kind)&&TURN_DOWN.test(String(i.name).trim())&&/cookie|reject|decline|refuse|accepting/i.test(i.name));
@@ -251,7 +251,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
   const perform=async step=>{
     // A menu opened twice and left both times isn't the way (CAT-A599): pressing it a third time is going in circles.
-    if(!game&&!show&&!step.learned&&step.do==='click'&&circling(run,step.want.name)){run.done.push(`(“${step.want.name}” was already pressed twice. Do not press it again: use what it showed, another control, a search box or another way.)`);return {lost:true};}
+    if(!game&&!show&&!step.learned&&step.do==='click'&&circling(run,step.want.name,print(screen))){run.done.push(`(“${step.want.name}” was already pressed twice. Do not press it again: use what it showed, another control, a search box or another way.)`);return {lost:true};}
     signal?.throwIfAborted?.();
     // One go-ahead is for one step, whatever happens to it.
     const yes=allowed;allowed=null;
