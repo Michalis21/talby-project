@@ -28,3 +28,11 @@ test('a stuck task is rescued once, by the strongest model, before giving up (CA
     ask:async messages=>{deep.push(messages.deep===true);asked++;return JSON.stringify(asked===3?{steps:[{do:'click',n:1}],finished:true,expect:'',say:''}:{steps:[],finished:false,expect:'',say:'No button for that.'});}});
   assert.equal(at,1,out.message);assert.deepEqual(deep,[false,false,true]);
 });
+test('the first plan that can be carried out wins the race (CAT-A671)',async()=>{
+  const {createAccounts}=require('../src/core/own-accounts.cjs');
+  let calls=0;const fetcher=async url=>/models$/.test(url)?{ok:true}:{ok:true,json:async()=>({choices:[{message:{content:++calls===1?'sorry, I cannot':'{"steps":[]}'}}]})};
+  const accounts=createAccounts({store:{read:async()=>'',write:async()=>{}},fetcher,hedgeMs:5});await accounts.connect('groq','gsk_'+'a'.repeat(48));
+  const messages=[{role:'user',content:'x'}];messages.usable=text=>text.startsWith('{');
+  assert.equal(await accounts.act(messages),'{"steps":[]}');
+  calls=0;messages.usable=()=>false;assert.equal(await accounts.act(messages),'sorry, I cannot');
+});

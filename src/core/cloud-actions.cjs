@@ -426,7 +426,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.names=names;run.movesAt=run.moves.length;
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
-    try{const messages=buildMessages(goal,{...screen,items},note?[...run.done,note]:run.done,game,appMap.hints(map,screen.window?.app,goal),capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};if(run.deep){messages.deep=true;run.deep=false;}raw=await ask(messages,SCHEMA);}
+    try{const messages=buildMessages(goal,{...screen,items},note?[...run.done,note]:run.done,game,appMap.hints(map,screen.window?.app,goal),capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};if(run.deep){messages.deep=true;run.deep=false;}messages.usable=text=>Boolean(parseReply(text,items.length));raw=await ask(messages,SCHEMA);}
     // The free AI is busy, offline or used up: nothing done so far is hidden, and nothing more is tried.
     catch(error){if(signal?.aborted||!error?.code)throw error;
       return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code,ask:goal});}

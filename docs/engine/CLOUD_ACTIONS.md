@@ -317,3 +317,7 @@ Do a task once, copy a list, say “do that for everything I copied”. Talby re
 ## Rescue and pace (CAT-A669, A670)
 
 When a task is stuck, the strongest model is asked once, thinking longer, for a different route. A slow reply is raced as soon as it is clearly slower than usual, and waits end as soon as the screen is ready.
+
+## First good plan wins (CAT-A671)
+
+When models race, a reply that cannot be carried out no longer wins just by arriving first. The next model is tried at once.

@@ -35,6 +35,8 @@ function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs
       const deep=messages.deep===true,rank=x=>/gpt-oss-120b/.test(x.model)?0:/qwen/.test(x.model)?1:2;
       if(deep)queue.sort((x,y)=>rank(x)-rank(y));
       const running=new AbortController();
+      // The first plan that can actually be carried out wins (CAT-A671); a garbled one only counts if no model does better.
+      const good=typeof messages.usable==='function'?messages.usable:()=>true;let spare='';
       const one=async x=>{
         if(!keys[x.id])return '';
         const started=now();
@@ -53,9 +55,9 @@ function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs
         const end=(fn,v)=>{if(done)return;done=true;clearTimeout(timer);running.abort();fn(v);};
         const start=()=>{
           clearTimeout(timer);if(done)return;
-          if(next>=queue.length){if(!live)end(resolve,'');return;}
+          if(next>=queue.length){if(!live)end(resolve,spare);return;}
           const x=queue[next++];live++;
-          one(x).then(v=>{live--;if(v)end(resolve,v);else start();},e=>end(reject,e));
+          one(x).then(v=>{live--;if(v&&good(v))end(resolve,v);else{spare||=v;start();}},e=>end(reject,e));
           if(next<queue.length)timer=setTimeout(start,deep?hedgeMs*5:best<Infinity?Math.min(hedgeMs,Math.max(500,Math.round(best*1.6))):hedgeMs);
         };
         start();
