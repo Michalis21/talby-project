@@ -68,3 +68,9 @@ test('the step the person shows when Talby is stuck is learned (CAT-A677)',async
   assert.equal(out.state,'done',out.message);assert.deepEqual(out.run.moves.map(m=>m.name),['Layout','Views']);assert.equal(out.run.taught,true);
   const learned=require('../src/core/learned-moves.cjs').learn([],{goal:'switch this to print view',result:out});assert.equal(learned.length,1);
 });
+test('what worked before is shown to the planner, without personal words (CAT-A678)',()=>{
+  const moves=require('../src/core/learned-moves.cjs'),entry=(goal,name)=>({key:goal+'|reader',expect:'Night mode',runs:1,moves:[{do:'click',name:'View',kind:'Button'},{do:'click',name,kind:'MenuItem'}]});
+  const list=[entry('turn on night mode','Night mode'),entry('show the zorblat ledger','Zoom in'),entry('make the screen darker','Maria Jones')];
+  assert.deepEqual(moves.examples(list,'switch on the dark night look','reader'),['“turn on night mode” worked here before with: click “View”, click “Night mode”.']);
+  assert.deepEqual(moves.examples(list,'turn on night mode','mail'),[]);
+});

@@ -337,3 +337,7 @@ With a free AI connected, Talby asks it before showing a canned question or refu
 ## Stuck once, never again (CAT-A677)
 
 When Talby asks you to do one step, it notes which button you pressed (the name only, on this PC) and keeps it in the learned task, so next time it does the whole thing itself.
+
+## Experience memory (CAT-A678)
+
+Before planning, the AI is shown up to three tasks that worked before in the same app, from this PC and the shared library. Only everyday wording and button names are shown. So a similar request is planned in one go, even if it was never taught in those words.

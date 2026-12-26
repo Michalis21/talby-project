@@ -189,6 +189,18 @@ function again(list,text,now=Date.now(),copied=''){
   const app=task.key.slice(task.key.lastIndexOf('|')+1);
   return values.map(v=>{const goal=`${task.slot.before} ${v} ${task.slot.after}`.trim();return {goal,said:goal,alias:v,app};});
 }
+// Experience memory (CAT-A678): tasks that worked before in this app, closest to this request, shown to the planner as worked
+// examples. Only everyday wordings and button names go, never what was typed or a name of the person’s own.
+function examples(list,goal,app,most=3){
+  const shared=require('./shared-moves.cjs'),stems=t=>new Set(fold(t).split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>2).map(w=>w.slice(0,4))),want=stems(goal),seen=new Set();
+  return cleanMoves(list).map(e=>{
+    const at=e.key.lastIndexOf('|'),typed=e.moves.find(m=>m.do==='type'),said=e.key.slice(0,at),words=typed?said.replace(fold(typed.text),shared.BLANK):said;
+    if(e.key.slice(at+1)!==fold(app)||e.misses||!shared.everyday(words))return null;
+    const steps=e.moves.map(m=>m.name!==undefined?(shared.uiLabel(m.name)?`${m.do} “${m.name}”`:null):m.do==='key'?`press ${m.combo}`:m.do==='type'?'type the value':m.do==='scroll'?`scroll ${m.direction}`:'');
+    const score=[...stems(words)].filter(w=>want.has(w)).length;
+    return !score||steps.includes(null)?null:{score,line:`“${words.replace(shared.BLANK,'…')}” worked here before with: ${steps.filter(Boolean).join(', ')}.`};
+  }).filter(Boolean).sort((a,b)=>b.score-a.score).filter(x=>!seen.has(x.line)&&seen.add(x.line)).slice(0,most).map(x=>x.line);
+}
 // Two tasks that keep following each other (CAT-A532): the third time, say they can be one sentence. Offered once,
 // never run by itself.
 function followed(pairs,before,after,now=Date.now()){
@@ -206,4 +218,4 @@ function mend(list,key,index,move){
 }
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={again,wantsCopied,choices,phrase,filled,knows,followed,chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={examples,again,wantsCopied,choices,phrase,filled,knows,followed,chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};

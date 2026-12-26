@@ -118,4 +118,4 @@ function library(text,signature,publicKey){
 }
 // The same lookup as for tasks learned here, new words and all.
 const recall=(entries,goal,app)=>{for(let i=0;i<entries.length;i+=moves.MAX){const found=moves.recall(entries.slice(i,i+moves.MAX),goal,app);if(found)return found;}return null;};
-module.exports={NEED,BLANK,shareable,place,accept,seal,open,openAll,everyday,library,recall};
+module.exports={NEED,BLANK,shareable,place,accept,seal,open,openAll,everyday,uiLabel,library,recall};

@@ -244,7 +244,7 @@ const banner=items=>items.find(i=>/^(?:Button|Hyperlink)$/.test(i.kind)&&TURN_DO
 // step needs it; sent to the AI only with maySee, the person's separate yes.
 // resume continues an earlier run. With approved, the one step that waited for "Go ahead" may run; without it (the person took over
 // and said "continue") the screen may have changed, so the next steps are planned afresh.
-async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,maybe=false,capable=false,resume=null,approved=false,paused=()=>false,handover=null,deeper=false,show=null,local=false,map=null,see=null,maySee=false,before='',game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
+async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,maybe=false,capable=false,resume=null,approved=false,paused=()=>false,handover=null,past=[],deeper=false,show=null,local=false,map=null,see=null,maySee=false,before='',game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
   const most=game?GAME:capable?ROOMY:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
   let waited=0;const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
@@ -435,7 +435,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.names=names;run.movesAt=run.moves.length;
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
-    try{const messages=buildMessages(goal,{...screen,items},note?[...run.done,note]:run.done,game,appMap.hints(map,screen.window?.app,goal),capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};if(run.deep){messages.deep=true;run.deep=false;}messages.usable=text=>Boolean(parseReply(text,items.length));raw=await ask(messages,SCHEMA);}
+    try{const messages=buildMessages(goal,{...screen,items},note?[...run.done,note]:run.done,game,[...appMap.hints(map,screen.window?.app,goal),...require('./learned-moves.cjs').examples(past,goal,screen.window?.app)],capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};if(run.deep){messages.deep=true;run.deep=false;}messages.usable=text=>Boolean(parseReply(text,items.length));raw=await ask(messages,SCHEMA);}
     // The free AI is busy, offline or used up: nothing done so far is hidden, and nothing more is tried.
     catch(error){if(signal?.aborted||!error?.code)throw error;
       return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code,ask:goal});}
