@@ -151,7 +151,7 @@ const footer = `<footer class="footer">
       <div><h2>Help</h2><ul><li><a href="/support/">Support</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/download/#install">Install guide</a></li><li><a href="mailto:${EMAIL}">${EMAIL}</a></li></ul></div>
       <div><h2>Trust</h2><ul><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li><li><a href="/download/#verify">Verify a download</a></li><li><a href="/support/#security">Report a security issue</a></li></ul></div>
     </div>
-    <div class="footer-base"><span>© ${YEAR} Talby. Windows is a trademark of Microsoft. Talby is independent and not affiliated with Microsoft, Spotify, YouTube or OpenRouter.</span><span>No cookies. No tracking.</span></div>
+    <div class="footer-base" data-origin="talby-original-kestrel-7f3a"><span>© ${YEAR} Talby. Windows is a trademark of Microsoft. Talby is independent and not affiliated with Microsoft, Spotify, YouTube or OpenRouter.</span><span>No cookies. No tracking.</span></div>
   </div>
 </footer>`;
 
@@ -298,8 +298,10 @@ writeFileSync(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 ${sitemap.sort().map((p) => `  <url><loc>${SITE_URL}${p}</loc></url>`).join('\n')}
 </urlset>
 `);
+// Copying tools that announce themselves are asked to stay out; search engines are not affected.
+const COPIERS = ['FirecrawlAgent', 'CCBot', 'Bytespider', 'Diffbot', 'img2dataset', 'HTTrack', 'WebCopier'];
 writeFileSync(join(OUT, 'robots.txt'), INDEXABLE
-  ? `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
+  ? `${COPIERS.map((bot) => `User-agent: ${bot}\nDisallow: /\n`).join('\n')}\nUser-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
   : `# Preview deployment: not for search engines yet.\nUser-agent: *\nDisallow: /\n`);
 
 const csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests";
