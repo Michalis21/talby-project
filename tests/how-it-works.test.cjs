@@ -18,3 +18,10 @@ test('the same menu is not pressed a third time, but a number key is (CAT-A599)'
   const run={};assert.deepEqual([1,2,3].map(()=>ca.circling(run,'User settings')),[false,false,true]);
   assert.deepEqual([1,2,3].map(()=>ca.circling(run,'One')),[false,false,false]);
 });
+
+test('a switch in front is flipped with no AI and read back (CAT-A600)',async()=>{
+  const items=[{name:'Word wrap',kind:'CheckBox',state:'off',ref:'1'}],window={app:'notepad',title:'Notes',handle:1};
+  const result=await ca.runCloudAction({goal:'Turn on word wrap',look:async()=>({window,items:items.map(i=>({...i}))}),words:async()=>'',click:async()=>{items[0].state='on';},keys:async()=>{},open:async()=>true,wait:async()=>{},ask:async()=>{throw new Error('no AI');},capable:true});
+  assert.match(ca.report(result),/“Word wrap” is now on/);
+  assert.equal(ca.switchAsked('turn off the firewall',[{name:'Firewall',state:'on'}]),null);
+});

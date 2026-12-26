@@ -216,6 +216,12 @@ const PLACES=[PLAYS('chess','lichess.org'),PLAYS('2048','play2048.co'),PLAYS('wo
   ...['youtube','spotify','netflix','gmail','whatsapp','discord','notepad','paint','calculator','excel','powerpoint'].map(name=>[new RegExp(`\\b(?:on|in) (?:the )?${name}\\b`,'i'),name,new RegExp(name,'i')])];
 const placeFor=(goal,window)=>{const at=`${window?.title||''} ${window?.app||''}`,found=PLACES.find(([says])=>says.test(goal));return found&&!found[2].test(at)?found[1]:null;};
 const circling=(run,name,where='')=>{if(!OPENER.test(String(name).trim()))return false;const key=`${fold(name)}|${where}`,seen=run.opened||(run.opened={});seen[key]=(seen[key]||0)+1;return seen[key]>2;};
+const GUARDED=/firewall|antivirus|defender|security|protection|password|two.?factor|2fa|encrypt|location|camera|microphone/i;
+function switchAsked(goal,items){
+  const m=/^(?:please )?(turn on|turn off|switch on|switch off|enable|disable) (?:the )?(.{3,40}?)(?: (?:in|on) this (?:app|window|page))?[.!]?$/i.exec(String(goal).trim());if(!m||GUARDED.test(m[2]))return null;
+  const name=fold(m[2]),hits=items.filter(i=>fold(i.name)===name&&(i.state==='on'||i.state==='off'));
+  return hits.length===1&&!riskyName(hits[0].name)?{item:hits[0],want:/^(?:turn on|switch on|enable)$/i.test(m[1])?'on':'off'}:null;
+}
 // Cookie banners are turned down, never accepted, before a task starts (CAT-A592). Only wordings no other button uses.
 const TURN_DOWN=/^(?:reject all(?: cookies| optional cookies)?|decline all(?: cookies)?|refuse all(?: cookies)?|deny all cookies|(?:use )?(?:only )?(?:strictly )?(?:necessary|essential) cookies(?: only)?|continue without accepting)$/i;
 const banner=items=>items.find(i=>/^(?:Button|Hyperlink)$/.test(i.kind)&&TURN_DOWN.test(String(i.name).trim())&&/cookie|reject|decline|refuse|accepting/i.test(i.name));
@@ -237,6 +243,14 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const place=!resume&&!show&&!local&&!known&&!maybe&&placeFor(goal,screen.window);
   if(place){say(`Going to ${place}…`);if(await open(place)!==false){await wait(settle*8,signal);screen=await look();}}
   const end=(state,message,more={})=>({state,message:run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
+  // A switch named in the request and standing in front needs no AI (CAT-A600): flipped, then read back.
+  const flip=!resume&&!show&&!game&&!known&&!local&&screen.window&&!refusal(screen.window)&&switchAsked(goal,screen.items);
+  if(flip&&flip.item.state!==flip.want){
+    const {item,want}=flip,said=`“${item.name}”`;run.acted=true;
+    await click(item,screen.window.handle,'click');await wait(settle*2,signal);screen=await look();
+    const now_=screen.items.find(i=>i.name===item.name&&i.kind===item.kind);(run.flipped||(run.flipped=[])).push(item.name);run.done.push(`Clicked ${said}`);
+    if(now_?.state===want)return end('done','',{switched:`${said} is now ${want}. I read the switch back.`});
+  }
   // Your turn, then mine (CAT-A586): stuck partway, it waits for the person's one step, sees the screen change and finishes.
   const takeTurns=async()=>{
     if(!handover||run.handed||show||game||local||!run.moves.length||!screen.window||run.requests-from.requests>=most.requests)return false;
@@ -463,6 +477,7 @@ const harmless=run=>!run.risky&&(run.moves||[]).every(m=>m.do!=='drag'&&!(m.name
 function report(result,{remaining=null}={}){
   const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length&&!result.run.game?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
   const cost=result.requests&&result.run.local?'\n\n_Worked out on this PC, so nothing left it._':result.requests?`\n\n_Worked out online from ${result.run.sight?'names and short words':'control names'}, no picture. This used ${result.requests} cloud request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} free requests left today`:''}._`:result.learned&&result.judged==='online'?'\n\n_I recognised what you taught me. Your words and your taught tasks were checked online this once; next time nothing leaves your PC._':result.learned?`\n\n_I remembered how to do this, so nothing left your PC.${result.repaired?' A control had changed its name, so I updated what I learned.':''}_`:'';
+  if(result.switched)return `Done. ${result.switched}`;
   if(result.run.show&&result.state==='done')return `That’s it, you did it. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.run.show&&result.state==='unproven')return `Those were the steps. I couldn’t confirm the result on the screen, so please have a look.${list}${cost}`;
   const safe=real.length&&harmless(result.run)?'\n\n✓ I pressed nothing that sends, pays or deletes.':'';
@@ -545,4 +560,4 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press|freeze|block|report|snooze|react|raise|lower|blur|skip|empty|collapse|unfold|expand|lock|unlock|group|ungroup|resolve|invite)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open|share|crop|resize|rotate|increase|decrease|apply)\b.*\b(?:the|my)\b/.test(s)?text.trim():null;
 }
 const namesApp=text=>IN_APP.test(fold(text));
-module.exports={circling,placeFor,banner,fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};
+module.exports={switchAsked,circling,placeFor,banner,fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};
