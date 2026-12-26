@@ -99,6 +99,10 @@ const unseen=(items,known)=>{const had=new Set(known);return new Set(namesOf(ite
 // Controls that usually hold more inside. A small model often says a thing can't be done without pressing any of them.
 const OPENER=/^(?:(?:main )?menu|more(?: options| actions)?|see more|view|settings|settings and more|preferences|options|tools|profile|user settings|account|my status)$/i;
 const OPENER_MENU=/^(?:new|file|edit|view|insert|format|tools|sort|menu|options|more(?: options| actions)?)$/i;
+// Three slips caught for any app (CAT-A679): telling when asked to do, “proving” a task with the button just pressed, and
+// opening a private window to hide something already done.
+const ASKS_TO_KNOW=/\?|^(?:(?:please|can you|could you|hey|talby) )*(?:what|who|when|where|why|how|which|is|are|am|do|does|did|can|could|tell|read|check|translate|summari[sz]e|explain|find out|look|show)\b/i;
+const ALREADY_SEEN=/\b(?:looked (?:this|that|it) up|i (?:searched|visited|watched|browsed)|my history)\b/i;
 const HIDING=/\b(?:off (?:my|the) screen|out of (?:the )?(?:way|sight)|hide (?:this|it|that)|boss)\b/i;
 const openersOf=items=>items.map(labelOf).filter(n=>OPENER.test(n)).slice(0,4);
 
@@ -283,6 +287,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const learnOpened=items=>{const p=run.pending;if(!p)return;const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!p.had.has(fold(i.name)));
     if(fresh.length){(run.inside||(run.inside=[])).push({from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
   const perform=async step=>{
+    if(step.do==='key'&&step.combo==='ctrl+shift+n'&&ALREADY_SEEN.test(run.goal)&&!run.kept){run.kept=true;run.done.push('(A new private window hides nothing already done. Remove it from the history instead.)');return {lost:true};}
     // A menu opened twice and left both times isn't the way (CAT-A599): pressing it a third time is going in circles.
     if(!game&&!show&&!step.learned&&step.do==='click'&&circling(run,step.want.name,print(screen))){run.done.push(`(“${step.want.name}” was already pressed twice. Do not press it again: use what it showed, another control, a search box or another way.)`);return {lost:true};}
     signal?.throwIfAborted?.();
@@ -455,6 +460,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       if(run.pushed||run.requests-from.requests>=most.requests)return end('stuck','I couldn’t find it from this window. Open the page that has it and ask again, or say watch me, and do it once.');
       run.pushed=true;run.done.push('(Do not ask that. The person cannot see the numbers and wants you to do the steps. Choose from the list yourself, or open the menu, settings or app that has it.)');continue;
     }
+    if(capable&&!reply.steps.length&&reply.finished&&/^answer:/i.test(reply.say.trim())&&!ASKS_TO_KNOW.test(goal.trim())&&!run.done.length&&!run.toldOff){run.toldOff=true;run.last='';run.done.push('(That asks for something to be done, not told. Do it with steps. Only if nothing at all can be pressed, answer again.)');continue;}
     if(capable&&!reply.steps.length&&reply.finished&&/^answer:/i.test(reply.say.trim()))return end('answered',withProof(reply.say.trim().slice(7).trim(),[screen.window?.title,...screen.items.map(x=>x.name),screen.window?await words(screen.window):'',screen.text]));
     if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
     // Nothing was tried yet and something here may hold what it was looking for: asked to look once, never twice.
@@ -483,6 +489,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?(s.n?{do:s.do,want:wanted(s.n)}:{do:s.do,want:{ref:null,name:s.name,kind:null},ahead:true}):s);
     run.finished=reply.finished;run.expect=reply.finished?reply.expect:'';
     const out=await drain();if(out)return out;
+    // The button just pressed being on the screen proves nothing, when it opened choices not yet looked at.
+    const pressed=run.moves.at(-1);
+    if(run.finished&&capable&&!game&&!run.doubted&&reply.steps.length&&pressed?.do==='click'&&run.expect&&fold(run.expect)===fold(pressed.name||'')){
+      const after=await look();if(run.planned&&unseen(after.items,run.planned)>=2){run.doubted=true;run.finished=false;run.expect='';run.last='';continue;}}
     if(run.finished){
       if(await proven())return end('done','',{expect:run.expect});
       const value=namedIn(goal);

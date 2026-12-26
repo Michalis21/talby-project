@@ -341,3 +341,7 @@ When Talby asks you to do one step, it notes which button you pressed (the name 
 ## Experience memory (CAT-A678)
 
 Before planning, the AI is shown up to three tasks that worked before in the same app, from this PC and the shared library. Only everyday wording and button names are shown. So a similar request is planned in one go, even if it was never taught in those words.
+
+## Three slips caught (CAT-A679)
+
+In any app: an answer given to a request for action is asked again; the button just pressed is not accepted as proof when it opened new choices; and a private window is not used to hide something already done.

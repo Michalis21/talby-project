@@ -74,3 +74,12 @@ test('what worked before is shown to the planner, without personal words (CAT-A6
   assert.deepEqual(moves.examples(list,'switch on the dark night look','reader'),['“turn on night mode” worked here before with: click “View”, click “Night mode”.']);
   assert.deepEqual(moves.examples(list,'turn on night mode','mail'),[]);
 });
+test('telling instead of doing, and a private window to hide the past, are caught (CAT-A679)',async()=>{
+  const run=async(goal,replies)=>{const keys=[],clicks=[];const out=await ca.runCloudAction({goal,capable:true,settle:1,words:async()=>'',open:async()=>true,
+    look:async()=>({window:{handle:1,app:'editor',title:'T'},items:[{ref:'a',name:'Undo',kind:'Button'}]}),click:async i=>clicks.push(i.name),keys:async k=>keys.push(k.combo),
+    ask:async()=>JSON.stringify(replies.shift()||{steps:[],finished:false,expect:'',say:'No.'})});return {keys,clicks,out};};
+  const a=await run('wait no no i did not mean that',[{steps:[],finished:true,expect:'',say:'Answer: you changed it.'},{steps:[{do:'click',n:1}],finished:true,expect:'',say:''}]);
+  assert.deepEqual(a.clicks,['Undo']);
+  const b=await run('i don’t want anyone to see that i looked this up',[{steps:[{do:'key',combo:'ctrl+shift+n'}],finished:true,expect:'',say:''}]);
+  assert.deepEqual(b.keys,[]);
+});
