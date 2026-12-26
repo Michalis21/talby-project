@@ -373,7 +373,7 @@ const appMap=require('./core/app-map.cjs'),pressTrail=appMap.trail();
 const blockedWindow=w=>Boolean(w)&&require('./core/screen-memory.cjs').blocked({app:w.app,title:w.title||''});
 const fullMap=()=>db.settings.shareMoves===false?appMap.clean(db.settings.appMap):[...appMap.clean(db.settings.appMap),...require('./core/share-client.cjs').places(db.settings.sharedRecipes)];
 const keepMap=list=>{if(privateActive()||JSON.stringify(list)===JSON.stringify(appMap.clean(db.settings.appMap)))return;
-  const had=new Set(appMap.clean(db.settings.appMap).map(e=>JSON.stringify(e))),fresh=list.filter(e=>!e.seen&&!had.has(JSON.stringify(e)));
+  const had=new Set(appMap.clean(db.settings.appMap).map(e=>JSON.stringify(e))),fresh=list.filter(e=>!had.has(JSON.stringify(e)));
   persistField('settings',{...db.settings,appMap:list});shareLearnedPlaces(fresh);};
 const {limitSentences}=require('./core/document-ask.cjs');
 const {MeetingSession,parseMeetingCommand,notesIntent,transcriptText,CONSENT:MEETING_CONSENT,minutes:meetingMinutes}=require('./core/meeting-notes.cjs');
@@ -3225,9 +3225,11 @@ async function shareLearnedPlaces(edges){
   if(!sharing()||db.settings.shareTold!==true||!edges.length)return;
   const client=require('./core/share-client.cjs'),own=[require('node:os').userInfo().username];
   if(!db.settings.shareDevice)persistField('settings',{...db.settings,shareDevice:client.newDevice()});
-  for(const edge of edges.slice(0,5)){
-    try{const sent=await client.contribute({edge,device:db.settings.shareDevice,sent:db.settings.shareSent||[],own});
-      if(sent!==db.settings.shareSent&&sharing())persistField('settings',{...db.settings,shareSent:sent});}catch{return;}
+  // What was pressed goes first; names seen in a menu follow, a few per task, as the server takes 20 a day (CAT-A673).
+  let left=5;
+  for(const edge of [...edges].sort((a,b)=>Boolean(a.seen)-Boolean(b.seen))){
+    try{const before=db.settings.shareSent||[],sent=await client.contribute({edge,device:db.settings.shareDevice,sent:before,own});
+      if(sent!==before&&sharing()){persistField('settings',{...db.settings,shareSent:sent});if(--left<1)return;}}catch{return;}
   }
 }
 // “Find me an affordable …” and “buy me this” (CAT-A533). The page's own “Add to cart” needs no AI; a shop that names it

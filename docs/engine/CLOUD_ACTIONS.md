@@ -324,4 +324,4 @@ When models race, a reply that cannot be carried out no longer wins just by arri
 
 ## Whole menus are mapped (CAT-A672)
 
-When a cloud task opens a menu, every item in it is remembered, not only the one pressed. The planner is told the whole way to what was asked, so it can plan several presses at once. These extra names stay on this PC, are never shared, and names that look like files, addresses or accounts are left out.
+When a cloud task opens a menu, every item in it is remembered, not only the one pressed. The planner is told the whole way to what was asked, so it can plan several presses at once. Names that look like files, addresses or accounts are left out. They reach the shared library only when every word is an everyday app word (CAT-A673), so contacts, file titles and account names never leave the PC.

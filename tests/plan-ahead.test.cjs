@@ -45,3 +45,10 @@ test('a menu that opens once is mapped whole, and the way there is told (CAT-A67
   assert.deepEqual(list.map(e=>e.to).sort(),['Print','Zoom in']);
   assert.ok(map.hints(list,'browser','make the zoom bigger').some(l=>/“Zoom in” is inside “Menu”/.test(l)));
 });
+test('menu names reach the shared library only when they are app words (CAT-A673)',()=>{
+  const shared=require('../src/core/shared-moves.cjs');
+  const edge=to=>shared.place({app:'mail',from:'More',to,fromKind:'Button',toKind:'MenuItem',seen:true},{own:['mike']});
+  for(const ok of ['Zoom in','Print…','Mark as read','New window','Show hidden files'])assert.ok(edge(ok),ok);
+  for(const mine of ['Maria Jones','Budget 2026 final','report.docx','john@x.com','Acme invoices','Mum','Holiday in Crete','mike','Sign out Maria'])assert.equal(edge(mine),null,mine);
+  assert.deepEqual(Object.keys(edge('Zoom in')).sort(),['app','from','fromKind','map','to','toKind','v']);
+});
