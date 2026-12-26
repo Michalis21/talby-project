@@ -321,3 +321,7 @@ When a task is stuck, the strongest model is asked once, thinking longer, for a 
 ## First good plan wins (CAT-A671)
 
 When models race, a reply that cannot be carried out no longer wins just by arriving first. The next model is tried at once.
+
+## Whole menus are mapped (CAT-A672)
+
+When a cloud task opens a menu, every item in it is remembered, not only the one pressed. The planner is told the whole way to what was asked, so it can plan several presses at once. These extra names stay on this PC, are never shared, and names that look like files, addresses or accounts are left out.

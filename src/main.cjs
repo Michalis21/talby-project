@@ -373,7 +373,7 @@ const appMap=require('./core/app-map.cjs'),pressTrail=appMap.trail();
 const blockedWindow=w=>Boolean(w)&&require('./core/screen-memory.cjs').blocked({app:w.app,title:w.title||''});
 const fullMap=()=>db.settings.shareMoves===false?appMap.clean(db.settings.appMap):[...appMap.clean(db.settings.appMap),...require('./core/share-client.cjs').places(db.settings.sharedRecipes)];
 const keepMap=list=>{if(privateActive()||JSON.stringify(list)===JSON.stringify(appMap.clean(db.settings.appMap)))return;
-  const had=new Set(appMap.clean(db.settings.appMap).map(e=>JSON.stringify(e))),fresh=list.filter(e=>!had.has(JSON.stringify(e)));
+  const had=new Set(appMap.clean(db.settings.appMap).map(e=>JSON.stringify(e))),fresh=list.filter(e=>!e.seen&&!had.has(JSON.stringify(e)));
   persistField('settings',{...db.settings,appMap:list});shareLearnedPlaces(fresh);};
 const {limitSentences}=require('./core/document-ask.cjs');
 const {MeetingSession,parseMeetingCommand,notesIntent,transcriptText,CONSENT:MEETING_CONSENT,minutes:meetingMinutes}=require('./core/meeting-notes.cjs');
@@ -1480,6 +1480,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   // The model said it is chat, or found nothing to press: the usual answer follows.
   if(maybe&&result.state!=='answered'&&result.state!=='approval'&&result.state!=='question'&&!result.run.moves.length&&!result.run.acted)return null;
   keepMap(appMap.note(db.settings.appMap,result.run.moves.length?first.window?.app||'':'',result.run.moves.map(x=>x.do==='click'?x:null)));
+  if(result.run.inside)keepMap(appMap.inside(db.settings.appMap,first.window?.app||'',result.run.inside));
   // Words were not enough either: a picture is the last step, behind its own yes (CAT-A521).
   if(result.state==='stuck'&&result.run.sight&&!result.run.acted&&!result.reason&&!onDevice&&!ca.isGame(goal)&&(usable||boosted&&ownAccounts().sees())&&first.window){
     if(db.settings.cloudPictures===true)return pointByPicture(text,goal,first.window,signal);

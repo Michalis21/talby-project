@@ -277,6 +277,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     waited+=now()-since;run.helped=true;run.last='';run.planned=null;run.done.push('(The person did the next step themselves and the screen changed. Carry on from here. If the request is done now, say finished with no steps.)');return true;
   };
   const played=()=>end('paused',`I made ${count(run)==='1 step'?'1 move':`${count(run,true)} moves`} so far. Say “continue” and I’ll keep playing.`);
+  const learnOpened=items=>{const p=run.pending;if(!p)return;const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!p.had.has(fold(i.name)));
+    if(fresh.length){(run.inside||(run.inside=[])).push({from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
   const perform=async step=>{
     // A menu opened twice and left both times isn't the way (CAT-A599): pressing it a third time is going in circles.
     if(!game&&!show&&!step.learned&&step.do==='click'&&circling(run,step.want.name,print(screen))){run.done.push(`(“${step.want.name}” was already pressed twice. Do not press it again: use what it showed, another control, a search box or another way.)`);return {lost:true};}
@@ -287,6 +289,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do!=='open'&&step.do!=='search')screen=await (onControl(step)&&step.want.kind==='Words'?lookWithWords():look());
     const no=refusal(screen.window);if(no&&step.do!=='open'&&step.do!=='search')return {stop:end('refused',no)};
     if(!screen.window&&step.do!=='open'&&step.do!=='search')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
+    // What the menu just opened is remembered for next time (CAT-A672).
+    learnOpened(screen.items);
     let item=null;if(step.ahead){
       item=namedControl(screen.items,step.want.name);
       // It waits for the screen the plan expected, and no longer than that takes.
@@ -346,6 +350,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do==='type')run.typed=true;else if(why)run.typed=false;
     run.tabbed=step.do==='key'?/(?:^|\+)tab$/.test(step.combo)||(run.tabbed&&/^(?:up|down|left|right)$/.test(step.combo)):false;
     run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
+    run.pending=step.do==='click'&&appMap.opens(item)?{from:{name:item.name,kind:item.kind},had:new Set(namesOf(screen.items))}:null;
     run.acted=true;if(step.do==='open')await settled(print(screen),settle*8);else await wait(step.do==='type'?settle/3:settle,signal);return {};
   };
   // Runs the queued steps. Returns a final result, or null to look again.
@@ -418,6 +423,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // The title bar's own buttons say nothing about what the app can do.
     if(!items.some(i=>!/^(?:minimi[sz]e|maximi[sz]e|restore|close|system|application)$/i.test(i.name.trim()))||game){const out=await blind();if(out)return out;if(out===false)continue;}
     // The model remembers nothing between asks, so it is told what its last steps did (CAT-A572).
+    learnOpened(items);
     const names=namesOf(items);let note=null;
     if(!game&&run.moves.length>(run.movesAt||0)&&run.names){const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!run.names.includes(fold(i.name))).slice(0,8).map(i=>i.name);
       note=fresh.length?`(Those steps brought up: ${fresh.map(n=>`“${n.slice(0,30)}”`).join(', ')}. If opening this was the whole request, say finished with no steps.)`:'(Those steps brought up nothing new. If the job is done, say finished; a reload or a save often shows nothing. If not, try a different control, not the same one.)';

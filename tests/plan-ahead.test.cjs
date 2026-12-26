@@ -36,3 +36,12 @@ test('the first plan that can be carried out wins the race (CAT-A671)',async()=>
   assert.equal(await accounts.act(messages),'{"steps":[]}');
   calls=0;messages.usable=()=>false;assert.equal(await accounts.act(messages),'sorry, I cannot');
 });
+test('a menu that opens once is mapped whole, and the way there is told (CAT-A672)',async()=>{
+  const map=require('../src/core/app-map.cjs');let at=0;
+  const screens=[[{name:'Menu',kind:'Button'}],[{name:'Zoom in',kind:'MenuItem'},{name:'Print',kind:'MenuItem'},{name:'me@x.com',kind:'Button'}]];
+  const out=await ca.runCloudAction({goal:'open the menu',look:async()=>({window:{handle:1,app:'browser',title:'T'+at},items:screens[Math.min(at,1)].map((x,i)=>({...x,ref:'r'+at+i}))}),words:async()=>'',click:async()=>{at++;},keys:async()=>{},open:async()=>true,settle:1,
+    ask:async()=>JSON.stringify(at?{steps:[],finished:true,expect:'',say:''}:{steps:[{do:'click',n:1}],finished:false,expect:'',say:''})});
+  const list=map.inside([],'browser',out.run.inside);
+  assert.deepEqual(list.map(e=>e.to).sort(),['Print','Zoom in']);
+  assert.ok(map.hints(list,'browser','make the zoom bigger').some(l=>/“Zoom in” is inside “Menu”/.test(l)));
+});
