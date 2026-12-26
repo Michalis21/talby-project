@@ -863,7 +863,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const shown=require('./core/show-once.cjs').parseShowOnce(text);
       if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       {const rows=require('./core/row-entry.cjs').parse(text);
-        if(rows==='start'||rows==='go'&&rowsWaiting&&Date.now()-rowsWaiting.at<300000){const reply=await runRows(rows==='go',{signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}}
+        if(rows==='start'||rows==='go'&&rowsWaiting&&Date.now()-rowsWaiting.at<300000){takenAs='';const reply=await runRows(rows==='go',{signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}}
       if(require('./core/blind-fill.cjs').parse(text)){const reply=await runBlindFill({signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const taskLib=require('./core/learned-moves.cjs'),steps=taskLib.again(db.settings.learnedMoves,text)||taskLib.chain(db.settings.learnedMoves,text);
       if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
@@ -3280,7 +3280,7 @@ function formHands({signal,scope,taskId}){
     type:async value=>{const action={type:'keys',text:value,repeat:1};await allow(action,'form box');await dispatchLocal(action,signal);},
   };
 }
-// “Enter all of these from what I copied” (CAT-A603): row 1 first, the rest only on “enter them all”.
+// “Enter all of these from what I copied” (CAT-A663): row 1 first, the rest only on “enter them all”.
 let rowsWaiting=null;
 async function runRows(go,{signal,scope,taskId}){
   const unchanged=message=>({message,evidence:{state:'unchanged',method:'local-state'}});
