@@ -671,11 +671,11 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(source==='schedule'&&!later&&!SCHEDULE_SAFE.has(intent.type))throw Object.assign(new Error('That scheduled request would change something, so Talby did not run it.'),{notStarted:true});
   if(intent.type==='document-ask')intent=await documentRequest(intent,scope);
   if(intent.type==='help'&&intent.topic==='point')intent=await pointRequest(intent);
-  // Right after Talby selected text, "copy it" means that text, not Talby's last answer (CAT-A601).
+  // Right after Talby selected text, "copy it" means that text, not Talby's last answer (CAT-A661).
   if(selectedAt&&Date.now()-selectedAt<60000&&intent.type==='clipboard'&&intent.op==='copy-answer'&&/^(?:please )?copy (?:it|that|this)(?: please)?[.!]?$/i.test(String(text).trim()))intent={type:'keys',combo:'ctrl+c',repeat:1};
   // "Turn this into bullet points" with nothing selected in an app is about the conversation, as before (CAT-A611).
   if(intent.type==='click'&&intent.edit==='tidy'&&require('./core/tidy-lines.cjs').mayMeanChat(text)&&!(systemHost?.available&&(await readForegroundSelection().catch(()=>'')).trim()))intent={type:'ai',text};
-  // After an edit by voice, "undo that" is the app's own undo (CAT-A602).
+  // After an edit by voice, "undo that" is the app's own undo (CAT-A662).
   if(selectedAt&&selectedEdit&&Date.now()-selectedAt<60000&&intent.type==='undo')intent={type:'keys',combo:'ctrl+z',repeat:Math.min(20,selectedEdit)};
   if(intent.type!=='help')selectedAt=0;
   if(intent.type==='help'&&intent.topic==='point-words')intent=await pointWordsRequest(intent);
@@ -863,7 +863,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       const shown=require('./core/show-once.cjs').parseShowOnce(text);
       if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       {const rows=require('./core/row-entry.cjs').parse(text);
-        if(rows==='start'||rows==='go'&&rowsWaiting&&Date.now()-rowsWaiting.at<300000){const reply=await runRows(rows==='go',{signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}}
+        if(rows==='start'||rows==='go'&&rowsWaiting&&Date.now()-rowsWaiting.at<300000){takenAs='';const reply=await runRows(rows==='go',{signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}}
       if(require('./core/blind-fill.cjs').parse(text)){const reply=await runBlindFill({signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const taskLib=require('./core/learned-moves.cjs'),steps=taskLib.again(db.settings.learnedMoves,text)||taskLib.chain(db.settings.learnedMoves,text);
       if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
@@ -2933,7 +2933,7 @@ async function pointRequest(intent){
   if(read.window.pid!==process.pid&&!smokeMode){try{markPointer(at);}catch{/* An unavailable visual cue must not block the answer. */}}
   return r.ask?{type:'ai',text:r.ask,fromPointer:true}:{type:'help',topic:'point-answer',message:r.answer,...(r.read?{read:r.read}:{})};
 }
-// The words under the mouse, read from a picture of that window on this PC (CAT-A600).
+// The words under the mouse, read from a picture of that window on this PC (CAT-A660).
 let selectedAt=0,selectedEdit=0,smokeRewrite=null;const smokeOpened=[];
 async function pointWordsRequest(intent){
   const say=message=>({type:'help',topic:'note-answer',message}),at=screen.getCursorScreenPoint();
@@ -3280,7 +3280,7 @@ function formHands({signal,scope,taskId}){
     type:async value=>{const action={type:'keys',text:value,repeat:1};await allow(action,'form box');await dispatchLocal(action,signal);},
   };
 }
-// “Enter all of these from what I copied” (CAT-A603): row 1 first, the rest only on “enter them all”.
+// “Enter all of these from what I copied” (CAT-A663): row 1 first, the rest only on “enter them all”.
 let rowsWaiting=null;
 async function runRows(go,{signal,scope,taskId}){
   const unchanged=message=>({message,evidence:{state:'unchanged',method:'local-state'}});
@@ -4558,7 +4558,7 @@ app.whenReady().then(async()=>{
               {const until=Date.now()+8000;while(numberOverlay&&Date.now()<until)await new Promise(r=>setTimeout(r,200));}
               const why=await say('Click 3');
               assert('When the numbered window goes away, “Click 3” clicks nothing and says why (CAT-A312) · '+shownText.slice(0,40)+' · '+why.slice(0,110),had&&!numberOverlay&&/I let go of the numbers because .+ Say “show numbers” to see them again/.test(why));
-              // Point at words (CAT-A600): a paragraph on the screen, the mouse on one word of it.
+              // Point at words (CAT-A660): a paragraph on the screen, the mouse on one word of it.
               {const page=path.join(app.getPath('temp'),'talby-point-check.txt');fs.writeFileSync(page,'Heading\r\n\r\nThe umbrella is red. It stands by the door.\r\nNobody uses it in summer.\r\n\r\nAnother part.');
                 require('node:child_process').spawn('notepad.exe',[page],{detached:true,stdio:'ignore'}).unref();await new Promise(r=>setTimeout(r,2500));await say('Switch to Notepad');await new Promise(r=>setTimeout(r,600));
                 const w=await desktopBridge.foregroundWindow({}),shot=await captureWindowFile(w),{results:[one]=[]}=await require('./core/screen-text.cjs').windowsOcr([shot.file],{words:true});await shot.cleanup();
@@ -4566,21 +4566,21 @@ app.whenReady().then(async()=>{
                 if(word){const x=Math.round(w.bounds.x+(word.x+word.width/2)*w.bounds.width/one.width),y=Math.round(w.bounds.y+(word.y+word.height/2)*w.bounds.height/one.height);
                   require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',`Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.Cursor]::Position=New-Object System.Drawing.Point(${x},${y})`],{windowsHide:true,timeout:20000});
                   const t0=Date.now();const said1=await say('Copy this word');const ms=Date.now()-t0,one1=await clip.readText();await say('Copy this sentence');const two=await clip.readText();await say('Copy this paragraph');const three=await clip.readText();line=ms+' ms · '+[one1,two,three].join(' | ');if(!/^umbrella$/i.test(one1))line+=' · in '+w.app+' “'+w.title+'” · '+said1.slice(0,120);
-                  // Select (CAT-A601): the selection is read back by copying it with the keyboard.
+                  // Select (CAT-A661): the selection is read back by copying it with the keyboard.
                   const picks=[];for(const ask of ['Select this sentence','Select this paragraph','Select from door to nobody']){await clip.writeText('empty');const t1=Date.now(),said=await say(ask),took=Date.now()-t1;await say('Copy it');await new Promise(r=>setTimeout(r,250));picks.push(took+' ms “'+String(await clip.readText()).replace(/\s+/g,' ').trim()+'” '+said.slice(0,60));}
-                  assert('“Select this sentence / paragraph” and “select from … to …” select exactly that text, and “copy it” copies it (CAT-A601) · '+picks.join(' | '),/“The umbrella is red\.”/i.test(picks[0])&&/“The umbrella is red\. It stands by the door\. Nobody uses it in summer\.”/i.test(picks[1])&&/“door\. Nobody”/i.test(picks[2]));
-                  // Edit by voice (CAT-A602): each change is read back by copying the whole page.
+                  assert('“Select this sentence / paragraph” and “select from … to …” select exactly that text, and “copy it” copies it (CAT-A661) · '+picks.join(' | '),/“The umbrella is red\.”/i.test(picks[0])&&/“The umbrella is red\. It stands by the door\. Nobody uses it in summer\.”/i.test(picks[1])&&/“door\. Nobody”/i.test(picks[2]));
+                  // Edit by voice (CAT-A662): each change is read back by copying the whole page.
                   const pageNow=async()=>{await say('Press ctrl+a');await say('Press ctrl+c');await new Promise(r=>setTimeout(r,250));return String(await clip.readText()).replace(/\s+/g,' ').trim();},t2=Date.now(),changed=await say('Change stands to waits'),took2=Date.now()-t2,after1=await pageNow(),gone=await say('Delete the words in summer'),after2=await pageNow(),absent=await say('Change giraffe to zebra');
                   const redo=await say('Change waits to leans'),undone=await say('Undo that'),after3=await pageNow();
-                  assert('“Change stands to waits” and “delete the words …” edit exactly those words, and “undo that” puts them back (CAT-A602) · '+took2+' ms · '+[changed,after1,gone,after2,absent,redo,undone,after3].map(x=>x.slice(0,170)).join(' | '),/^Changed “stands” to “waits”/.test(changed)&&/It waits by the door/.test(after1)&&/Nobody uses it\. Another/.test(after2)&&/don’t see “giraffe”/.test(absent)&&/It waits by the door/.test(after3));
-                  // Fix this sentence (CAT-A603), with a prepared answer: this machine has no AI. Without one nothing may change.
+                  assert('“Change stands to waits” and “delete the words …” edit exactly those words, and “undo that” puts them back (CAT-A662) · '+took2+' ms · '+[changed,after1,gone,after2,absent,redo,undone,after3].map(x=>x.slice(0,170)).join(' | '),/^Changed “stands” to “waits”/.test(changed)&&/It waits by the door/.test(after1)&&/Nobody uses it\. Another/.test(after2)&&/don’t see “giraffe”/.test(absent)&&/It waits by the door/.test(after3));
+                  // Fix this sentence (CAT-A663), with a prepared answer: this machine has no AI. Without one nothing may change.
                   const without=await say('Fix this sentence'),same=await pageNow();smokeRewrite='The umbrella is bright red.';
                   const t4=Date.now(),fixed=await say('Make this sentence more vivid'),took4=Date.now()-t4,after4=await pageNow();smokeRewrite=null;
-                  assert('“Make this sentence more vivid” rewrites it where it stands, and without an AI nothing changes (CAT-A603) · '+took4+' ms without the AI’s own time · '+[without,same,fixed,after4].map(x=>x.slice(0,140)).join(' | '),same===after3&&/Nothing was changed/.test(without)&&/^Rewrote the sentence/.test(fixed)&&/Heading The umbrella is bright red\. It waits/.test(after4));
-                  // Every one at once, adding beside a word, and capitals (CAT-A604).
+                  assert('“Make this sentence more vivid” rewrites it where it stands, and without an AI nothing changes (CAT-A663) · '+took4+' ms without the AI’s own time · '+[without,same,fixed,after4].map(x=>x.slice(0,140)).join(' | '),same===after3&&/Nothing was changed/.test(without)&&/^Rewrote the sentence/.test(fixed)&&/Heading The umbrella is bright red\. It waits/.test(after4));
+                  // Every one at once, adding beside a word, and capitals (CAT-A664).
                   await say('Press ctrl+end');await say('Type and red shoes, red hats');await new Promise(r=>setTimeout(r,300));
                   const t5=Date.now(),every=await say('Change every red to green'),took5=Date.now()-t5,after5=await pageNow(),beside=await say('Add old before the word door'),comma=await say('Add a comma after shoes'),caps=await say('Make the word heading uppercase'),after6=await pageNow();
-                  assert('“Change every red to green” changes each one it can see, “add … before …” and capitals land where they should (CAT-A604) · '+took5+' ms · '+[every,after5,beside,comma,caps,after6].map(x=>x.slice(0,200)).join(' | '),/^Changed “red” to “green” 3 times/.test(every)&&/bright green\..*and green shoes, green hats$/i.test(after5)&&!/\bred\b/i.test(after5)&&/by the old door/.test(after6)&&/already|^Changed/.test(comma)&&/^HEADING /.test(after6));
+                  assert('“Change every red to green” changes each one it can see, “add … before …” and capitals land where they should (CAT-A664) · '+took5+' ms · '+[every,after5,beside,comma,caps,after6].map(x=>x.slice(0,200)).join(' | '),/^Changed “red” to “green” 3 times/.test(every)&&/bright green\..*and green shoes, green hats$/i.test(after5)&&!/\bred\b/i.test(after5)&&/by the old door/.test(after6)&&/already|^Changed/.test(comma)&&/^HEADING /.test(after6));
                   // Tidying the selected lines (CAT-A611), on a page of its own words; "undo that" brings the old ones back.
                   {await pageNow();const kept=await clip.readText();await say('Press ctrl+a');await clip.writeText('pear\r\nApple\r\n\r\nfig 10\r\nfig 9\r\nApple');await say('Press ctrl+v');await new Promise(r=>setTimeout(r,300));await clip.writeText('my own copy');
                     const steps=[],raw=async()=>{const held=await clip.readText();await say('Press ctrl+a');await say('Press ctrl+c');await new Promise(r=>setTimeout(r,250));const t=String(await clip.readText()).replace(/\r\n?/g,'\n').trim().replace(/\n/g,'/');await clip.writeText(held);return t;};
@@ -4594,7 +4594,7 @@ app.whenReady().then(async()=>{
                   // Moving and selecting by keyboard (CAT-A605), typed over so the page shows where each one landed.
                   await say('Press ctrl+end');const t7=Date.now();await say('Select the last two words');const took7=Date.now()-t7;await say('Type two capes');await say('Go to the start of the line');await say('Type Finally');await say('Go to the end of the line');await say('Type again');const after7=await pageNow();
                   assert('“Select the last two words”, “go to the start of the line” and “go to the end of the line” land where they should (CAT-A605) · '+took7+' ms · '+after7.slice(-90),/Finally ?Another part\..*two capes ?again$/i.test(after7));}
-                assert('“Copy this word / sentence / paragraph” takes the words under the mouse (CAT-A600) · '+line,/ms · umbrella \| The umbrella is red\. \| The umbrella is red\. It stands by the door\. Nobody uses it in summer\.$/i.test(line));
+                assert('“Copy this word / sentence / paragraph” takes the words under the mouse (CAT-A660) · '+line,/ms · umbrella \| The umbrella is red\. \| The umbrella is red\. It stands by the door\. Nobody uses it in summer\.$/i.test(line));
                 try{require('node:child_process').execFileSync('taskkill',['/IM','notepad.exe','/F'],{stdio:'ignore'});}catch{}fs.rmSync(page,{force:true});}
               // Point at a thing and say what to do with it (CAT-A608, CAT-A609). Nothing leaves this machine: what would be opened is only written down.
               {const page=path.join(app.getPath('temp'),'talby-things-check.txt');fs.writeFileSync(page,'Bakery Lane\r\n\r\nTelephone: +30 210 555 0142\r\n\r\nWrite to orders@example.com please\r\n\r\nMenu www.example.com/menu.\r\n\r\nAddress: 12 Hill Street, Athens');

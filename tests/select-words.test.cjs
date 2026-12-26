@@ -74,7 +74,7 @@ test('small ways to scroll and find',()=>{
   assert.equal(one('go back to the top').combo,'ctrl+home');assert.equal(one('reject cookies').name,'reject all');
   assert.deepEqual(one('find the word budget on this page').steps.map(s=>s.combo||s.text),['ctrl+f','budget','enter']);
 });
-test('every one on the screen, beside a word, and capitals (CAT-A604)',async()=>{
+test('every one on the screen, beside a word, and capitals (CAT-A664)',async()=>{
   const r=t=>{const {type,name,...x}=interpretRequest(t);return type==='click'?[x.edit,x.unit||name,x.put,x.side,x.every].filter(v=>v!==undefined).join('|'):type;};
   assert.equal(r('Change every budget to forecast.'),'replace|budget|forecast|true');
   assert.equal(r('change budget to forecast everywhere'),'replace|budget|forecast|true');

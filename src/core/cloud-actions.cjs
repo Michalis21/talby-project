@@ -149,7 +149,7 @@ function parseReply(raw,count){
     if(s.do==='key'&&steps.length&&typeof s.combo==='string'&&/^[a-z0-9]$/i.test(s.combo.trim())){cut=true;break;}
     if(s.do==='drag'){if(![s.n,s.to].every(v=>Number.isInteger(v)&&v>=1&&v<=count)||s.n===s.to)return null;steps.push({do:'drag',n:s.n,to:s.to});}
     // A number past the list is a guess about the next screen: the steps before it still run (CAT-A573).
-    // A control on a screen not seen yet, named by its label (CAT-A604).
+    // A control on a screen not seen yet, named by its label (CAT-A664).
     else if(onControl(s)&&s.do!=='drag'&&s.n===undefined){const name=clip(s.name,80);if(!name)return null;steps.push({do:s.do,name});}
     else if(onControl(s)){if(!Number.isInteger(s.n)||s.n<1||s.n>count){if(!steps.length||!Number.isInteger(s.n)||s.n<1)return null;cut=true;break;}steps.push({do:s.do,n:s.n});}
     else if(s.do==='search'){const text=typeof s.text==='string'?s.text.trim():'';if(!text||text.length>120||/[\x00-\x1f\x7f]/.test(text))return null;steps.push({do:'search',text});}
@@ -181,7 +181,7 @@ function repairedControl(items,want){
   const same=items.filter(i=>i.kind!=='Words'&&plain(i.name,i.kind)===name),kin=same.filter(i=>i.kind===want.kind);
   return kin.length===1?kin[0]:!kin.length&&same.length===1?same[0]:null;
 }
-// The control a plan named before it could be seen (CAT-A604): exactly one must answer to the label.
+// The control a plan named before it could be seen (CAT-A664): exactly one must answer to the label.
 function namedControl(items,name){
   const real=items.filter(i=>i.kind!=='Words'),exact=real.filter(i=>fold(i.name)===fold(name));if(exact.length)return exact.length===1?exact[0]:null;
   const same=real.filter(i=>plain(i.name,i.kind)===plain(name));return same.length===1?same[0]:null;
@@ -251,7 +251,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const place=!resume&&!show&&!local&&!known&&!maybe&&placeFor(goal,screen.window);
   if(place){say(`Going to ${place}…`);if(await open(place)!==false){await wait(settle*8,signal);screen=await look();}}
   const end=(state,message,more={})=>({state,message:run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
-  // A switch named in the request and standing in front needs no AI (CAT-A600): flipped, then read back.
+  // A switch named in the request and standing in front needs no AI (CAT-A660): flipped, then read back.
   const flip=!resume&&!show&&!game&&!known&&!local&&screen.window&&!refusal(screen.window)&&switchAsked(goal,screen.items);
   if(flip&&flip.item.state!==flip.want){
     const {item,want}=flip,said=`“${item.name}”`;run.acted=true;
@@ -536,11 +536,11 @@ const PLAY=/^(?:please |can you |could you )*(?:play (?:this|the|my) (?:game|boa
 // “Show me how to …”: the same plan, but the person does each step. It must say it is about what is in front of them.
 const SHOW=/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?(?:(?:show me where to|teach me where to)\s+(.+?)(?:\s+(?:here|in this (?:app|window|program)|on this (?:page|screen|window)))?|(?:show me how to|teach me how to|teach me to|walk me through how to|guide me through how to)\s+(.+?)\s+(?:here|in this (?:app|window|program)|on this (?:page|screen|window)))\s*[.!?]*\s*$/i;
 const parseShow=text=>{const m=typeof text==='string'&&text.length<=200&&SHOW.exec(text);return m?(m[1]||m[2]).trim():null;};
-// Several things in one breath (CAT-A602): “make …, send it to …, and arrange …” is a task, not a question.
+// Several things in one breath (CAT-A662): “make …, send it to …, and arrange …” is a task, not a question.
 const DOES='(?:send|email|share|schedule|arrange|book|set up|post|save|print|add|upload|attach|invite)';
 const CHAINED=new RegExp(`^(?:(?:hey |ok |okay )?(?:talby|tabby|tolby)[,!]? )?(?:please |can you |could you )*(?:make|write|create|draft|find|get|take|download|prepare|summari[sz]e|copy)\\b.*(?:\\band\\b|\\bthen\\b|,) (?:then )?${DOES}\\b`,'i');
 const chained=text=>CHAINED.test(String(text).replace(/\s+/g,' ').trim());
-// Any game by name (CAT-A601), said the way only a game is: “play until the end X”, “play a game of X”, “play X until you win”.
+// Any game by name (CAT-A661), said the way only a game is: “play until the end X”, “play a game of X”, “play X until you win”.
 const ANY_GAME=/^(?:please |can you |could you )*(?:play (?:till|until) (?:the )?(?:end|you win) (?:of )?(.{2,40})|play (?:a game of|the game) (.{2,40}?)(?: (?:till|until) the end)?|play (.{2,40}?) (?:till|until) (?:you win|you lose|i win|the game (?:ends|is over)))[.!]?$/;
 const bare=text=>fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
 const gameNamed=text=>{const m=ANY_GAME.exec(bare(text)),name=(m?.[1]||m?.[2]||m?.[3]||'').trim();return /^(?:this|that|it|the game|my game)$/.test(name)?'':name;};

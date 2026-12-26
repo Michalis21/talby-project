@@ -1,5 +1,5 @@
 'use strict';
-// “Enter all of these from what I copied” (CAT-A603, signature). Copy rows from a spreadsheet, open any form, and Talby types
+// “Enter all of these from what I copied” (CAT-A663, signature). Copy rows from a spreadsheet, open any form, and Talby types
 // every row in, reads each box back and presses the form's Add or Save button. Row 1 is typed first and nothing is pressed
 // until “enter them all”. All of it happens on this PC: no AI, nothing sent anywhere by Talby.
 const {kindOf}=require('./blind-fill.cjs');

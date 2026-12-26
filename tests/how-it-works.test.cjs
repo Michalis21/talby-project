@@ -19,21 +19,21 @@ test('the same menu is not pressed a third time, but a number key is (CAT-A599)'
   assert.deepEqual([1,2,3].map(()=>ca.circling(run,'One')),[false,false,false]);
 });
 
-test('a switch in front is flipped with no AI and read back (CAT-A600)',async()=>{
+test('a switch in front is flipped with no AI and read back (CAT-A660)',async()=>{
   const items=[{name:'Word wrap',kind:'CheckBox',state:'off',ref:'1'}],window={app:'notepad',title:'Notes',handle:1};
   const result=await ca.runCloudAction({goal:'Turn on word wrap',look:async()=>({window,items:items.map(i=>({...i}))}),words:async()=>'',click:async()=>{items[0].state='on';},keys:async()=>{},open:async()=>true,wait:async()=>{},ask:async()=>{throw new Error('no AI');},capable:true});
   assert.match(ca.report(result),/“Word wrap” is now on/);
   assert.equal(ca.switchAsked('turn off the firewall',[{name:'Firewall',state:'on'}]),null);
 });
 
-test('a game by any name is recognised and searched for (CAT-A601)',()=>{
+test('a game by any name is recognised and searched for (CAT-A661)',()=>{
   assert.equal(ca.isGame('Hey talby play until the end krillion'),true);
   assert.equal(ca.placeFor('play until the end krillion',{title:'Desktop',app:'explorer'}),'search:play krillion game online');
   assert.equal(ca.placeFor('play until the end krillion',{title:'Krillion',app:'chrome'}),null);
   assert.equal(ca.isGame('play some ambient music'),false);
 });
 
-test('a request with several steps is a task, not a question (CAT-A602)',()=>{
+test('a request with several steps is a task, not a question (CAT-A662)',()=>{
   const {interpretRequest}=require('../src/core/request-routing.cjs'),goal=t=>ca.cloudGoal(t,interpretRequest(t,{messages:[]}),{smart:true});
   assert.ok(goal('Hey tabby make a brief about ai and send it to my boss and arrange a meeting at 5 with my boss again'));
   assert.equal(goal('make me laugh and tell me about ai'),null);
