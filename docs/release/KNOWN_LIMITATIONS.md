@@ -3,7 +3,7 @@
 - "Hey Talby" is a beta setting and is off by default. It can miss in noisy rooms. Use the shortcut or the microphone button.
 - The first voice request after starting Talby can take up to a minute while the speech model loads.
 - Cloud AI (Claude, ChatGPT, Gemini models) is not available yet. On-device AI answers short questions after a 2.5 GB download.
-- Calendar and email are not connected yet.
+- Calendar is read-only through a calendar link you paste; email needs an app password from your provider.
 - Browser research (comparing pages, cited reports) is not available yet.
 - Talby works on Windows only. It has been tested on one Windows 11 PC with an NVIDIA GPU.
 - Supported systems: Windows 10 22H2 and Windows 11, 64-bit (x64). The full automated suite also runs in the cloud after every merge on Windows Server 2022 (the Windows 10 21H2 code base) and on the latest Windows Server. Windows on ARM and 32-bit Windows are not supported.
