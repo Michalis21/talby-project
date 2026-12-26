@@ -177,13 +177,29 @@ function chain(list,text){
   return all.every(Boolean)?all:null;
 }
 // “Now do the same for Maria, John and Eleni” (CAT-A590): the task just learned, once for each new name, with no AI.
-function again(list,text,now=Date.now()){
-  const m=/^(?:(?:and )?(?:now )?(?:do|repeat) (?:the same|that|it)(?: again)? (?:for|with)|(?:and )?(?:now|again) for|same (?:again )?for) (.{1,200}?)[.!]*$/i.exec(String(text||'').trim());if(!m)return null;
-  const values=m[1].split(/\s*(?:,\s*(?:and\s+)?|\s+and\s+)\s*/i).map(v=>v.trim()).filter(Boolean);
-  if(!values.length||values.length>8||values.some(v=>v.length>60))return null;
+// “Do that for everything I copied” (CAT-A668): the taught task once per copied line, the first column of a spreadsheet.
+const COPIED=/^(?:(?:and )?(?:now )?(?:do|repeat|run) (?:the same|that|this|it)(?: again)? (?:for|with|on) (?:all (?:of )?(?:them|these|those)|everything|every(?: ?one| item| row| line| name)?|each(?: one| item| row| line| name)?)(?: that)?(?: i(?: just)? copied| (?:on|in|from) (?:the |my )?(?:clipboard|copied list)))[.!]*$/i;
+const wantsCopied=text=>COPIED.test(String(text||'').trim());
+const MOST_COPIED=100;
+function again(list,text,now=Date.now(),copied=''){
+  const many=wantsCopied(text),m=many?[]:/^(?:(?:and )?(?:now )?(?:do|repeat) (?:the same|that|it)(?: again)? (?:for|with)|(?:and )?(?:now|again) for|same (?:again )?for) (.{1,200}?)[.!]*$/i.exec(String(text||'').trim());if(!m)return null;
+  const values=(many?String(copied).split(/\r?\n/).map(l=>l.split('\t')[0]):m[1].split(/\s*(?:,\s*(?:and\s+)?|\s+and\s+)\s*/i)).map(v=>v.trim()).filter(Boolean);
+  if(!values.length||values.length>(many?MOST_COPIED:8)||values.some(v=>v.length>60))return null;
   const task=cleanMoves(list).filter(e=>e.slot&&now-e.at<86400000).sort((a,b)=>b.at-a.at)[0];if(!task)return null;
   const app=task.key.slice(task.key.lastIndexOf('|')+1);
   return values.map(v=>{const goal=`${task.slot.before} ${v} ${task.slot.after}`.trim();return {goal,said:goal,alias:v,app};});
+}
+// Experience memory (CAT-A678): tasks that worked before in this app, closest to this request, shown to the planner as worked
+// examples. Only everyday wordings and button names go, never what was typed or a name of the person’s own.
+function examples(list,goal,app,most=3){
+  const shared=require('./shared-moves.cjs'),stems=t=>new Set(fold(t).split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>2).map(w=>w.slice(0,4))),want=stems(goal),seen=new Set();
+  return cleanMoves(list).map(e=>{
+    const at=e.key.lastIndexOf('|'),typed=e.moves.find(m=>m.do==='type'),said=e.key.slice(0,at),words=typed?said.replace(fold(typed.text),shared.BLANK):said;
+    if(e.key.slice(at+1)!==fold(app)||e.misses||!shared.everyday(words))return null;
+    const steps=e.moves.map(m=>m.name!==undefined?(shared.uiLabel(m.name)?`${m.do} “${m.name}”`:null):m.do==='key'?`press ${m.combo}`:m.do==='type'?'type the value':m.do==='scroll'?`scroll ${m.direction}`:'');
+    const score=[...stems(words)].filter(w=>want.has(w)).length;
+    return !score||steps.includes(null)?null:{score,line:`“${words.replace(shared.BLANK,'…')}” worked here before with: ${steps.filter(Boolean).join(', ')}.`};
+  }).filter(Boolean).sort((a,b)=>b.score-a.score).filter(x=>!seen.has(x.line)&&seen.add(x.line)).slice(0,most).map(x=>x.line);
 }
 // Two tasks that keep following each other (CAT-A532): the third time, say they can be one sentence. Offered once,
 // never run by itself.
@@ -202,4 +218,4 @@ function mend(list,key,index,move){
 }
 const newest=list=>cleanMoves(list).sort((a,b)=>b.at-a.at)[0]||null;
 const forgetLast=list=>{const all=cleanMoves(list),gone=all.reduce((a,e)=>!a||e.at>=a.at?e:a,null);return all.filter(e=>e!==gone);};
-module.exports={again,choices,phrase,filled,knows,followed,chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};
+module.exports={examples,again,wantsCopied,choices,phrase,filled,knows,followed,chain,mend,teach,miss,MISSES,rows,name,named,tell,newest,forgetLast,recall,learn,forget,cleanMoves,keyOf,MAX,MAX_STEPS};

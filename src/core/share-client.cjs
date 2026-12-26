@@ -27,7 +27,7 @@ async function sync({after=0,recipes=[],fetcher=fetch}){
   let cursor=after;const found=[...recipes];
   for(let page=0;page<PAGES;page++){
     const rows=await call(fetcher,'library',{after:cursor});if(!Array.isArray(rows))break;
-    for(const row of rows){if(!Number.isSafeInteger(row?.seq)||row.seq<=cursor)continue;cursor=row.seq;const recipe=shared.open(row.pieces);if(recipe)found.push(recipe);}
+    for(const row of rows){if(!Number.isSafeInteger(row?.seq)||row.seq<=cursor)continue;cursor=row.seq;found.push(...shared.openAll(row.pieces));}
     if(rows.length<100)break;
   }
   return {after:cursor,recipes:clean(found)};

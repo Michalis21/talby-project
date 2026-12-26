@@ -3,7 +3,7 @@
 // title and app. Only the line for what is in front is sent, and no line matches a private window on its own.
 const GUIDES=[
   [/\b2048\b/,'2048: arrow keys slide all tiles; equal tiles merge. Keep the largest tile in one corner and avoid moving away from it.'],
-  [/\bchess\b|lichess/,'Chess: click the piece, then its square (or drag it). Move only on your turn; keep the king safe and do not give pieces away.'],
+  [/\bchess\b|lichess/,'Chess: play only against the computer (on lichess choose “Play with the computer”), never against people. If the pieces are not listed, press “Accessibility: Enable blind mode” first: they are then listed as text and a move is typed in the move box, then Enter. Click the piece, then its square. Move only on your turn; keep the king safe and do not give pieces away.'],
   [/wordle/,'Wordle: type a five-letter word, then Enter. Green is right place, yellow is in the word elsewhere, grey is not in it.'],
   [/minesweeper/,'Minesweeper: click opens a square, right-click flags it. A number counts the mines touching that square; open only squares the numbers prove safe.'],
   [/sudoku/,'Sudoku: click a cell, then type 1 to 9. Each row, column and 3×3 box holds every digit once; fill only forced cells.'],

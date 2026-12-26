@@ -289,3 +289,59 @@ The planner is told the rules of the game or app in front (2048, chess, mineswee
 ## Waiting only as long as needed (CAT-A595)
 
 After opening an app, or when something is loading, the next step starts as soon as the screen has changed and held still, instead of after a fixed pause.
+
+## Get there first (CAT-A598)
+
+A task that names an app or site, or can only happen in one (a game, a drawing), is taken there before the first step. Games are played against a computer only.
+
+## Every row you copied (CAT-A663)
+
+“Enter all of these from what I copied” types row 1 of a copied spreadsheet into the form in front. “Enter them all” then types every row, reads each box back and presses the Add or Save button, never one that sends or pays. No AI.
+
+## Plan once, press by name (CAT-A664)
+
+The AI can name a button that is not on screen yet. Talby waits for it, checks it is there and presses it without asking the AI again. If it is missing, Talby looks and asks as before. Anything that cannot be undone still waits for a yes.
+
+## Online matches (CAT-A665)
+
+Asked to play a person online, Talby opens the game and starts the match, then hands over. It never moves against a real person. Against the computer it plays as before.
+
+## Detailed tasks (CAT-A667)
+
+A request that names its app (“In Gmail, …”), says where to stop, or runs to several sentences is worked out on the screen. It is not refused or cut down to one command. Checked with the 121 sample requests published for Skydive (promptslove.com): routing only, not execution.
+
+## Once for the whole list (CAT-A668)
+
+Do a task once, copy a list, say “do that for everything I copied”. Talby repeats the learned task for each line (up to 100), with no AI, checks each one, and stops at the first that fails or needs a yes.
+
+## Rescue and pace (CAT-A669, A670)
+
+When a task is stuck, the strongest model is asked once, thinking longer, for a different route. A slow reply is raced as soon as it is clearly slower than usual, and waits end as soon as the screen is ready.
+
+## First good plan wins (CAT-A671)
+
+When models race, a reply that cannot be carried out no longer wins just by arriving first. The next model is tried at once.
+
+## Whole menus are mapped (CAT-A672)
+
+When a cloud task opens a menu, every item in it is remembered, not only the one pressed. The planner is told the whole way to what was asked, so it can plan several presses at once. Names that look like files, addresses or accounts are left out. They reach the shared library only when every word is an everyday app word (CAT-A673), so contacts, file titles and account names never leave the PC.
+
+## Three reports, any wording (CAT-A675)
+
+A shared task unlocks after three PCs report the same app and steps, even if each said it differently. This applies when every word is everyday; otherwise the exact words must match.
+
+## The AI has the last word (CAT-A676)
+
+With a free AI connected, Talby asks it before showing a canned question or refusal. If it says this is not a task, the usual reply follows.
+
+## Stuck once, never again (CAT-A677)
+
+When Talby asks you to do one step, it notes which button you pressed (the name only, on this PC) and keeps it in the learned task, so next time it does the whole thing itself.
+
+## Experience memory (CAT-A678)
+
+Before planning, the AI is shown up to three tasks that worked before in the same app, from this PC and the shared library. Only everyday wording and button names are shown. So a similar request is planned in one go, even if it was never taught in those words.
+
+## Three slips caught (CAT-A679)
+
+In any app: an answer given to a request for action is asked again; the button just pressed is not accepted as proof when it opened new choices; and a private window is not used to hide something already done.

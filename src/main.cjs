@@ -862,9 +862,12 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(want){const reply=await runShop(want,{text,signal,scope,taskId,source});if(reply){if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'website'),...reply};}}
       const shown=require('./core/show-once.cjs').parseShowOnce(text);
       if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
+      {const rows=require('./core/row-entry.cjs').parse(text);
+        if(rows==='start'||rows==='go'&&rowsWaiting&&Date.now()-rowsWaiting.at<300000){takenAs='';const reply=await runRows(rows==='go',{signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}}
       if(require('./core/blind-fill.cjs').parse(text)){const reply=await runBlindFill({signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
-      const taskLib=require('./core/learned-moves.cjs'),steps=taskLib.again(db.settings.learnedMoves,text)||taskLib.chain(db.settings.learnedMoves,text);
-      if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
+      const taskLib=require('./core/learned-moves.cjs'),steps=taskLib.again(db.settings.learnedMoves,text,Date.now(),taskLib.wantsCopied(text)&&!privateActive()?await clip.readText():'')||taskLib.chain(db.settings.learnedMoves,text);
+      if(!steps&&taskLib.wantsCopied(text))return complete('Do it once for one of them first (I learn it), copy the list, then say this again. I take up to 100 lines, the first column of each.','window');
+      if(steps){takenAs='';const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       // Two things on two halves of the screen needs no AI (CAT-A552).
       const sides=require('./core/side-by-side.cjs'),pair=sides.parse(text);
       if(pair&&['ai','clarify','blocked'].includes(intent.type)&&permissions.policies.search!=='blocked'){runtime.set('executing','Putting them side by side…');
@@ -874,7 +877,9 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
         traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const taught=require('./core/learned-moves.cjs'),mine=taught.named(db.settings.learnedMoves,text)||(['ai','blocked','clarify'].includes(intent.type)&&!cloudWaiting(text)&&!writingRequest(text)?taught.knows(db.settings.learnedMoves,text):null);
       const goal=cloudWaiting(text)?.goal||mine?.goal||require('./core/cloud-actions.cjs').cloudGoal(text,intent,{smart:freeCloud?.usable()===true||ownUp(),writing:writingRequest(text),afterAnswer:last?.role==='assistant'&&['ai','ai-local'].includes(last.kind)&&Date.now()-last.time<600000});
-      const maybe=!goal&&intent.type==='ai'&&!writingRequest(text)&&(freeCloud?.usable()===true||ownUp())&&db.settings.cloudActions===true&&require('./core/cloud-actions.cjs').mayBeTask(text);
+      // The AI has the last word (CAT-A676): before Talby asks a canned question or refuses, it decides whether this is a task.
+      const unsure=intent.type==='clarify'||intent.type==='blocked'&&['unsupported-action','incomplete-workflow','integration-unavailable'].includes(intent.reason);
+      const maybe=!goal&&(intent.type==='ai'||unsure&&!/\b(?:timer|alarm|remind|reminder|note|calendar|volume|shut ?down|restart|delete|remove|erase|wipe|pay|buy|password)\w*\b/i.test(text))&&!writingRequest(text)&&(freeCloud?.usable()===true||ownUp())&&db.settings.cloudActions===true&&require('./core/cloud-actions.cjs').mayBeTask(text);
       const reply=(goal||maybe)&&await cloudAction(goal||text.trim(),{maybe,text,wentAhead,again:cloudAgain,signal,scope,taskId,find:intent.type==='numbers'?intent.query:null,source,mine});
       // With no AI of any kind, a task still has a way through: show it once, and it is learned (CAT-A562).
       if(!reply&&goal&&intent.type==='ai'&&freeCloud?.usable()!==true&&!ownUp()&&localEngine()?.installed()!==true&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&!writingRequest(text)&&require('./core/cloud-actions.cjs').looksLikeDoing(goal)){
@@ -1441,11 +1446,13 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   pausableWorkflow=showing?null:{id:taskId,requested:false};syncHandsOff();let result;
   try{
     result=await ca.runCloudAction({goal,maybe,before:justBefore(),capable:usable||boosted,look,signal,known,map:fullMap(),resume:waiting&&waiting.kind!=='consent'&&waiting.kind!=='shared'?waiting.run:null,approved:wentAhead&&waiting?.kind==='step',
-      paused:()=>pausableWorkflow?.requested===true,say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
+      paused:()=>pausableWorkflow?.requested===true,deeper:!onDevice&&ownUp(),past:[...db.settings.learnedMoves||[],...(db.settings.shareMoves===false?[]:(db.settings.sharedRecipes||[]).filter(r=>!r.map).map(r=>require('./core/shared-moves.cjs').accept(r)?.entry).filter(Boolean))],say:words=>runtime.set(/^Working out/.test(words)?'thinking':'executing',words),
       show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
         // With spoken replies on, a spoken request hears each step too, softly after a whisper (CAT-A509).
         if(source==='voice'&&speaksAnswers())readAloud(step[0].toUpperCase()+step.slice(1)+'.',{quiet:lastLoudness.whisper});if(item?.bounds)try{await showNumbers(window,[item],{highlight:true,signal});}catch(error){if(signal.aborted)throw error;}}:null,
-      handover:showing?null:async()=>{runtime.set('executing','Your turn: do the next step, and I’ll take it from there.');hideNumbers();if(source==='voice'&&speaksAnswers())readAloud('Your turn. I’ll take it from there.',{quiet:lastLoudness.whisper});},
+      handover:showing?null:async()=>{runtime.set('executing','Your turn: do the next step, and I’ll take it from there.');hideNumbers();if(source==='voice'&&speaksAnswers())readAloud('Your turn. I’ll take it from there.',{quiet:lastLoudness.whisper});
+        // Their clicks are noted (names only, on this PC) to learn the step they show (CAT-A677).
+        return privateActive()?null:{watched:desktopBridge.watchClicks({talbyPid:process.pid,signal}).catch(()=>null)};},
       game:ca.isGame(goal),left:()=>freeCloud?.snapshot().remaining??0,local:onDevice,maySee:!onDevice&&db.settings.cloudWords===true,see:onDevice?null:async window=>{
         const {windowsOcr}=require('./core/screen-text.cjs');let shot=null;
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
@@ -1477,6 +1484,7 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
   // The model said it is chat, or found nothing to press: the usual answer follows.
   if(maybe&&result.state!=='answered'&&result.state!=='approval'&&result.state!=='question'&&!result.run.moves.length&&!result.run.acted)return null;
   keepMap(appMap.note(db.settings.appMap,result.run.moves.length?first.window?.app||'':'',result.run.moves.map(x=>x.do==='click'?x:null)));
+  if(result.run.inside)keepMap(appMap.inside(db.settings.appMap,first.window?.app||'',result.run.inside));
   // Words were not enough either: a picture is the last step, behind its own yes (CAT-A521).
   if(result.state==='stuck'&&result.run.sight&&!result.run.acted&&!result.reason&&!onDevice&&!ca.isGame(goal)&&(usable||boosted&&ownAccounts().sees())&&first.window){
     if(db.settings.cloudPictures===true)return pointByPicture(text,goal,first.window,signal);
@@ -3221,9 +3229,11 @@ async function shareLearnedPlaces(edges){
   if(!sharing()||db.settings.shareTold!==true||!edges.length)return;
   const client=require('./core/share-client.cjs'),own=[require('node:os').userInfo().username];
   if(!db.settings.shareDevice)persistField('settings',{...db.settings,shareDevice:client.newDevice()});
-  for(const edge of edges.slice(0,5)){
-    try{const sent=await client.contribute({edge,device:db.settings.shareDevice,sent:db.settings.shareSent||[],own});
-      if(sent!==db.settings.shareSent&&sharing())persistField('settings',{...db.settings,shareSent:sent});}catch{return;}
+  // What was pressed goes first; names seen in a menu follow, a few per task, as the server takes 20 a day (CAT-A673).
+  let left=5;
+  for(const edge of [...edges].sort((a,b)=>Boolean(a.seen)-Boolean(b.seen))){
+    try{const before=db.settings.shareSent||[],sent=await client.contribute({edge,device:db.settings.shareDevice,sent:before,own});
+      if(sent!==before&&sharing()){persistField('settings',{...db.settings,shareSent:sent});if(--left<1)return;}}catch{return;}
   }
 }
 // “Find me an affordable …” and “buy me this” (CAT-A533). The page's own “Add to cart” needs no AI; a shop that names it
@@ -3264,27 +3274,48 @@ async function runBlindFill({signal,scope,taskId}){
   const online=db.settings.cloudActions===true&&!['local','manual'].includes(normalizeMode(db.settings.routeMode)),sources=cloudSources(online&&freeCloud?.usable()===true,online&&ownUp());
   runtime.set('executing','Filling the form…');
   const done=await require('./core/blind-fill.cjs').run({window,items,text:await clip.readText(),signal,
-    read:at=>desktopBridge.pointElement(at,{signal,open:true}),
-    click:async(box,handle)=>{const action={type:'click',name:box.name.trim().slice(0,80)};
-      const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label:action.name}}):null;
-      signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
-      await desktopBridge.clickRef(box.ref,handle,{signal});},
-    type:async value=>{const action={type:'keys',text:value,repeat:1};
-      const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label:'form box'}}):null;
-      signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
-      await dispatchLocal(action,signal);},
+    ...formHands({signal,scope,taskId}),
     ask:sources.length?async(messages,schema)=>(await aiRouter.act(sources,messages,schema,AbortSignal.any([signal,AbortSignal.timeout(6000)]))).reply:null});
   return {used:'pc',message:done.message,evidence:{state:done.filled.length?'verified':'unchanged',method:done.filled.length?'uia-read-back':'uia-read'}};
+}
+// The hands for filling forms: each press and each typed value goes through the same permission as anywhere else.
+function formHands({signal,scope,taskId}){
+  const allow=async(action,label)=>{const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label}}):null;
+    signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});};
+  return {
+    read:at=>desktopBridge.pointElement(at,{signal,open:true}),
+    click:async(box,handle)=>{const action={type:'click',name:box.name.trim().slice(0,80)};await allow(action,action.name);await desktopBridge.clickRef(box.ref,handle,{signal});},
+    type:async value=>{const action={type:'keys',text:value,repeat:1};await allow(action,'form box');await dispatchLocal(action,signal);},
+  };
+}
+// “Enter all of these from what I copied” (CAT-A663): row 1 first, the rest only on “enter them all”.
+let rowsWaiting=null;
+async function runRows(go,{signal,scope,taskId}){
+  const unchanged=message=>({message,evidence:{state:'unchanged',method:'local-state'}});
+  if(privateActive())return unchanged('Private mode is on, so I’m not reading the screen or what you copied.');
+  if(process.platform!=='win32'&&!smokeMode)return unchanged('Entering rows works on Windows for now.');
+  const {window,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
+  if(!window)return unchanged('Click into the form first, then say it again by voice.');
+  const no=require('./core/cloud-actions.cjs').refusal(window);if(no)return unchanged(no);
+  const entry=require('./core/row-entry.cjs'),waiting=rowsWaiting;rowsWaiting=null;
+  if(go&&waiting.window!==window.handle)return unchanged('That isn’t the form row 1 went into, so I didn’t type anything.');
+  const text=go?waiting.text:await clip.readText(),plan=entry.plan(items,text);
+  if(plan.error)return unchanged(plan.error);
+  if(go&&!plan.save)return unchanged('I no longer see the Add or Save button, so I didn’t press anything.');
+  const done=await entry.run({window,plan,go,...formHands({signal,scope,taskId}),signal,wait:ms=>new Promise(r=>setTimeout(r,ms)),say:words=>runtime.set('executing',words)});
+  if(done.ready)rowsWaiting={text,window:window.handle,at:Date.now()};
+  return {used:'pc',message:done.message,evidence:{state:'verified',method:'uia-read-back'}};
 }
 async function runChain(steps,{signal,scope,taskId,source}){
   const done=[];
   for(const mine of steps){
     signal.throwIfAborted();
+    if(steps.length>8)runtime.set('executing',`${done.length+1} of ${steps.length}: ${mine.alias}`);
     const reply=await cloudAction(mine.goal,{text:mine.said,wentAhead:false,again:false,signal,scope,taskId,source,mine});
-    if(reply?.evidence?.state!=='verified')return {used:done.length?'pc':null,message:`${done.length?`Done: ${done.join(', ')}. `:''}“${mine.alias}” stopped here, so I did nothing after it.\n\n${reply?.message||'I couldn’t run it from here.'}`,evidence:{state:done.length?'handoff':'unchanged',method:'uia-read'}};
+    if(reply?.evidence?.state!=='verified')return {used:done.length?'pc':null,message:`${done.length?(done.length>8?`Done: ${done.length} of ${steps.length}. `:`Done: ${done.join(', ')}. `):''}“${mine.alias}” stopped here, so I did nothing after it.\n\n${reply?.message||'I couldn’t run it from here.'}`,evidence:{state:done.length?'handoff':'unchanged',method:'uia-read'}};
     done.push(`“${mine.alias}”`);
   }
-  return {used:'pc',message:`Done: ${done.join(', then ')}. I checked each one on the screen.`,evidence:{state:'verified',method:'uia-read-back'}};
+  return {used:'pc',message:done.length>8?`Done all ${done.length}. I checked each one on the screen.`:`Done: ${done.join(', then ')}. I checked each one on the screen.`,evidence:{state:'verified',method:'uia-read-back'}};
 }
 // The step where a learned task last stopped, so it can be put right by showing it once (CAT-A526).
 let stuckStep=null,lastTask=null;

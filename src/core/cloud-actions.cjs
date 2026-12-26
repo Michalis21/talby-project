@@ -48,10 +48,10 @@ Steps, at most ${LIMITS.batch}, run in order:
 {"do":"key","combo":"ctrl+s"} presses a key or shortcut (enter, tab, escape, arrows, page down, f1 to f12, ctrl/alt/shift + key); never a single letter unless it is in the shortcuts listed for this window. A shortcut written in a control’s name works too. Prefer a listed shortcut to hunting through menus
 {"do":"scroll","direction":"down"}
 {"do":"open","name":"Notepad"} opens an app or a well-known website
-Plan as many steps as you are sure of in one reply; requests are limited. When a step opens something whose controls you can't see yet, stop there and set "finished" to false.
+Plan as many steps as you are sure of in one reply; requests are limited. Plan the whole task in one reply. A control that will only appear after an earlier step (in a menu, a dialog or the next page) is named by its label instead of a number: {"do":"click","name":"Save as"} (also "double" and "right"). Talby waits for it and checks it is there; if it is not, you are shown the screen again. Only when you can't know what comes next, stop there and set "finished" to false.
 To get something off the screen, minimise it; close only when asked to close. To hide that something was looked up, remove it from history; a new private window hides nothing already done. Set "finished" to true when the request is complete after these steps. "expect" is then a short word or phrase that will be visible on the screen as proof, else "".
 What you need is often not in the list yet. It may be inside another control (Menu, More, View, Settings, Preferences, a profile button): press that one and you will be shown what is inside. It may be further down: scroll. Shortcuts work even when no control shows them (ctrl+plus zooms in, ctrl+f finds, ctrl+p prints).
-Never guess the number of a control that will only appear after a step.
+Never guess the number of a control that will only appear after a step: name it.
 If it can't be done here (the window is clearly the wrong kind of app), reply with no steps, "finished" false and the reason in "say". "say" is one short plain sentence for the person.
 People speak casually: act on what they want to end up with, not their exact words. “This” or “it” means what is open in the window now, so don't ask which one.
 If a step opened the wrong menu or panel, press escape and try a different one.
@@ -89,7 +89,7 @@ function describeScreen(screen){
 function buildMessages(goal,screen,done,game=false,places=[],capable=false,before=''){
   // The last task, so “the other one”, “not that” or “again” mean something (CAT-A547).
   const history=(before?`\nJust before this (use it only if the request points back to it, as in “it”, “the other one”, “again” or a correction): ${clip(redact(before),600)}`:'')+(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
-  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window,goal)?`\nShortcuts that work in this window: ${shortcutLine(screen.window,goal)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
+  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${whoLine(goal)}${AGAINST_PEOPLE.test(goal)?`\n${HAND_OVER}`:''}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window,goal)?`\nShortcuts that work in this window: ${shortcutLine(screen.window,goal)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
 }
 
 // Controls on this screen that weren't among these names: a menu, a dialog or a page has opened.
@@ -99,6 +99,10 @@ const unseen=(items,known)=>{const had=new Set(known);return new Set(namesOf(ite
 // Controls that usually hold more inside. A small model often says a thing can't be done without pressing any of them.
 const OPENER=/^(?:(?:main )?menu|more(?: options| actions)?|see more|view|settings|settings and more|preferences|options|tools|profile|user settings|account|my status)$/i;
 const OPENER_MENU=/^(?:new|file|edit|view|insert|format|tools|sort|menu|options|more(?: options| actions)?)$/i;
+// Three slips caught for any app (CAT-A679): telling when asked to do, “proving” a task with the button just pressed, and
+// opening a private window to hide something already done.
+const ASKS_TO_KNOW=/\?|^(?:(?:please|can you|could you|hey|talby) )*(?:what|who|when|where|why|how|which|is|are|am|do|does|did|can|could|tell|read|check|translate|summari[sz]e|explain|find out|look|show)\b/i;
+const ALREADY_SEEN=/\b(?:looked (?:this|that|it) up|i (?:searched|visited|watched|browsed)|my history)\b/i;
 const HIDING=/\b(?:off (?:my|the) screen|out of (?:the )?(?:way|sight)|hide (?:this|it|that)|boss)\b/i;
 const openersOf=items=>items.map(labelOf).filter(n=>OPENER.test(n)).slice(0,4);
 
@@ -149,6 +153,8 @@ function parseReply(raw,count){
     if(s.do==='key'&&steps.length&&typeof s.combo==='string'&&/^[a-z0-9]$/i.test(s.combo.trim())){cut=true;break;}
     if(s.do==='drag'){if(![s.n,s.to].every(v=>Number.isInteger(v)&&v>=1&&v<=count)||s.n===s.to)return null;steps.push({do:'drag',n:s.n,to:s.to});}
     // A number past the list is a guess about the next screen: the steps before it still run (CAT-A573).
+    // A control on a screen not seen yet, named by its label (CAT-A664).
+    else if(onControl(s)&&s.do!=='drag'&&s.n===undefined){const name=clip(s.name,80);if(!name)return null;steps.push({do:s.do,name});}
     else if(onControl(s)){if(!Number.isInteger(s.n)||s.n<1||s.n>count){if(!steps.length||!Number.isInteger(s.n)||s.n<1)return null;cut=true;break;}steps.push({do:s.do,n:s.n});}
     else if(s.do==='search'){const text=typeof s.text==='string'?s.text.trim():'';if(!text||text.length>120||/[\x00-\x1f\x7f]/.test(text))return null;steps.push({do:'search',text});}
     else if(s.do==='wait')steps.push({do:'wait'});
@@ -179,6 +185,11 @@ function repairedControl(items,want){
   const same=items.filter(i=>i.kind!=='Words'&&plain(i.name,i.kind)===name),kin=same.filter(i=>i.kind===want.kind);
   return kin.length===1?kin[0]:!kin.length&&same.length===1?same[0]:null;
 }
+// The control a plan named before it could be seen (CAT-A664): exactly one must answer to the label.
+function namedControl(items,name){
+  const real=items.filter(i=>i.kind!=='Words'),exact=real.filter(i=>fold(i.name)===fold(name));if(exact.length)return exact.length===1?exact[0]:null;
+  const same=real.filter(i=>plain(i.name,i.kind)===plain(name));return same.length===1?same[0]:null;
+}
 // Why a step must wait for the person, or null.
 function needsYes(step,item,{window,typed,tabbed,items=[]}){
   // Dropping something on a bin is deleting it.
@@ -208,6 +219,27 @@ const instruction=(step,item)=>step.do==='drag'?`drag “${labelOf(item)||'it'}�
 const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return reject(new Error('Task cancelled.'));const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);resolve();},ms);function stop(){clearTimeout(t);reject(new Error('Task cancelled.'));}signal?.addEventListener('abort',stop,{once:true});});
 
 // deps: look() → {window,items} | {window:null,items:[]}; words(window) → visible text, read and used on this PC only;
+// A match against people is set up and handed over (CAT-A665): moving for the person there would be cheating their opponent.
+const AGAINST_PEOPLE=/\b(?:play|match|game)\b.*(?:\b(?:with|against|versus|vs)\b (?:a |an |another |some |other |real |random )*(?:player|person|someone|somebody|people|opponent|human|stranger|friend)s?\b|\bplay online\b|\bonline (?:match|game)\b)/i;
+const HAND_OVER='This match is against a real person: open the game, start or join the match, then set "finished" to true. Never make a move in it.';
+// “Send it to my boss” names a person Talby doesn't know yet (CAT-A666): never a guessed address.
+const SOMEONE=/\b(?:send|sent|email|mail|message|text|share|invite|forward)\b.*\bmy (boss|manager|teacher|professor|landlord|doctor|accountant|mom|mum|dad|wife|husband|partner|brother|sister|friend|team|colleague)\b/i;
+const whoLine=goal=>{const m=SOMEONE.exec(goal);return m?`\n“My ${m[1]}” is a real person: write everything else first, then use a contact the screen shows as theirs. If none does, ask once who to put there. Never make up a name or an address.`:'';};
+// Get there first (CAT-A598): a task that names its place, or can only happen in one, is taken there before anything else.
+// [what the request says, what to open, how the window in front shows it is already there]
+const PLAYS=(word,site)=>[new RegExp(`\\b(?:play|start|solve)\\b.*\\b${word}\\b|\\b${word}\\b.*\\bplay\\b`,'i'),site,new RegExp(`\\b${word}\\b`,'i')];
+const PLACES=[PLAYS('chess','lichess.org'),PLAYS('2048','play2048.co'),PLAYS('wordle','nytimes.com/games/wordle'),PLAYS('minesweeper','minesweeper.online'),PLAYS('sudoku','sudoku.com'),PLAYS('solitaire','solitr.com'),
+  [/^(?:please )?draw\b/i,'Paint',/paint|photoshop|gimp|figma|canva|whiteboard/i],
+  ...['youtube','spotify','netflix','gmail','whatsapp','discord','notepad','paint','calculator','excel','powerpoint'].map(name=>[new RegExp(`\\b(?:on|in) (?:the )?${name}\\b`,'i'),name,new RegExp(name,'i')])];
+const placeFor=(goal,window)=>{const at=`${window?.title||''} ${window?.app||''}`,found=PLACES.find(([says])=>says.test(goal));if(found)return found[2].test(at)?null:found[1];
+  const name=gameNamed(goal);return name&&!fold(at).includes(name)?`search:play ${name} game online`:null;};
+const circling=(run,name,where='')=>{if(!OPENER.test(String(name).trim()))return false;const key=`${fold(name)}|${where}`,seen=run.opened||(run.opened={});seen[key]=(seen[key]||0)+1;return seen[key]>2;};
+const GUARDED=/firewall|antivirus|defender|security|protection|password|two.?factor|2fa|encrypt|location|camera|microphone/i;
+function switchAsked(goal,items){
+  const m=/^(?:please )?(turn on|turn off|switch on|switch off|enable|disable) (?:the )?(.{3,40}?)(?: (?:in|on) this (?:app|window|page))?[.!]?$/i.exec(String(goal).trim());if(!m||GUARDED.test(m[2]))return null;
+  const name=fold(m[2]),hits=items.filter(i=>fold(i.name)===name&&(i.state==='on'||i.state==='off'));
+  return hits.length===1&&!riskyName(hits[0].name)?{item:hits[0],want:/^(?:turn on|switch on|enable)$/i.test(m[1])?'on':'off'}:null;
+}
 // Cookie banners are turned down, never accepted, before a task starts (CAT-A592). Only wordings no other button uses.
 const TURN_DOWN=/^(?:reject all(?: cookies| optional cookies)?|decline all(?: cookies)?|refuse all(?: cookies)?|deny all cookies|(?:use )?(?:only )?(?:strictly )?(?:necessary|essential) cookies(?: only)?|continue without accepting)$/i;
 const banner=items=>items.find(i=>/^(?:Button|Hyperlink)$/.test(i.kind)&&TURN_DOWN.test(String(i.name).trim())&&/cookie|reject|decline|refuse|accepting/i.test(i.name));
@@ -216,7 +248,7 @@ const banner=items=>items.find(i=>/^(?:Button|Hyperlink)$/.test(i.kind)&&TURN_DO
 // step needs it; sent to the AI only with maySee, the person's separate yes.
 // resume continues an earlier run. With approved, the one step that waited for "Go ahead" may run; without it (the person took over
 // and said "continue") the screen may have changed, so the next steps are planned afresh.
-async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,maybe=false,capable=false,resume=null,approved=false,paused=()=>false,handover=null,show=null,local=false,map=null,see=null,maySee=false,before='',game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
+async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},known=null,maybe=false,capable=false,resume=null,approved=false,paused=()=>false,handover=null,past=[],deeper=false,show=null,local=false,map=null,see=null,maySee=false,before='',game=false,left=()=>Infinity,signal,now=Date.now,settle=LIMITS.settleMs}){
   const most=game?GAME:capable?ROOMY:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
   let waited=0;const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
@@ -226,20 +258,38 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const no=banner(screen.items);
     if(no){try{await click(no,screen.window.handle,'click');run.cleared=true;await wait(settle*2,signal);screen=await look();}catch(error){if(signal?.aborted)throw error;}}
   }
-  const end=(state,message,more={})=>({state,message:run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
+  // Waits only as long as the screen is still changing (CAT-A595): it moves on once something new has appeared and held still.
+  const print=s=>`${s.window?.title||''}|${s.window?.app||''}|${s.items.map(i=>i.name).join('|')}`;
+  const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
+  const place=!resume&&!show&&!local&&!known&&!maybe&&placeFor(goal,screen.window);
+  if(place){say(`Going to ${place}…`);if(await open(place)!==false){await settled(print(screen),settle*8);screen=await look();}}
+  const end=(state,message,more={})=>({state,message:state==='done'&&AGAINST_PEOPLE.test(goal)?'The online match is open. Your moves are yours: playing a real person for you would be cheating them.':run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
+  // A switch named in the request and standing in front needs no AI (CAT-A660): flipped, then read back.
+  const flip=!resume&&!show&&!game&&!known&&!local&&screen.window&&!refusal(screen.window)&&switchAsked(goal,screen.items);
+  if(flip&&flip.item.state!==flip.want){
+    const {item,want}=flip,said=`“${item.name}”`;run.acted=true;
+    await click(item,screen.window.handle,'click');await wait(settle*2,signal);screen=await look();
+    const now_=screen.items.find(i=>i.name===item.name&&i.kind===item.kind);(run.flipped||(run.flipped=[])).push(item.name);run.done.push(`Clicked ${said}`);
+    if(now_?.state===want)return end('done','',{switched:`${said} is now ${want}. I read the switch back.`});
+  }
   // Your turn, then mine (CAT-A586): stuck partway, it waits for the person's one step, sees the screen change and finishes.
   const takeTurns=async()=>{
     if(!handover||run.handed||show||game||local||!run.moves.length||!screen.window||run.requests-from.requests>=most.requests)return false;
     run.handed=true;const picture=async()=>`${describeScreen(screen)} ${screen.window?await words(screen.window):''}`;
-    screen=await look();const was=await picture(),since=now();await handover({window:screen.window});
+    screen=await look();const was=await picture(),since=now();const help=await handover({window:screen.window});
     for(;;){await wait(settle*2,signal);if(paused())return false;screen=await look();if(screen.window&&!refusal(screen.window)&&await picture()!==was)break;if(now()-since>most.showMs)return false;}
-    waited+=now()-since;run.helped=true;run.last='';run.planned=null;run.done.push('(The person did the next step themselves and the screen changed. Carry on from here. If the request is done now, say finished with no steps.)');return true;
+    // The step the person just did is remembered, so next time Talby does it itself (CAT-A677).
+    const seen=help?.watched&&await Promise.race([help.watched,wait(help.ms||6000,signal).then(()=>null)]),made=seen&&require('./show-once.cjs').movesFrom(seen);
+    const taught=Boolean(made&&!made.error&&fold(made.app)===fold(run.app));if(taught){run.moves.push(...made.moves);run.taught=true;}
+    waited+=now()-since;run.helped=!taught;run.last='';run.planned=null;run.done.push('(The person did the next step themselves and the screen changed. Carry on from here. If the request is done now, say finished with no steps.)');return true;
   };
   const played=()=>end('paused',`I made ${count(run)==='1 step'?'1 move':`${count(run,true)} moves`} so far. Say “continue” and I’ll keep playing.`);
-  // Waits only as long as the screen is still changing (CAT-A595): it moves on once something new has appeared and held still.
-  const print=s=>`${s.window?.title||''}|${s.window?.app||''}|${s.items.map(i=>i.name).join('|')}`;
-  const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
+  const learnOpened=items=>{const p=run.pending;if(!p)return;const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!p.had.has(fold(i.name)));
+    if(fresh.length){(run.inside||(run.inside=[])).push({from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
   const perform=async step=>{
+    if(step.do==='key'&&step.combo==='ctrl+shift+n'&&ALREADY_SEEN.test(run.goal)&&!run.kept){run.kept=true;run.done.push('(A new private window hides nothing already done. Remove it from the history instead.)');return {lost:true};}
+    // A menu opened twice and left both times isn't the way (CAT-A599): pressing it a third time is going in circles.
+    if(!game&&!show&&!step.learned&&step.do==='click'&&circling(run,step.want.name,print(screen))){run.done.push(`(“${step.want.name}” was already pressed twice. Do not press it again: use what it showed, another control, a search box or another way.)`);return {lost:true};}
     signal?.throwIfAborted?.();
     // One go-ahead is for one step, whatever happens to it.
     const yes=allowed;allowed=null;
@@ -247,7 +297,16 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do!=='open'&&step.do!=='search')screen=await (onControl(step)&&step.want.kind==='Words'?lookWithWords():look());
     const no=refusal(screen.window);if(no&&step.do!=='open'&&step.do!=='search')return {stop:end('refused',no)};
     if(!screen.window&&step.do!=='open'&&step.do!=='search')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
-    let item=null;if(onControl(step)){item=sameControl(screen.items,step.want);
+    // What the menu just opened is remembered for next time (CAT-A672).
+    learnOpened(screen.items);
+    let item=null;if(step.ahead){
+      item=namedControl(screen.items,step.want.name);
+      // It waits for the screen the plan expected, and no longer than that takes.
+      for(let spent=0;!item&&spent<settle*14;spent+=settle/2){await wait(settle/2,signal);screen=await look();if(!screen.window||refusal(screen.window))return {lost:true};item=namedControl(screen.items,step.want.name);}
+      if(!item){run.done.push(`(“${step.want.name}” did not appear.)`);return {lost:true};}
+      // The next named press is judged against this screen.
+      run.planned=namesOf(screen.items);
+    }else if(onControl(step)){item=sameControl(screen.items,step.want);
       // A window that is still drawing may not list it yet: one more look, then it counts as gone.
       if(!item){await wait(settle*2,signal);screen=await (step.want.kind==='Words'?lookWithWords():look());if(!screen.window||refusal(screen.window))return {lost:true};item=sameControl(screen.items,step.want);
         // Remembered steps may start inside a menu that is closed: the app map says what to open (CAT-A519).
@@ -299,6 +358,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do==='type')run.typed=true;else if(why)run.typed=false;
     run.tabbed=step.do==='key'?/(?:^|\+)tab$/.test(step.combo)||(run.tabbed&&/^(?:up|down|left|right)$/.test(step.combo)):false;
     run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
+    run.pending=step.do==='click'&&appMap.opens(item)?{from:{name:item.name,kind:item.kind},had:new Set(namesOf(screen.items))}:null;
     run.acted=true;if(step.do==='open')await settled(print(screen),settle*8);else await wait(step.do==='type'?settle/3:settle,signal);return {};
   };
   // Runs the queued steps. Returns a final result, or null to look again.
@@ -332,6 +392,13 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   // Always a way (CAT-A551): where this window can't, the planner is sent to an app or a site that can. Once per task.
   // A window that is only drawn keeps its own second way: the picture (CAT-A521).
   // It is asked once more, and picks the app or site itself: a search forced on every dead end made it score worse (CAT-A556).
+  // Stuck is not the end (CAT-A669): once per task the strongest model is asked, thinking longer, for a different route.
+  const rescue=()=>{
+    if(run.rescued||!deeper||game||show||local||maybe||run.requests-from.requests>=most.requests)return false;
+    Object.assign(run,{rescued:true,deep:true,last:'',bad:0});
+    run.done.push('(That way is not working. Think again from the start and take a different route: another menu, a keyboard shortcut, a search box, another app or a website. Do not repeat a press that did nothing.)');
+    return true;
+  };
   const another=()=>{
     if(run.detoured||/\bhere\b/i.test(goal)||run.sight||!capable||game||show||local||maybe||run.requests-from.requests>=most.requests)return false;
     Object.assign(run,{detoured:true,last:''});
@@ -364,6 +431,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // The title bar's own buttons say nothing about what the app can do.
     if(!items.some(i=>!/^(?:minimi[sz]e|maximi[sz]e|restore|close|system|application)$/i.test(i.name.trim()))||game){const out=await blind();if(out)return out;if(out===false)continue;}
     // The model remembers nothing between asks, so it is told what its last steps did (CAT-A572).
+    learnOpened(items);
     const names=namesOf(items);let note=null;
     if(!game&&run.moves.length>(run.movesAt||0)&&run.names){const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!run.names.includes(fold(i.name))).slice(0,8).map(i=>i.name);
       note=fresh.length?`(Those steps brought up: ${fresh.map(n=>`“${n.slice(0,30)}”`).join(', ')}. If opening this was the whole request, say finished with no steps.)`:'(Those steps brought up nothing new. If the job is done, say finished; a reload or a save often shows nothing. If not, try a different control, not the same one.)';
@@ -372,7 +440,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.names=names;run.movesAt=run.moves.length;
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
-    try{const messages=buildMessages(goal,{...screen,items},note?[...run.done,note]:run.done,game,appMap.hints(map,screen.window?.app,goal),capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};raw=await ask(messages,SCHEMA);}
+    try{const messages=buildMessages(goal,{...screen,items},note?[...run.done,note]:run.done,game,[...appMap.hints(map,screen.window?.app,goal),...require('./learned-moves.cjs').examples(past,goal,screen.window?.app)],capable,before);if(maybe&&!run.done.length&&messages[0]?.role==='system')messages[0]={...messages[0],content:messages[0].content+MAYBE};if(run.deep){messages.deep=true;run.deep=false;}messages.usable=text=>Boolean(parseReply(text,items.length));raw=await ask(messages,SCHEMA);}
     // The free AI is busy, offline or used up: nothing done so far is hidden, and nothing more is tried.
     catch(error){if(signal?.aborted||!error?.code)throw error;
       return end('stuck',`${error.message}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`,{reason:error.code,ask:goal});}
@@ -392,6 +460,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       if(run.pushed||run.requests-from.requests>=most.requests)return end('stuck','I couldn’t find it from this window. Open the page that has it and ask again, or say watch me, and do it once.');
       run.pushed=true;run.done.push('(Do not ask that. The person cannot see the numbers and wants you to do the steps. Choose from the list yourself, or open the menu, settings or app that has it.)');continue;
     }
+    if(capable&&!reply.steps.length&&reply.finished&&/^answer:/i.test(reply.say.trim())&&!ASKS_TO_KNOW.test(goal.trim())&&!run.done.length&&!run.toldOff){run.toldOff=true;run.last='';run.done.push('(That asks for something to be done, not told. Do it with steps. Only if nothing at all can be pressed, answer again.)');continue;}
     if(capable&&!reply.steps.length&&reply.finished&&/^answer:/i.test(reply.say.trim()))return end('answered',withProof(reply.say.trim().slice(7).trim(),[screen.window?.title,...screen.items.map(x=>x.name),screen.window?await words(screen.window):'',screen.text]));
     if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
     // Nothing was tried yet and something here may hold what it was looking for: asked to look once, never twice.
@@ -411,14 +480,19 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       if(next){run.peeked=true;run.planned=null;run.queue=[{do:'click',want:{ref:next.ref,name:next.name,kind:next.kind}}];run.finished=false;run.expect='';const out=await drain();if(out)return out;continue;}
     }
     if(!reply.steps.length&&!reply.finished&&another())continue;
+    if(!reply.steps.length&&!reply.finished&&rescue())continue;
     if(!reply.steps.length&&!reply.finished&&await takeTurns())continue;
     if(!reply.steps.length&&!reply.finished)return end('stuck',reply.say||'I couldn’t find a way to do that in this window.');
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
-    const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last){if(await takeTurns()||another())continue;return end('stuck','I tried that and nothing changed, so I stopped.');}run.last=mark;
+    const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last){if(rescue()||await takeTurns()||another())continue;return end('stuck','I tried that and nothing changed, so I stopped.');}run.last=mark;
     run.planned=game?null:namesOf(items);run.acted=false;run.seen=[...new Set([...(run.seen||[]),...namesOf(items)])];
-    const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?{do:s.do,want:wanted(s.n)}:s);
+    const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?(s.n?{do:s.do,want:wanted(s.n)}:{do:s.do,want:{ref:null,name:s.name,kind:null},ahead:true}):s);
     run.finished=reply.finished;run.expect=reply.finished?reply.expect:'';
     const out=await drain();if(out)return out;
+    // The button just pressed being on the screen proves nothing, when it opened choices not yet looked at.
+    const pressed=run.moves.at(-1);
+    if(run.finished&&capable&&!game&&!run.doubted&&reply.steps.length&&pressed?.do==='click'&&run.expect&&fold(run.expect)===fold(pressed.name||'')){
+      const after=await look();if(run.planned&&unseen(after.items,run.planned)>=2){run.doubted=true;run.finished=false;run.expect='';run.last='';continue;}}
     if(run.finished){
       if(await proven())return end('done','',{expect:run.expect});
       const value=namedIn(goal);
@@ -451,9 +525,11 @@ const harmless=run=>!run.risky&&(run.moves||[]).every(m=>m.do!=='drag'&&!(m.name
 function report(result,{remaining=null}={}){
   const real=result.run.done.filter(d=>!d.startsWith('(')),list=real.length&&!result.run.game?`\n\n${real.map((d,i)=>`${i+1}. ${d}`).join('\n')}`:'';
   const cost=result.requests&&result.run.local?'\n\n_Worked out on this PC, so nothing left it._':result.requests?`\n\n_Worked out online from ${result.run.sight?'names and short words':'control names'}, no picture. This used ${result.requests} cloud request${result.requests===1?'':'s'}${Number.isInteger(remaining)?`, ${remaining} free requests left today`:''}._`:result.learned&&result.judged==='online'?'\n\n_I recognised what you taught me. Your words and your taught tasks were checked online this once; next time nothing leaves your PC._':result.learned?`\n\n_I remembered how to do this, so nothing left your PC.${result.repaired?' A control had changed its name, so I updated what I learned.':''}_`:'';
+  if(result.switched)return `Done. ${result.switched}`;
   if(result.run.show&&result.state==='done')return `That’s it, you did it. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.run.show&&result.state==='unproven')return `Those were the steps. I couldn’t confirm the result on the screen, so please have a look.${list}${cost}`;
   const safe=real.length&&harmless(result.run)?'\n\n✓ I pressed nothing that sends, pays or deletes.':'';
+  if(result.state==='done'&&result.run.taught&&!result.run.helped)return `Done, the two of us. I checked: “${result.expect}” is on the screen. I learned the step you showed me, so next time I do it myself.${list}${cost}`;
   if(result.state==='done'&&result.run.helped)return `Done, the two of us. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${safe}${cost}`;
   if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${safe}${cost}`;
@@ -490,18 +566,42 @@ const APPS='word|excel|powerpoint|outlook|notepad|paint|photos|spotify|youtube|c
 const ORDER=new RegExp(`^(?:please |can you |could you |now |just )*(?:${VERBS})\\b`),NAMED=new RegExp(`\\b(?:${THING})\\b`),IN_APP=new RegExp(`\\b(?:in|on|from|to) (?:the |my )?(?:${APPS})(?: app)?$`),HERE=/\b(?:this|these|that|here|selected|my (?:screen|background|status|hand|camera)|the (?:first|second|third|next|last|top|bottom))\b/;
 const FORCED=/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please\s+)?(?:(?:use|ask) (?:the |my )?(?:free )?(?:cloud|cloud ai|ai) to|cloud action[:,]?|on (?:my|the|this) screen[:,]?|in this (?:app|window|program)[:,]?)\s+(\S.{2,})$/i;
 // Games: only when asked to play in the window, never “Play Coldplay”.
-const PLAY=/^(?:please |can you |could you )*(?:play (?:this|the|my) (?:game|board|round|level)|play (?:this |the )?(?:2048|chess|checkers|sudoku|minesweeper|solitaire|wordle|tic tac toe|connect four|hangman|battleship)|play (?:my|the|your) (?:next )?(?:move|turn)|make (?:a|the|your|my) (?:next )?move|(?:solve|finish) (?:this|the) (?:game|puzzle|sudoku|board|wordle))(?: game| puzzle)?(?: for me| with me| against me| here| on my screen| now)*$/;
+const PLAY=/^(?:please |can you |could you )*(?:play (?:this|the|my) (?:game|board|round|level)|play (?:this |the )?(?:2048|chess|checkers|sudoku|minesweeper|solitaire|wordle|tic tac toe|connect four|hangman|battleship)|play (?:my|the|your) (?:next )?(?:move|turn)|make (?:a|the|your|my) (?:next )?move|(?:solve|finish) (?:this|the) (?:game|puzzle|sudoku|board|wordle))(?: game| puzzle)?(?: for me| with me| against me| (?:with|against|vs) (?:a |the )?(?:bot|computer|ai|engine|machine|cpu)| here| on my screen| now)*$/;
 // “Show me how to …”: the same plan, but the person does each step. It must say it is about what is in front of them.
 const SHOW=/^\s*(?:(?:hey |ok |okay )?talby[,:]?\s+)?(?:please |can you |could you )?(?:(?:show me where to|teach me where to)\s+(.+?)(?:\s+(?:here|in this (?:app|window|program)|on this (?:page|screen|window)))?|(?:show me how to|teach me how to|teach me to|walk me through how to|guide me through how to)\s+(.+?)\s+(?:here|in this (?:app|window|program)|on this (?:page|screen|window)))\s*[.!?]*\s*$/i;
 const parseShow=text=>{const m=typeof text==='string'&&text.length<=200&&SHOW.exec(text);return m?(m[1]||m[2]).trim():null;};
-const isGame=text=>PLAY.test(fold(text).replace(/^(?:hey |ok |okay )?talby /,''));
+// Several things in one breath (CAT-A662): “make …, send it to …, and arrange …” is a task, not a question.
+const DOES='(?:send|email|share|schedule|arrange|book|set up|post|save|print|add|upload|attach|invite)';
+const CHAINED=new RegExp(`^(?:(?:hey |ok |okay )?(?:talby|tabby|tolby)[,!]? )?(?:please |can you |could you )*(?:make|write|create|draft|find|get|take|download|prepare|summari[sz]e|copy)\\b.*(?:\\band\\b|\\bthen\\b|,) (?:then )?${DOES}\\b`,'i');
+const chained=text=>CHAINED.test(String(text).replace(/\s+/g,' ').trim());
+// Any game by name (CAT-A661), said the way only a game is: “play until the end X”, “play a game of X”, “play X until you win”.
+const ANY_GAME=/^(?:please |can you |could you )*(?:play (?:till|until) (?:the )?(?:end|you win) (?:of )?(.{2,40})|play (?:a game of|the game) (.{2,40}?)(?: (?:till|until) the end)?|play (.{2,40}?) (?:till|until) (?:you win|you lose|i win|the game (?:ends|is over)))[.!]?$/;
+const bare=text=>fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
+const gameNamed=text=>{const m=ANY_GAME.exec(bare(text)),name=(m?.[1]||m?.[2]||m?.[3]||'').trim();return /^(?:this|that|it|the game|my game)$/.test(name)?'':name;};
+const isGame=text=>!/\b(?:online|with|against|vs)\b.*\b(?:player|person|someone|people|opponent|human|stranger|friend)s?\b/.test(bare(text))&&(PLAY.test(bare(text))||ANY_GAME.test(bare(text)));
 const REFUSED_REASONS=new Set(['unsupported-action','incomplete-workflow','integration-unavailable']);
 // Returns the goal in the person's own words, or null when this should be answered, or done, the usual way.
 // With a capable model (smart), an order in any wording is worked out, not only the ones Talby's own words recognise (CAT-A534).
 const WISH=/^(?:(?:hey|ok|okay|so|now) )*(?:i (?:wanna|gotta) |i (?:want|need|would like|d like)(?: you)? to |let s |help me |(?:can|could|would|will) you (?:please )?)/;
 const ON_SCREEN=/^(?:(?:who|what|when|where|which|how much|how many|how long)\b.{0,60}\bthis (?:e-?mail|message|invoice|receipt|order|booking|window|chat)\b.{0,40}|translate (?:this|the) (?:page|website|site)(?: (?:in|to|into) \w+)?)[?.!]*$/;
+// A detailed task (CAT-A667): it names its app, says where to stop, or runs to several sentences. No single command or ready
+// refusal fits it, so it is worked out on the screen.
+const VERB='(?:open|go|find|copy|move|rename|sort|clean|remove|add|make|create|build|turn|change|set|update|match|list|compare|pull|note|draft|reply|fix|format|block|color|colour|import|cancel|schedule|upload|resize|crop|cut|lower|save|duplicate|put|read|look|plan|teach|show|walk|give|check|export|run|play|send|book|fill|log|invite|share|archive|select|highlight|apply|enter|compare|explain|rename|format|pull|straighten)';
+const NAMED_APP=new RegExp(`^(?:in|on) (?:my |the )?[a-z0-9][\\w .&+-]{1,30}, (?:please )?${VERB}\\b`);
+const STOP_AT=/\b(?:show (?:me |it |them )?(?:to me )?(?:\w+ )?(?:first|before)\b|(?:stop|ask(?: me)?) before\b|don[’' ]?t (?:delete|send|book|buy|publish|post|click|change|overwrite)\b|leave (?:everything|the rest)\b|as a draft\b)/i;
+function detailed(text){
+  const s=fold(text).replace(/^(?:hey |ok |okay )?talby /,'').replace(/^(?:please |can you |could you )+/,''),raw=String(text).trim();
+  if(raw.length<40||raw.length>400||/[\r\n]/.test(raw)||/^(?:write|tell me|explain|summari[sz]e|translate|remember|remind|what|why|how|who|when|where)\b/.test(s))return false;
+  if(NAMED_APP.test(raw.toLowerCase().replace(/^(?:(?:hey|ok|okay) )?talby[,:]? /,'')))return true;
+  const starts=new RegExp(`^${VERB}\\b`).test(s);
+  // Something that goes into a sheet, slide or setting is done in that app, not by a file or note rule.
+  if(/^(?:copy|move|note|change|put|add)\b.*\b(?:(?:into|in) (?:my |the )?(?:[\w-]+ ){0,3}(?:sheet|spreadsheet|slide|cell|column)|where \w+ (?:save|are saved|go))\b/.test(s))return true;
+  return starts&&(STOP_AT.test(raw)||raw.length>60&&/,| and /.test(raw)||raw.length>70&&/[a-z0-9)][.!?] +[A-Z]/.test(raw));
+}
 function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={}){
+  if(smart&&typeof text==='string'&&intent&&detailed(text))return text.trim();
   if(typeof text==='string'&&text.length<=120&&intent&&['ai','blocked','clarify'].includes(intent.type)&&isGame(text))return text.trim();
+  if(typeof text==='string'&&text.length<=400&&intent&&['ai','blocked','clarify'].includes(intent.type)&&chained(text))return text.trim();
   // “Show me how to … here” is otherwise a search for one control of that name, which a whole task never is.
   const shown=intent&&(['ai','blocked'].includes(intent.type)||intent.type==='numbers'&&intent.op==='find')?parseShow(text):null;if(shown)return shown;
   if(typeof text!=='string'||text.length>300||/[\r\n]/.test(text)||!intent||!['ai','blocked'].includes(intent.type)&&!(smart&&intent.type==='clarify'&&/^(?:please )?rename this (?:folder|file) to \S/i.test(text.trim())))return null;
@@ -533,4 +633,4 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press|freeze|block|report|snooze|react|raise|lower|blur|skip|empty|collapse|unfold|expand|lock|unlock|group|ungroup|resolve|invite)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open|share|crop|resize|rotate|increase|decrease|apply)\b.*\b(?:the|my)\b/.test(s)?text.trim():null;
 }
 const namesApp=text=>IN_APP.test(fold(text));
-module.exports={banner,fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};
+module.exports={switchAsked,circling,placeFor,banner,fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};

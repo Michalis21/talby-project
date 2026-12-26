@@ -8,7 +8,7 @@ const {parseCloudActions}=require('../src/core/cloud-actions.cjs');
 
 // Answers to a question Talby just asked, or pieces of a longer sentence: these need the conversation around them.
 const IN_CONTEXT=new Set(['Close','only me','restart Talby','Hey Talby','Connected','at 6 PM','from 2 PM to 3 PM','at 2 PM','5 minutes','1 hour 30 minutes',
-  'Check whether','Spell','when it mentions in stock','this window','A bit more','not in the sources']);
+  'Check whether','Spell','when it mentions in stock','this window','A bit more','not in the sources','enter them all']);
 // Handled by the “things you told me” step, which runs before the router.
 const TOLD=['Forget where I parked','I parked on level 3','What did I tell you?'];
 
