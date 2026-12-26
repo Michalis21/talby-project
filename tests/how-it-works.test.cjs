@@ -59,3 +59,8 @@ test('a detailed task is done on screen, not refused or cut to one command (CAT-
     'Find flights from Chicago to Austin on March 12, back March 15, under $300. List the top three and don’t book.'])assert.equal(goal(t),t);
   assert.equal(goal('Open Gmail'),null);assert.equal(goal('search the web for flights to Austin'),null);
 });
+
+test('chess with a bot is a game, not a music player (CAT-A674)',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs');
+  for(const t of ['hey talby play chess with a bot','play checkers against the computer','play chess vs the engine'])assert.equal(ca.cloudGoal(t,interpretRequest(t,{messages:[]}),{smart:true}),t,t);
+});
