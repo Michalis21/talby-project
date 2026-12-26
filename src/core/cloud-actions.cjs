@@ -272,9 +272,12 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const takeTurns=async()=>{
     if(!handover||run.handed||show||game||local||!run.moves.length||!screen.window||run.requests-from.requests>=most.requests)return false;
     run.handed=true;const picture=async()=>`${describeScreen(screen)} ${screen.window?await words(screen.window):''}`;
-    screen=await look();const was=await picture(),since=now();await handover({window:screen.window});
+    screen=await look();const was=await picture(),since=now();const help=await handover({window:screen.window});
     for(;;){await wait(settle*2,signal);if(paused())return false;screen=await look();if(screen.window&&!refusal(screen.window)&&await picture()!==was)break;if(now()-since>most.showMs)return false;}
-    waited+=now()-since;run.helped=true;run.last='';run.planned=null;run.done.push('(The person did the next step themselves and the screen changed. Carry on from here. If the request is done now, say finished with no steps.)');return true;
+    // The step the person just did is remembered, so next time Talby does it itself (CAT-A677).
+    const seen=help?.watched&&await Promise.race([help.watched,wait(help.ms||6000,signal).then(()=>null)]),made=seen&&require('./show-once.cjs').movesFrom(seen);
+    const taught=Boolean(made&&!made.error&&fold(made.app)===fold(run.app));if(taught){run.moves.push(...made.moves);run.taught=true;}
+    waited+=now()-since;run.helped=!taught;run.last='';run.planned=null;run.done.push('(The person did the next step themselves and the screen changed. Carry on from here. If the request is done now, say finished with no steps.)');return true;
   };
   const played=()=>end('paused',`I made ${count(run)==='1 step'?'1 move':`${count(run,true)} moves`} so far. Say “continue” and I’ll keep playing.`);
   const learnOpened=items=>{const p=run.pending;if(!p)return;const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!p.had.has(fold(i.name)));
@@ -516,6 +519,7 @@ function report(result,{remaining=null}={}){
   if(result.run.show&&result.state==='done')return `That’s it, you did it. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.run.show&&result.state==='unproven')return `Those were the steps. I couldn’t confirm the result on the screen, so please have a look.${list}${cost}`;
   const safe=real.length&&harmless(result.run)?'\n\n✓ I pressed nothing that sends, pays or deletes.':'';
+  if(result.state==='done'&&result.run.taught&&!result.run.helped)return `Done, the two of us. I checked: “${result.expect}” is on the screen. I learned the step you showed me, so next time I do it myself.${list}${cost}`;
   if(result.state==='done'&&result.run.helped)return `Done, the two of us. I checked: “${result.expect}” is on the screen.${list}${cost}`;
   if(result.state==='done')return `Done. I checked: “${result.expect}” is on the screen.${list}${safe}${cost}`;
   if(result.state==='unproven')return `I did the steps, but I couldn’t confirm the result on the screen. Please have a look.${list}${safe}${cost}`;

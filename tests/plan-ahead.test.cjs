@@ -60,3 +60,11 @@ test('three PCs count even when each worded the task differently (CAT-A675)',()=
   assert.deepEqual(shared.openAll(sent).map(r=>r.goal).sort(),['make the screen darker','set night mode','turn on night mode']);
   const own=['turn on zorblat mode','turn on quux mode'].map((goal,i)=>shared.seal(recipe(goal),'device-other-'+i+'-xxxxxxxx'));assert.notEqual(own[0]?.tag,own[1]?.tag);
 });
+test('the step the person shows when Talby is stuck is learned (CAT-A677)',async()=>{
+  let title='A';const look=async()=>({window:{handle:1,app:'editor',title},items:[{ref:'a',name:title==='A'?'Layout':'Print view',kind:'Button'}]});
+  const replies=[{steps:[{do:'click',n:1}],finished:false,expect:'',say:''},{steps:[],finished:false,expect:'',say:'I cannot find it.'},{steps:[],finished:true,expect:'Print view',say:''}];
+  const out=await ca.runCloudAction({goal:'switch this to print view',look,words:async()=>'',click:async()=>{},keys:async()=>{},open:async()=>true,settle:1,
+    ask:async()=>JSON.stringify(replies.shift()||replies[0]),handover:async()=>{title='B';return {watched:Promise.resolve([{name:'Views',kind:'Button',app:'editor',at:1}])};}});
+  assert.equal(out.state,'done',out.message);assert.deepEqual(out.run.moves.map(m=>m.name),['Layout','Views']);assert.equal(out.run.taught,true);
+  const learned=require('../src/core/learned-moves.cjs').learn([],{goal:'switch this to print view',result:out});assert.equal(learned.length,1);
+});

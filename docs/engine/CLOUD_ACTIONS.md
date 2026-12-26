@@ -333,3 +333,7 @@ A shared task unlocks after three PCs report the same app and steps, even if eac
 ## The AI has the last word (CAT-A676)
 
 With a free AI connected, Talby asks it before showing a canned question or refusal. If it says this is not a task, the usual reply follows.
+
+## Stuck once, never again (CAT-A677)
+
+When Talby asks you to do one step, it notes which button you pressed (the name only, on this PC) and keeps it in the learned task, so next time it does the whole thing itself.

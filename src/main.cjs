@@ -1450,7 +1450,9 @@ async function cloudAction(goal,{text,wentAhead,again,signal,scope,taskId,find=n
       show:showing?async({item,window,text:step})=>{runtime.set('executing',`Your turn: ${step}`);hideNumbers();
         // With spoken replies on, a spoken request hears each step too, softly after a whisper (CAT-A509).
         if(source==='voice'&&speaksAnswers())readAloud(step[0].toUpperCase()+step.slice(1)+'.',{quiet:lastLoudness.whisper});if(item?.bounds)try{await showNumbers(window,[item],{highlight:true,signal});}catch(error){if(signal.aborted)throw error;}}:null,
-      handover:showing?null:async()=>{runtime.set('executing','Your turn: do the next step, and I’ll take it from there.');hideNumbers();if(source==='voice'&&speaksAnswers())readAloud('Your turn. I’ll take it from there.',{quiet:lastLoudness.whisper});},
+      handover:showing?null:async()=>{runtime.set('executing','Your turn: do the next step, and I’ll take it from there.');hideNumbers();if(source==='voice'&&speaksAnswers())readAloud('Your turn. I’ll take it from there.',{quiet:lastLoudness.whisper});
+        // Their clicks are noted (names only, on this PC) to learn the step they show (CAT-A677).
+        return privateActive()?null:{watched:desktopBridge.watchClicks({talbyPid:process.pid,signal}).catch(()=>null)};},
       game:ca.isGame(goal),left:()=>freeCloud?.snapshot().remaining??0,local:onDevice,maySee:!onDevice&&db.settings.cloudWords===true,see:onDevice?null:async window=>{
         const {windowsOcr}=require('./core/screen-text.cjs');let shot=null;
         try{shot=await captureWindowFile(window);const {results:[one]=[]}=await windowsOcr([shot.file],{signal,words:true});return one?.ok?require('./core/screen-words.cjs').screenWords(one,window):{items:[],text:''};}
