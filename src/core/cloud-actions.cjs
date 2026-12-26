@@ -556,7 +556,22 @@ const REFUSED_REASONS=new Set(['unsupported-action','incomplete-workflow','integ
 // With a capable model (smart), an order in any wording is worked out, not only the ones Talby's own words recognise (CAT-A534).
 const WISH=/^(?:(?:hey|ok|okay|so|now) )*(?:i (?:wanna|gotta) |i (?:want|need|would like|d like)(?: you)? to |let s |help me |(?:can|could|would|will) you (?:please )?)/;
 const ON_SCREEN=/^(?:(?:who|what|when|where|which|how much|how many|how long)\b.{0,60}\bthis (?:e-?mail|message|invoice|receipt|order|booking|window|chat)\b.{0,40}|translate (?:this|the) (?:page|website|site)(?: (?:in|to|into) \w+)?)[?.!]*$/;
+// A detailed task (CAT-A667): it names its app, says where to stop, or runs to several sentences. No single command or ready
+// refusal fits it, so it is worked out on the screen.
+const VERB='(?:open|go|find|copy|move|rename|sort|clean|remove|add|make|create|build|turn|change|set|update|match|list|compare|pull|note|draft|reply|fix|format|block|color|colour|import|cancel|schedule|upload|resize|crop|cut|lower|save|duplicate|put|read|look|plan|teach|show|walk|give|check|export|run|play|send|book|fill|log|invite|share|archive|select|highlight|apply|enter|compare|explain|rename|format|pull|straighten)';
+const NAMED_APP=new RegExp(`^(?:in|on) (?:my |the )?[a-z0-9][\\w .&+-]{1,30}, (?:please )?${VERB}\\b`);
+const STOP_AT=/\b(?:show (?:me |it |them )?(?:to me )?(?:\w+ )?(?:first|before)\b|(?:stop|ask(?: me)?) before\b|don[’' ]?t (?:delete|send|book|buy|publish|post|click|change|overwrite)\b|leave (?:everything|the rest)\b|as a draft\b)/i;
+function detailed(text){
+  const s=fold(text).replace(/^(?:hey |ok |okay )?talby /,'').replace(/^(?:please |can you |could you )+/,''),raw=String(text).trim();
+  if(raw.length<40||raw.length>400||/[\r\n]/.test(raw)||/^(?:write|tell me|explain|summari[sz]e|translate|remember|remind|what|why|how|who|when|where)\b/.test(s))return false;
+  if(NAMED_APP.test(raw.toLowerCase().replace(/^(?:(?:hey|ok|okay) )?talby[,:]? /,'')))return true;
+  const starts=new RegExp(`^${VERB}\\b`).test(s);
+  // Something that goes into a sheet, slide or setting is done in that app, not by a file or note rule.
+  if(/^(?:copy|move|note|change|put|add)\b.*\b(?:(?:into|in) (?:my |the )?(?:[\w-]+ ){0,3}(?:sheet|spreadsheet|slide|cell|column)|where \w+ (?:save|are saved|go))\b/.test(s))return true;
+  return starts&&(STOP_AT.test(raw)||raw.length>60&&/,| and /.test(raw)||raw.length>70&&/[a-z0-9)][.!?] +[A-Z]/.test(raw));
+}
 function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={}){
+  if(smart&&typeof text==='string'&&intent&&detailed(text))return text.trim();
   if(typeof text==='string'&&text.length<=120&&intent&&['ai','blocked','clarify'].includes(intent.type)&&isGame(text))return text.trim();
   if(typeof text==='string'&&text.length<=400&&intent&&['ai','blocked','clarify'].includes(intent.type)&&chained(text))return text.trim();
   // “Show me how to … here” is otherwise a search for one control of that name, which a whole task never is.

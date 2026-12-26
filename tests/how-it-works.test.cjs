@@ -51,3 +51,11 @@ test('someone like “my boss” is never guessed (CAT-A666)',()=>{
   assert.match(says('open gmail and sent an email apologising for today’s absence, send it to my boss'),/My boss.*Never make up/s);
   assert.doesNotMatch(says('open my boss fight game'),/Never make up/);
 });
+
+test('a detailed task is done on screen, not refused or cut to one command (CAT-A667)',()=>{
+  const {interpretRequest}=require('../src/core/request-routing.cjs'),goal=t=>ca.cloudGoal(t,interpretRequest(t,{messages:[]}),{smart:true});
+  for(const t of ['In Gmail, find promotional emails from the last 30 days and list the five senders that email me most.',
+    'Move screenshots on my Desktop to a Screenshots folder and PDFs to Documents/PDFs. Leave everything else.',
+    'Find flights from Chicago to Austin on March 12, back March 15, under $300. List the top three and don’t book.'])assert.equal(goal(t),t);
+  assert.equal(goal('Open Gmail'),null);assert.equal(goal('search the web for flights to Austin'),null);
+});

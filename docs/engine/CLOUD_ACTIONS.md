@@ -305,3 +305,7 @@ The AI can name a button that is not on screen yet. Talby waits for it, checks i
 ## Online matches (CAT-A665)
 
 Asked to play a person online, Talby opens the game and starts the match, then hands over. It never moves against a real person. Against the computer it plays as before.
+
+## Detailed tasks (CAT-A667)
+
+A request that names its app (“In Gmail, …”), says where to stop, or runs to several sentences is worked out on the screen. It is not refused or cut down to one command. Checked with the 121 sample requests published for Skydive (promptslove.com): routing only, not execution.
