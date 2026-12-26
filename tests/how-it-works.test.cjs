@@ -38,3 +38,10 @@ test('a request with several steps is a task, not a question (CAT-A662)',()=>{
   assert.ok(goal('Hey tabby make a brief about ai and send it to my boss and arrange a meeting at 5 with my boss again'));
   assert.equal(goal('make me laugh and tell me about ai'),null);
 });
+
+test('a match against people is opened and handed over (CAT-A665)',()=>{
+  const goal='Hey talby open chess and play online with a player';
+  assert.match(ca.buildMessages(goal,{window:{app:'chrome',title:'x'},items:[]},[])[1].content,/Never make a move/);
+  assert.equal(ca.placeFor('open chess and play online with a player',{title:'Desktop',app:'explorer'}),'lichess.org');
+  assert.equal(ca.isGame('play chess with someone'),false);
+});

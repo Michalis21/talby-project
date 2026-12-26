@@ -301,3 +301,7 @@ A task that names an app or site, or can only happen in one (a game, a drawing),
 ## Plan once, press by name (CAT-A664)
 
 The AI can name a button that is not on screen yet. Talby waits for it, checks it is there and presses it without asking the AI again. If it is missing, Talby looks and asks as before. Anything that cannot be undone still waits for a yes.
+
+## Online matches (CAT-A665)
+
+Asked to play a person online, Talby opens the game and starts the match, then hands over. It never moves against a real person. Against the computer it plays as before.

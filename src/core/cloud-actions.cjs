@@ -89,7 +89,7 @@ function describeScreen(screen){
 function buildMessages(goal,screen,done,game=false,places=[],capable=false,before=''){
   // The last task, so “the other one”, “not that” or “again” mean something (CAT-A547).
   const history=(before?`\nJust before this (use it only if the request points back to it, as in “it”, “the other one”, “again” or a correction): ${clip(redact(before),600)}`:'')+(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
-  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window,goal)?`\nShortcuts that work in this window: ${shortcutLine(screen.window,goal)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
+  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${AGAINST_PEOPLE.test(goal)?`\n${HAND_OVER}`:''}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window,goal)?`\nShortcuts that work in this window: ${shortcutLine(screen.window,goal)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
 }
 
 // Controls on this screen that weren't among these names: a menu, a dialog or a page has opened.
@@ -215,9 +215,12 @@ const instruction=(step,item)=>step.do==='drag'?`drag “${labelOf(item)||'it'}�
 const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return reject(new Error('Task cancelled.'));const t=setTimeout(()=>{signal?.removeEventListener('abort',stop);resolve();},ms);function stop(){clearTimeout(t);reject(new Error('Task cancelled.'));}signal?.addEventListener('abort',stop,{once:true});});
 
 // deps: look() → {window,items} | {window:null,items:[]}; words(window) → visible text, read and used on this PC only;
+// A match against people is set up and handed over (CAT-A665): moving for the person there would be cheating their opponent.
+const AGAINST_PEOPLE=/\b(?:play|match|game)\b.*(?:\b(?:with|against|versus|vs)\b (?:a |an |another |some |other |real |random )*(?:player|person|someone|somebody|people|opponent|human|stranger|friend)s?\b|\bplay online\b|\bonline (?:match|game)\b)/i;
+const HAND_OVER='This match is against a real person: open the game, start or join the match, then set "finished" to true. Never make a move in it.';
 // Get there first (CAT-A598): a task that names its place, or can only happen in one, is taken there before anything else.
 // [what the request says, what to open, how the window in front shows it is already there]
-const PLAYS=(word,site)=>[new RegExp(`\\b(?:play|start|solve)\\b.*\\b${word}\\b`,'i'),site,new RegExp(`\\b${word}\\b`,'i')];
+const PLAYS=(word,site)=>[new RegExp(`\\b(?:play|start|solve)\\b.*\\b${word}\\b|\\b${word}\\b.*\\bplay\\b`,'i'),site,new RegExp(`\\b${word}\\b`,'i')];
 const PLACES=[PLAYS('chess','lichess.org'),PLAYS('2048','play2048.co'),PLAYS('wordle','nytimes.com/games/wordle'),PLAYS('minesweeper','minesweeper.online'),PLAYS('sudoku','sudoku.com'),PLAYS('solitaire','solitr.com'),
   [/^(?:please )?draw\b/i,'Paint',/paint|photoshop|gimp|figma|canva|whiteboard/i],
   ...['youtube','spotify','netflix','gmail','whatsapp','discord','notepad','paint','calculator','excel','powerpoint'].map(name=>[new RegExp(`\\b(?:on|in) (?:the )?${name}\\b`,'i'),name,new RegExp(name,'i')])];
@@ -250,7 +253,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   }
   const place=!resume&&!show&&!local&&!known&&!maybe&&placeFor(goal,screen.window);
   if(place){say(`Going to ${place}…`);if(await open(place)!==false){await wait(settle*8,signal);screen=await look();}}
-  const end=(state,message,more={})=>({state,message:run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
+  const end=(state,message,more={})=>({state,message:state==='done'&&AGAINST_PEOPLE.test(goal)?'The online match is open. Your moves are yours: playing a real person for you would be cheating them.':run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
   // A switch named in the request and standing in front needs no AI (CAT-A660): flipped, then read back.
   const flip=!resume&&!show&&!game&&!known&&!local&&screen.window&&!refusal(screen.window)&&switchAsked(goal,screen.items);
   if(flip&&flip.item.state!==flip.want){
@@ -544,7 +547,7 @@ const chained=text=>CHAINED.test(String(text).replace(/\s+/g,' ').trim());
 const ANY_GAME=/^(?:please |can you |could you )*(?:play (?:till|until) (?:the )?(?:end|you win) (?:of )?(.{2,40})|play (?:a game of|the game) (.{2,40}?)(?: (?:till|until) the end)?|play (.{2,40}?) (?:till|until) (?:you win|you lose|i win|the game (?:ends|is over)))[.!]?$/;
 const bare=text=>fold(text).replace(/^(?:hey |ok |okay )?talby /,'');
 const gameNamed=text=>{const m=ANY_GAME.exec(bare(text)),name=(m?.[1]||m?.[2]||m?.[3]||'').trim();return /^(?:this|that|it|the game|my game)$/.test(name)?'':name;};
-const isGame=text=>PLAY.test(bare(text))||ANY_GAME.test(bare(text));
+const isGame=text=>!/\b(?:online|with|against|vs)\b.*\b(?:player|person|someone|people|opponent|human|stranger|friend)s?\b/.test(bare(text))&&(PLAY.test(bare(text))||ANY_GAME.test(bare(text)));
 const REFUSED_REASONS=new Set(['unsupported-action','incomplete-workflow','integration-unavailable']);
 // Returns the goal in the person's own words, or null when this should be answered, or done, the usual way.
 // With a capable model (smart), an order in any wording is worked out, not only the ones Talby's own words recognise (CAT-A534).
