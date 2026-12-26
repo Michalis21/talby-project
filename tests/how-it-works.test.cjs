@@ -45,3 +45,9 @@ test('a match against people is opened and handed over (CAT-A665)',()=>{
   assert.equal(ca.placeFor('open chess and play online with a player',{title:'Desktop',app:'explorer'}),'lichess.org');
   assert.equal(ca.isGame('play chess with someone'),false);
 });
+
+test('someone like “my boss” is never guessed (CAT-A666)',()=>{
+  const says=goal=>ca.buildMessages(goal,{window:{app:'chrome',title:'x'},items:[]},[])[1].content;
+  assert.match(says('open gmail and sent an email apologising for today’s absence, send it to my boss'),/My boss.*Never make up/s);
+  assert.doesNotMatch(says('open my boss fight game'),/Never make up/);
+});

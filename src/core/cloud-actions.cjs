@@ -89,7 +89,7 @@ function describeScreen(screen){
 function buildMessages(goal,screen,done,game=false,places=[],capable=false,before=''){
   // The last task, so “the other one”, “not that” or “again” mean something (CAT-A547).
   const history=(before?`\nJust before this (use it only if the request points back to it, as in “it”, “the other one”, “again” or a correction): ${clip(redact(before),600)}`:'')+(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
-  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${AGAINST_PEOPLE.test(goal)?`\n${HAND_OVER}`:''}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window,goal)?`\nShortcuts that work in this window: ${shortcutLine(screen.window,goal)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
+  return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${whoLine(goal)}${AGAINST_PEOPLE.test(goal)?`\n${HAND_OVER}`:''}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window,goal)?`\nShortcuts that work in this window: ${shortcutLine(screen.window,goal)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
 }
 
 // Controls on this screen that weren't among these names: a menu, a dialog or a page has opened.
@@ -218,6 +218,9 @@ const wait=(ms,signal)=>new Promise((resolve,reject)=>{if(signal?.aborted)return
 // A match against people is set up and handed over (CAT-A665): moving for the person there would be cheating their opponent.
 const AGAINST_PEOPLE=/\b(?:play|match|game)\b.*(?:\b(?:with|against|versus|vs)\b (?:a |an |another |some |other |real |random )*(?:player|person|someone|somebody|people|opponent|human|stranger|friend)s?\b|\bplay online\b|\bonline (?:match|game)\b)/i;
 const HAND_OVER='This match is against a real person: open the game, start or join the match, then set "finished" to true. Never make a move in it.';
+// “Send it to my boss” names a person Talby doesn't know yet (CAT-A666): never a guessed address.
+const SOMEONE=/\b(?:send|sent|email|mail|message|text|share|invite|forward)\b.*\bmy (boss|manager|teacher|professor|landlord|doctor|accountant|mom|mum|dad|wife|husband|partner|brother|sister|friend|team|colleague)\b/i;
+const whoLine=goal=>{const m=SOMEONE.exec(goal);return m?`\n“My ${m[1]}” is a real person: write everything else first, then use a contact the screen shows as theirs. If none does, ask once who to put there. Never make up a name or an address.`:'';};
 // Get there first (CAT-A598): a task that names its place, or can only happen in one, is taken there before anything else.
 // [what the request says, what to open, how the window in front shows it is already there]
 const PLAYS=(word,site)=>[new RegExp(`\\b(?:play|start|solve)\\b.*\\b${word}\\b|\\b${word}\\b.*\\bplay\\b`,'i'),site,new RegExp(`\\b${word}\\b`,'i')];
