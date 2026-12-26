@@ -293,3 +293,7 @@ After opening an app, or when something is loading, the next step starts as soon
 ## Get there first (CAT-A598)
 
 A task that names an app or site, or can only happen in one (a game, a drawing), is taken there before the first step. Games are played against a computer only.
+
+## Every row you copied (CAT-A603)
+
+“Enter all of these from what I copied” types row 1 of a copied spreadsheet into the form in front. “Enter them all” then types every row, reads each box back and presses the Add or Save button, never one that sends or pays. No AI.

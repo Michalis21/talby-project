@@ -862,6 +862,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       if(want){const reply=await runShop(want,{text,signal,scope,taskId,source});if(reply){if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'website'),...reply};}}
       const shown=require('./core/show-once.cjs').parseShowOnce(text);
       if(shown){const reply=await watchAndLearn(shown.name,signal);if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
+      {const rows=require('./core/row-entry.cjs').parse(text);
+        if(rows==='start'||rows==='go'&&rowsWaiting&&Date.now()-rowsWaiting.at<300000){const reply=await runRows(rows==='go',{signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}}
       if(require('./core/blind-fill.cjs').parse(text)){const reply=await runBlindFill({signal,scope,taskId});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
       const taskLib=require('./core/learned-moves.cjs'),steps=taskLib.again(db.settings.learnedMoves,text)||taskLib.chain(db.settings.learnedMoves,text);
       if(steps){const reply=await runChain(steps,{signal,scope,taskId,source});if(reply.evidence)traceOutcome=reply.evidence.state;return {...complete(reply.message,'window'),...reply};}
@@ -3264,17 +3266,37 @@ async function runBlindFill({signal,scope,taskId}){
   const online=db.settings.cloudActions===true&&!['local','manual'].includes(normalizeMode(db.settings.routeMode)),sources=cloudSources(online&&freeCloud?.usable()===true,online&&ownUp());
   runtime.set('executing','Filling the form…');
   const done=await require('./core/blind-fill.cjs').run({window,items,text:await clip.readText(),signal,
-    read:at=>desktopBridge.pointElement(at,{signal,open:true}),
-    click:async(box,handle)=>{const action={type:'click',name:box.name.trim().slice(0,80)};
-      const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label:action.name}}):null;
-      signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
-      await desktopBridge.clickRef(box.ref,handle,{signal});},
-    type:async value=>{const action={type:'keys',text:value,repeat:1};
-      const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label:'form box'}}):null;
-      signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});
-      await dispatchLocal(action,signal);},
+    ...formHands({signal,scope,taskId}),
     ask:sources.length?async(messages,schema)=>(await aiRouter.act(sources,messages,schema,AbortSignal.any([signal,AbortSignal.timeout(6000)]))).reply:null});
   return {used:'pc',message:done.message,evidence:{state:done.filled.length?'verified':'unchanged',method:done.filled.length?'uia-read-back':'uia-read'}};
+}
+// The hands for filling forms: each press and each typed value goes through the same permission as anywhere else.
+function formHands({signal,scope,taskId}){
+  const allow=async(action,label)=>{const receipt=extensionPolicy?await extensionPolicy.authorize(action,{scope,taskId,signal,target:{label}}):null;
+    signal.throwIfAborted();if(receipt)extensionPolicy.assertDispatchAllowed(action,{scope,taskId,receipt});};
+  return {
+    read:at=>desktopBridge.pointElement(at,{signal,open:true}),
+    click:async(box,handle)=>{const action={type:'click',name:box.name.trim().slice(0,80)};await allow(action,action.name);await desktopBridge.clickRef(box.ref,handle,{signal});},
+    type:async value=>{const action={type:'keys',text:value,repeat:1};await allow(action,'form box');await dispatchLocal(action,signal);},
+  };
+}
+// “Enter all of these from what I copied” (CAT-A603): row 1 first, the rest only on “enter them all”.
+let rowsWaiting=null;
+async function runRows(go,{signal,scope,taskId}){
+  const unchanged=message=>({message,evidence:{state:'unchanged',method:'local-state'}});
+  if(privateActive())return unchanged('Private mode is on, so I’m not reading the screen or what you copied.');
+  if(process.platform!=='win32'&&!smokeMode)return unchanged('Entering rows works on Windows for now.');
+  const {window,items}=await desktopBridge.listFront({talbyPid:process.pid,signal});
+  if(!window)return unchanged('Click into the form first, then say it again by voice.');
+  const no=require('./core/cloud-actions.cjs').refusal(window);if(no)return unchanged(no);
+  const entry=require('./core/row-entry.cjs'),waiting=rowsWaiting;rowsWaiting=null;
+  if(go&&waiting.window!==window.handle)return unchanged('That isn’t the form row 1 went into, so I didn’t type anything.');
+  const text=go?waiting.text:await clip.readText(),plan=entry.plan(items,text);
+  if(plan.error)return unchanged(plan.error);
+  if(go&&!plan.save)return unchanged('I no longer see the Add or Save button, so I didn’t press anything.');
+  const done=await entry.run({window,plan,go,...formHands({signal,scope,taskId}),signal,wait:ms=>new Promise(r=>setTimeout(r,ms)),say:words=>runtime.set('executing',words)});
+  if(done.ready)rowsWaiting={text,window:window.handle,at:Date.now()};
+  return {used:'pc',message:done.message,evidence:{state:'verified',method:'uia-read-back'}};
 }
 async function runChain(steps,{signal,scope,taskId,source}){
   const done=[];

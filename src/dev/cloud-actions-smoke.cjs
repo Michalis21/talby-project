@@ -50,6 +50,7 @@ class Signup:Form{
  public Signup(string log){Text="Signup check";ClientSize=new Size(420,240);StartPosition=FormStartPosition.CenterScreen;int y=20;
   foreach(var name in new[]{"First name","Surname","Email address","Company","City"}){var n=name;var box=new TextBox{Location=new Point(140,y),Width=250,AccessibleName=n,Text=n=="City"?"Athens":""};
    Controls.Add(new Label{Text=n,Location=new Point(20,y+3),AutoSize=true});Controls.Add(box);box.TextChanged+=(s,e)=>File.AppendAllText(log,n+"="+box.Text+"\\n");y+=40;}
+  var add=new Button{Text="Add",Location=new Point(140,y),Size=new Size(120,30)};add.Click+=(s,e)=>{var row="";foreach(Control c in Controls)if(c is TextBox){row+=c.Text+"|";c.Text="";}File.AppendAllText(log,"added:"+row+"\\n");};Controls.Add(add);
   Shown+=(s,e)=>{keybd_event(0x12,0,0,UIntPtr.Zero);SetForegroundWindow(Handle);keybd_event(0x12,0,2,UIntPtr.Zero);Activate();keybd_event(0x1B,0,0,UIntPtr.Zero);keybd_event(0x1B,0,2,UIntPtr.Zero);};}
 }`;
 // A window that only paints its words, like a game: Windows knows no button in it.
@@ -198,6 +199,10 @@ async function run({assert,report,db,command,last,front,swapFree,lookError,clear
       child.kill();await wait(300);child=spawn(exe,[log,'signup'],{stdio:'ignore'});for(let i=0;i<40&&at?.title!=='Signup check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
       await clipboard.writeText('Maria Papadopoulos\nAcme Trading Ltd\nmaria@acme.example');const n=sent.length,filled=await say('Fill this form from what I copied');
       assert('Copied details fill a real form, each box read back, with nothing sent (CAT-A591) · '+filled.replace(/\s+/g,' ').slice(0,220)+' · '+did().slice(-120),/^Filled 4 boxes/.test(filled)&&/Email address=maria@acme\.example/.test(did())&&!/City=/.test(did())&&sent.length===n);
+      child.kill();await wait(300);child=spawn(exe,[log,'signup'],{stdio:'ignore'});at=null;for(let i=0;i<40&&at?.title!=='Signup check';i++){await wait(150);at=await front().catch(()=>null);}await wait(400);
+      await clipboard.writeText('First name\tSurname\tEmail address\nAda\tLovelace\tada@x.example\nAlan\tTuring\talan@x.example\nGrace\tHopper\tgrace@x.example');
+      const first=await say('Enter all of these from what I copied'),t0=performance.now(),all=await say('Enter them all'),allMs=Math.round(performance.now()-t0),added=did().split(', ').filter(x=>x.startsWith('added:'));
+      assert('Copied spreadsheet rows are typed into a real form and saved one by one, with no AI (CAT-A603) · '+allMs+' ms · '+first.replace(/\s+/g,' ').slice(0,120)+' · '+all.replace(/\s+/g,' ').slice(0,160)+' · '+added.join(' '),/^Saved all 3 rows/.test(all)&&added.length===3&&sent.length===n);
     }finally{await clipboard.writeText(String(was||''));}
     // The same on an app Talby didn't build: Windows' own Notepad and its View menu (CAT-A519).
     const note=spawn('notepad.exe',[],{stdio:'ignore'});
