@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   trial:
-    name: Try ${{ matrix.repo }}
+    name: Try ${{ matrix.repo }} ${{ matrix.set }}
     runs-on: windows-latest
     timeout-minutes: 300
     strategy:
@@ -21,6 +21,7 @@ jobs:
       matrix:
         repo:
           - unsloth/gpt-oss-20b-GGUF
+        set: ['', 'sky1/4', 'sky2/4', 'sky3/4', 'sky4/4']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,3 +34,5 @@ jobs:
       - run: node scripts/model-trial.cjs "${{ matrix.repo }}" "$env:RUNNER_TEMP\talby-ai"
         env:
           WORDING_ONLY: ${{ inputs.wording_only && '1' || '' }}
+          BENCH_SET: ${{ matrix.set }}
+          BENCH_CLOUD: '1'

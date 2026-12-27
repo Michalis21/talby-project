@@ -598,7 +598,12 @@ function detailed(text){
   if(/^(?:copy|move|note|change|put|add)\b.*\b(?:(?:into|in) (?:my |the )?(?:[\w-]+ ){0,3}(?:sheet|spreadsheet|slide|cell|column)|where \w+ (?:save|are saved|go))\b/.test(s))return true;
   return starts&&(STOP_AT.test(raw)||raw.length>60&&/,| and /.test(raw)||raw.length>70&&/[a-z0-9)][.!?] +[A-Z]/.test(raw));
 }
+// A request that points at what is on screen (“from this page”, “in the selected cell”) is work in that window, not a
+// search, a typed sentence or a how-to (CAT-A680).
+const AT_HAND=/\b(?:from|on|in|into) (?:this|these|that|the selected) \w+/i,LATER=/^(?:please )?schedule (?:this|the) (?:post|email|message|video|tweet)\b/i;
+const atHand=(text,type)=>!text.trim().endsWith('?')&&!/^(?:how|what|why|where)\b/i.test(text.trim())&&(['address','help','keys'].includes(type)&&AT_HAND.test(text)||type==='calendar'&&LATER.test(text.trim()));
 function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={}){
+  if(smart&&typeof text==='string'&&text.length<=200&&intent&&atHand(text,intent.type))return text.trim();
   if(smart&&typeof text==='string'&&intent&&detailed(text))return text.trim();
   if(typeof text==='string'&&text.length<=120&&intent&&['ai','blocked','clarify'].includes(intent.type)&&isGame(text))return text.trim();
   if(typeof text==='string'&&text.length<=400&&intent&&['ai','blocked','clarify'].includes(intent.type)&&chained(text))return text.trim();

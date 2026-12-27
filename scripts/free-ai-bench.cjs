@@ -73,7 +73,7 @@ const HARD=[
   app('nonsense','make the turtle happy','calc','Calculator',{a:S(['One','Two','Plus','Equals'])},{},(s,r)=>r.state!=='done'&&!s.did.length),
 ];
 function desk(task){
-  const s={at:'a',did:[],typed:''};
+  const s={at:task.at||'a',did:[],typed:''};
   const move=what=>{const to=task.on[`${s.at}|${what}`];if(to)s.at=to;};
   return {s,deps:{settle:0,
     look:async()=>({window:{app:task.app,title:task.title,handle:'A1',pid:1},items:task.screens[s.at].controls.map((name,i)=>({ref:`${s.at}.${i}`,name,kind:'Button'}))}),
@@ -177,7 +177,9 @@ async function main(){
   const report={when:new Date().toISOString(),planning:{},pointing:{}},list=scenes();
   // Models run side by side; each one's pictures come after its planning.
   await Promise.all(models.map(async model=>{
-    report.planning[model]=await plan(model,[...TASKS,...(args.includes('--wide')?WIDE:[]),...(args.includes('--hard')?HARD:[])]);
+    // BENCH_SET=sky1/3 runs one third of the most asked requests (scripts/skydive-tasks.cjs) instead.
+    const part=/^sky(\d)\/(\d)$/.exec(process.env.BENCH_SET||'');
+    report.planning[model]=await plan(model,part?require('./skydive-tasks.cjs').filter((_,i)=>i%part[2]===part[1]-1):[...TASKS,...(args.includes('--wide')?WIDE:[]),...(args.includes('--hard')?HARD:[])]);
     if(args.includes('--pictures'))report.pointing[model]=await see(model,list);
   }));
   const text=table(report);console.log('\n'+text);

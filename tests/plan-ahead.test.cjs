@@ -83,3 +83,8 @@ test('telling instead of doing, and a private window to hide the past, are caugh
   const b=await run('i don’t want anyone to see that i looked this up',[{steps:[{do:'key',combo:'ctrl+shift+n'}],finished:true,expect:'',say:''}]);
   assert.deepEqual(b.keys,[]);
 });
+test('requests that point at the screen are work in the window (CAT-A680)',()=>{
+  const {route}=require('../scripts/try-sentences.cjs');
+  for(const s of ['download the invoice from this page','type 250 in the selected cell','schedule this post for tomorrow morning'])assert.match(route(s),/CLOUD ACTION/,s);
+  for(const s of ['open notepad','type hello','clear my browsing history'])assert.doesNotMatch(route(s),/CLOUD ACTION/,s);
+});
