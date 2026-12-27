@@ -435,6 +435,7 @@ function parseIntentOnce(raw) {
   if(/^(?:it'?s|it is|that'?s|that is|this is) (?:way |much |a bit |far )?too quiet$/.test(s))return {type:'system',control:'volume-up'};
   if(/^(?:send (?:this|it) to (?:the )?printer|print (?:it|this page|this document))$/.test(s))return parseIntent('print this');
   if(/^(?:show|check)(?: me)?(?: the| my)? battery(?: level| status)?$/.test(s))return {type:'system',control:'battery'};
+  {const more=s.match(/^(louder|quieter|brighter|dimmer) again$/);if(more)return parseIntent(more[1]);}
   {const down=s.match(/^count ?down (?:from |for )?(.+?)$/);if(down&&/\d.*(?:second|minute|hour)/.test(down[1]))return parseIntent('set a timer for '+down[1]);}
   if(/^(?:i (?:want|would like) to (?:hear|listen to) (?:some )?music|put (?:some )?music on|put on (?:some )?music)$/.test(s))return {type:'media',key:'play'};
   // Said as a complaint, meant as a command: each is one press that the opposite press takes back.
@@ -444,7 +445,7 @@ function parseIntentOnce(raw) {
   const noted=clean.match(/^(?:add|put|save|write|jot(?: down)?)\s+(?:to (?:my |the )?notes?[:,]?\s+(.+?)|(.+?)\s+(?:to|in|into|on|onto)\s+(?:my |the )?notes?)[.!]?$/i);
   if(noted){const text=(noted[1]||noted[2]).trim();if(!/^(?:this|that|it|these|those|them|everything|(?:a |the |my )?(?:new )?(?:note|reminder|task))\b|\b(?:selected|selection|copied|clipboard|highlighted)\b|^what\b/i.test(text))return {type:'note',text};}
   // "Note that …", "Jot down …", "Make a note that …": the words after are the note.
-  const note=s.match(/^(?:(?:save|make|create|write|take|jot down|add|start)(?:\s+(?:me|a|an|the|my|new)){0,3}\s+note|note(?=\s+that\s)|note(?=\s+(?!(?:to|that|down|taking|takers?|this|it|these|those|worthy|how|what|why|is|was|the difference)\b)[^:,.\s])|note to self(?=[\s,.])|jot down(?=[\s,])|write down(?=[\s,])|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|[:,.]|$)(?:\s*(?:[:,.]|saying|that says|with the text|that(?=\s)))*\s*/);
+  const note=s.match(/^(?:(?:save|make|create|write|take|jot down|add|start)(?:\s+(?:me|a|an|the|my|new)){0,3}\s+note|new note|note(?=\s+that\s)|note(?=\s+(?!(?:to|that|down|taking|takers?|this|it|these|those|worthy|how|what|why|is|was|the difference)\b)[^:,.\s])|note to self(?=[\s,.])|jot down(?=[\s,])|write down(?=[\s,])|note:|σημειωση:|(?:αποθηκευσε|φτιαξε|γραψε|δημιουργησε|κρατα)(?: μου)?(?: μια| τη| την)? σημειωση)(?=\s|[:,.]|$)(?:\s*(?:[:,.]|saying|that says|with the text|that(?=\s)))*\s*/);
   if(note){const text=clean.slice(note[0].length).trim();return text?{type:'note',text}:{type:'clarify',message:'What would you like to save in your note?',clarification:{kind:'note'}};}
   // Pause, resume or add time to a running timer or alarm: "pause the timer", "add 5 minutes to my timer".
   const timerControl=parseTimerControl(durationNumbers(s));if(timerControl)return timerControl;

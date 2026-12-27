@@ -56,6 +56,7 @@ const NAMED=[
   [/^paste(?: (?:it|that|this|what i copied))?(?: (?:in )?here| in)?$/,{mods:['ctrl'],key:'v'},'Paste'],
   [/^(?:refresh|reload)(?: (?:the|this) page)?$/,{mods:[],key:'f5'},'Refresh'],
   [/^(?:hard|force) (?:refresh|reload)(?: (?:the|this) page)?$|^(?:refresh|reload)(?: (?:the|this) page)? without (?:the )?cache$/,{mods:['ctrl','shift'],key:'r'},'Hard refresh'],
+  [/^(?:full ?screen (?:the )?video|make (?:the )?video full ?screen)$/,{mods:[],key:'f11'},'Full screen'],
   [/^(?:go |make it |turn on |enter |switch to )?full ?screen(?: mode)?$|^(?:exit|leave|stop|turn off|close) full ?screen(?: mode)?$/,{mods:[],key:'f11'},'Full screen'],
   [/^(?:view|show|open) (?:the )?(?:page )?source(?: code)?(?: of (?:this|the) page)?$|^view source$/,{mods:['ctrl'],key:'u'},'View page source'],
   [/^find(?: something)? (?:on|in) (?:this|the) (?:page|document|window)$|^search (?:in|on) (?:this|the) page$/,{mods:['ctrl'],key:'f'},'Find on page'],
