@@ -56,8 +56,8 @@ async function run(){
        await page.check('input[name=language][value=en]');
      }
      if(i===0)await page.locator('.onboard-option').last().click();
-     if(i===1)await page.locator('.onboard-option').first().click();
-     await page.locator('#onboard-form button[type=submit]').click();
+      await page.locator('#onboard-form button[type=submit]').click();
+     if(i===1)await page.click('#cloud-skip'); // the cloud step is skippable, past its red warning
    }
    await page.waitForSelector('.onboard-finish');
    await page.waitForTimeout(380);

@@ -39,7 +39,7 @@ async function check(name,fn){try{await fn();results.push(['PASS',name]);}catch(
       await check(`${pct}%: first-run welcome fits`,()=>fits('first-run'));
       if(process.env.TALBY_SHOTS)await win.screenshot({path:path.join(process.env.TALBY_SHOTS,`dpi-${pct}-onboarding.png`)});
       await win.click('#onboard-local');
-      for(let step=0;step<5;step++){await win.waitForSelector(`#talby-onboarding .onboard-body[data-step="${step}"]`);if(step===1)await win.check('#talby-onboarding input[name="goals"]');await check(`${pct}%: setup step ${step+1} fits`,()=>fits(`step ${step+1}`));await win.click('#talby-onboarding .onboard-primary');}
+      for(let step=0;step<5;step++){await win.waitForSelector(`#talby-onboarding .onboard-body[data-step="${step}"]`);await check(`${pct}%: setup step ${step+1} fits`,()=>fits(`step ${step+1}`));await win.click('#talby-onboarding .onboard-primary');if(step===1&&await win.$('#cloud-skip'))await win.click('#cloud-skip');}
       await win.waitForSelector('#talby-onboarding .onboard-finish #onboard-open');await win.click('#onboard-open');
       await win.waitForFunction(()=>!document.querySelector('#talby-onboarding[open]'));await win.waitForTimeout(500);
       await check(`${pct}%: main welcome fits without scrolling`,async()=>{const [ih,sh,ch,sw]=await win.evaluate(()=>{const t=document.getElementById('thread');return [innerHeight,t.scrollHeight,t.clientHeight,document.documentElement.scrollWidth-innerWidth];});assert.ok(sh<=ch+1,`welcome is ${sh-ch}px too tall at ${ih}px`);assert.ok(sw<=0,`scrolls sideways by ${sw}px`);});

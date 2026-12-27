@@ -4,7 +4,7 @@
   let resuming=false,stage=null,latest=null,dialog=null,profile=null,draft=null,entry=true,playedIntro=false,busy=false,dismissed=null,pendingSave=null,signIn=null,editing=false;
   const stages=[
     ['How should I sound?','Pick a tone and see how the same answer changes.'],
-    ['What brings you here?','Pick the kinds of work you want help with.'],
+    ['Scan to set up','Your phone does the sign-up. Talby can then work out tasks it has never seen.'],
     ['How do we talk?','Choose how to ask and how I reply.'],
     ['When should I ask?','Choose which actions you want to review before Talby runs them.'],
     ['Where shall we start?','Pick tools to set up from the welcome screen. You can also connect them later.']
@@ -37,7 +37,7 @@
   }
   function fields(step){
     if(step===0)return group('style','Reply style',OPTIONS.style)+preview(draft.style);
-    if(step===1)return group('goals','What matters most? Choose any.',OPTIONS.goals,true);
+    if(step===1)return window.TalbyCloudSetup.markup();
     if(step===2)return group('language','Answer language',OPTIONS.language)+group('responseLength','Answer length',OPTIONS.responseLength)+group('voice','Preferred input',OPTIONS.voice);
     if(step===3)return group('boundaries','Before acting, Talby should…',OPTIONS.boundaries);
     const access=window.TalbyAccess?`<div class="onboard-access"><p><strong>Optional access</strong> · Review voice, windows, folders and Chrome before connecting.</p><button type="button" class="onboard-secondary" id="onboard-access-now">Review access</button></div>`:'';
@@ -99,8 +99,10 @@
     dialog.addEventListener('cancel',event=>{event.preventDefault();if(!busy)leave();});
     dialog.addEventListener('keydown',shortcut);
   }
-  function leave(){dismissed=profile;dialog?.close();const mic=$('mic');const target=draft?.voice==='voice'&&mic&&!mic.disabled?mic:$('command');target?.focus();}
+  function leave(){window.TalbyCloudSetup.stop();dismissed=profile;dialog?.close();const mic=$('mic');const target=draft?.voice==='voice'&&mic&&!mic.disabled?mic:$('command');target?.focus();}
+  const cloudOn=()=>Boolean(latest?.freeCloud?.connected||latest?.intelligence?.freeCloud?.connected);
   function draw(){
+    window.TalbyCloudSetup.stop();
     if(!dialog?.open)return;
     // The colour arc: one value from 0 (black and silver) to 1 (the full Talby palette at the finish).
     // CSS registers --act so every colour that reads it eases over 1.6 s between scenes.
@@ -176,7 +178,7 @@
         <div class="onboard-try-row"><input id="onboard-try-input" type="text" autocomplete="off" aria-label="Ask Talby something" placeholder="${TRY[0]}"><button class="onboard-secondary" type="submit">Run</button></div>
         <div class="onboard-try-chips">${TRY.map(text=>`<button type="button" class="onboard-chip" data-try="${text}">${text}</button>`).join('')}</div>
         <p class="onboard-try-result" id="onboard-try-result" role="status" aria-live="polite"></p></form>
-        <div class="onboard-finish-actions"><button class="onboard-primary" id="onboard-open">Open Talby</button>${nextSteps}</div>
+        <div class="onboard-finish-actions"><button class="onboard-primary" id="onboard-open">Open Talby</button>${cloudOn()?'':'<button type="button" class="onboard-secondary" id="onboard-scan" data-edit-step="1">Scan to set up cloud tasks</button>'}${nextSteps}</div>
         <details class="onboard-yours" id="onboard-yours"${editing?' open':''}><summary>Make it yours</summary>
         ${profileCard()}
         <fieldset class="onboard-look"><legend>Look</legend><div class="onboard-look-options">${OPTIONS.appearance.map(([v,text])=>`<label><input type="radio" name="appearance" value="${v}" ${(latest.settings?.appearance||'system')===v?'checked':''}><span>${text}</span></label>`).join('')}</div></fieldset>
@@ -201,15 +203,17 @@
       dialog.querySelector('.onboard-look').onchange=event=>setAppearance(event.target.value);
     }else{
       const step=Math.min(4,draft.step),[title,copy]=stages[step];const resumed=resuming&&!editing;resuming=false;
-      const chapters=['Tone','Aims','Language','Boundaries','Your tools'],letters=['T','A','L','B','Y'];
+      const chapters=['Tone','Abilities','Language','Boundaries','Your tools'],letters=['T','A','L','B','Y'];
       stage.innerHTML=`<div class="onboard-shell"><header><img class="onboard-signature" src="assets/brand/talby-wordmark-black.png" alt="Talby" width="1772" height="886"><button class="onboard-later" id="onboard-later">Save & finish later</button></header>
         <div class="onboard-body" data-step="${step}"><section class="onboard-direction">
         <span class="onboard-letter" aria-hidden="true" data-letter="${letters[step]}">${letters[step]}</span><p class="onboard-eyebrow">${chapters[step]}</p><h1 id="onboard-title" tabindex="-1">${title}</h1><p class="onboard-subtitle">${copy}</p>
         <ol class="onboard-rail" aria-label="Personalization progress">${chapters.map((label,i)=>`<li ${i===step?'aria-current="step"':''}><span class="${i<step?'done':i===step?'active':''}" aria-hidden="true">${letters[i]}</span><span class="sr-only">${label}${i<step?' complete':''}</span></li>`).join('')}</ol>
         <small>Step ${step+1} of ${chapters.length}</small>${resumed?`<p class="onboard-resume" role="status">Welcome back. ${chapters.length-step===1?'One choice':`${chapters.length-step} choices`} left.</p>`:''}</section>
-        <div class="onboard-form-wrap"><form id="onboard-form">${fields(step)}<footer><button class="onboard-secondary" type="button" id="onboard-back">Back</button><span class="onboard-keys" aria-hidden="true"><kbd>1</kbd>–<kbd>${fieldCount(step)}</kbd> to choose · <kbd>Enter</kbd> to continue</span><button class="onboard-primary" type="submit">${editing?'Save':step===4?'Finish setup':'Continue'}</button></footer></form><p id="onboard-status" class="onboard-status" role="status"></p><p id="onboard-error" role="alert"></p></div></div></div>`;
+        <div class="onboard-form-wrap"><form id="onboard-form">${fields(step)}<footer><button class="onboard-secondary" type="button" id="onboard-back">Back</button><span class="onboard-keys" aria-hidden="true"${step===1?' hidden':''}><kbd>1</kbd>–<kbd>${fieldCount(step)}</kbd> to choose · <kbd>Enter</kbd> to continue</span><button class="onboard-primary" type="submit">${editing?'Save':step===4?'Finish setup':'Continue'}</button></footer></form><p id="onboard-status" class="onboard-status" role="status"></p><p id="onboard-error" role="alert"></p></div></div></div>`;
       $('onboard-form').addEventListener('change',event=>{const {name,value,type}=event.target;if(!name)return;if(name==='appearance'){setAppearance(value);return;}if(name==='style')restyle(value);if(type==='checkbox')draft[name]=[...dialog.querySelectorAll(`input[name="${name}"]:checked`)].map(input=>input.value);else draft[name]=value;});
-      $('onboard-form').onsubmit=event=>{event.preventDefault();if(editing)save(5,true,false,true);else save(step+1,step===4);};
+      const go=()=>{if(editing)save(5,true,false,true);else save(step+1,step===4);};
+      $('onboard-form').onsubmit=event=>{event.preventDefault();if(step===1&&!window.TalbyCloudSetup.connected()&&!cloudOn())window.TalbyCloudSetup.warn(go);else go();};
+      if(step===1)window.TalbyCloudSetup.start();
       $('onboard-back').onclick=()=>editing?save(5,true,false,true):step?save(step-1,false):showEntry();
       $('onboard-later').onclick=()=>save(step,false,true);
       if($('onboard-access-now'))$('onboard-access-now').onclick=()=>window.TalbyAccess.open('recommended');
@@ -230,10 +234,10 @@
   }
   // The finish card spells T·A·L·B·Y with what each chapter now means for this person.
   function profileCard(){
-    const goals=(draft.goals||[]).map(v=>label('goals',v)).filter(Boolean),tools=(draft.tools||[]).map(v=>label('tools',v)).filter(Boolean);
+    const tools=(draft.tools||[]).map(v=>label('tools',v)).filter(Boolean);
     const rows=[
       ['T','Tone',label('style',draft.style)||'Calm & concise'],
-      ['A','Aims',goals.length?goals.join(', '):'Anything you ask'],
+      ['A','Abilities',cloudOn()?'Cloud tasks on':'Cloud not set up'],
       ['L','Language',`${label('language',draft.language)||'Follow my question'} · ${label('responseLength',draft.responseLength)||'Balanced'} answers`],
       ['B','Boundaries',label('boundaries',draft.boundaries)||'Use existing safeguards'],
       ['Y','Your tools',tools.length?tools.join(', '):'Decide later']

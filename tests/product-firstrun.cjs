@@ -46,6 +46,7 @@ const server=http.createServer((req,res)=>{const file=path.join(base,decodeURICo
     await page.click('[data-try="Set a timer for 2 minutes"]');
     await page.waitForSelector('#onboard-try-result[data-state=done]');
     assert.match(await page.textContent('#onboard-try-result'),/Timer set for 2 minutes\.Done in 0\.04 s/);
+    assert.equal(await page.isVisible('#onboard-scan'),true); // one tap never hides the cloud set-up
     await shot('getting-ready');
     // Voice ready: speak from the same place, and the spoken answer lands there too.
     await page.evaluate(()=>window.push({mic:{state:'ready',message:'Ready',progress:41},voice:{phase:'wake'}}));

@@ -1,0 +1,53 @@
+/* Scan to set up (personalization): glass card, one code, three words to follow, red only for the warning. */
+#talby-onboarding form:has(.cloud-setup){position:relative}
+#talby-onboarding .cloud-setup{display:grid;gap:14px;padding:20px;border-radius:26px;background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.028));border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 24px 60px rgba(0,0,0,.45);-webkit-backdrop-filter:blur(28px) saturate(1.5);backdrop-filter:blur(28px) saturate(1.5)}
+#talby-onboarding .cloud-setup [hidden]{display:none}
+.cloud-need{display:flex;align-items:center;gap:9px;margin:0;font-size:15px;color:var(--ink)}
+.cloud-need i{width:9px;height:9px;border-radius:50%;background:#34d399;box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:cloud-ping 1.8s ease-out infinite}
+.cloud-scan{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+.cloud-qr{width:196px;height:196px;padding:6px;border-radius:22px;background:#fff;box-shadow:0 0 0 1px rgba(52,211,153,.35),0 0 44px rgba(52,211,153,.28)}
+.cloud-qr svg{display:block;width:100%;height:100%;border-radius:16px}
+.cloud-how{margin:0;padding:0;list-style:none;display:grid;gap:10px;counter-reset:how}
+.cloud-how li{counter-increment:how;display:grid;grid-template-columns:28px 1fr;column-gap:10px;align-items:center;font-size:15px;color:var(--muted)}
+.cloud-how li::before{content:counter(how);grid-row:span 2;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:var(--ink);font-weight:600}
+.cloud-how strong{color:var(--ink);font-size:17px}
+.cloud-track{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0;padding:0;list-style:none}
+.cloud-track li{font-size:12.5px;color:var(--muted);padding-top:9px;position:relative}
+.cloud-track li::before{content:"";position:absolute;inset:0 0 auto;height:3px;border-radius:3px;background:rgba(255,255,255,.12);transition:background .35s,box-shadow .35s}
+.cloud-track li.done{color:var(--ink)}
+.cloud-track li.done::before{background:#34d399;box-shadow:0 0 12px rgba(52,211,153,.8)}
+.cloud-setup[data-phase=phone] .cloud-qr,.cloud-setup[data-phase=checking] .cloud-qr{opacity:.35;transition:opacity .3s}
+.cloud-status{margin:0;min-height:1.4em;font-weight:600}
+.cloud-proof{padding:16px 18px;border-radius:18px;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.4);animation:cloud-rise .45s cubic-bezier(.2,.9,.3,1.2)}
+.cloud-proof p{margin:0 0 6px;font-size:18px;line-height:1.4}.cloud-proof small{color:#6ee7b7}
+.cloud-fallback{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cloud-fallback details{flex:1 0 100%}.cloud-fallback summary{cursor:pointer;color:var(--muted);min-height:36px;display:flex;align-items:center}
+.cloud-guide{margin:4px 0 10px;padding-left:20px;color:var(--muted);font-size:14px;line-height:1.7}
+.cloud-paste-row{display:flex;gap:8px}
+.cloud-paste-row input{flex:1;min-width:0;min-height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--ink);padding:0 12px}
+.cloud-fine{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}.cloud-error{margin:0;color:#ff8a80}.cloud-error:empty{display:none}
+.cloud-warn-layer{position:fixed;inset:0;z-index:5;overflow:auto;display:grid;place-items:center;background:rgba(24,2,2,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:cloud-fade .2s}
+.cloud-warn{width:min(420px,94%);box-sizing:border-box;padding:24px;border-radius:24px;text-align:center;background:linear-gradient(170deg,#3a0d0c,#1c0807);border:1.5px solid #ff453a;box-shadow:0 0 0 6px rgba(255,69,58,.16),0 24px 70px rgba(255,40,30,.35);animation:cloud-shake .5s}
+.cloud-warn-sign{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#ff453a;color:#fff;font-size:30px;font-weight:800}
+.cloud-warn h2{margin:12px 0 6px;color:#ff6961;font-size:26px}.cloud-warn p{margin:6px 0;color:#ffd9d6}
+.cloud-warn-ask{margin-top:14px!important;font-size:14px}
+.cloud-warn ul{list-style:none;margin:8px 0 18px;padding:0;display:grid;gap:8px;text-align:left}
+.cloud-warn li{padding:10px 12px;border-radius:14px;font-size:14px}.cloud-warn li b{display:block}
+.cloud-warn .without{background:rgba(255,69,58,.2);border:1px solid rgba(255,69,58,.55)}.cloud-warn .without b::before{content:"✕ "}
+.cloud-warn .with{background:rgba(52,211,153,.14);border:1px solid rgba(52,211,153,.45)}.cloud-warn .with b::before{content:"✓ "}
+.cloud-warn-actions{display:grid;gap:8px}
+.cloud-warn-actions button{min-height:44px}
+.cloud-skip{background:none;border:0;color:#ff8a80;font:inherit;text-decoration:underline;cursor:pointer}
+@media (max-width:560px){.cloud-scan{grid-template-columns:1fr;justify-items:center}}
+@keyframes cloud-ping{70%{box-shadow:0 0 0 10px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+@keyframes cloud-rise{from{opacity:0;transform:translateY(8px) scale(.97)}}
+@keyframes cloud-fade{from{opacity:0}}
+@keyframes cloud-shake{15%,45%{transform:translateX(-7px)}30%,60%{transform:translateX(7px)}75%{transform:translateX(-3px)}}
+@media (prefers-reduced-motion:reduce){.cloud-need i,.cloud-proof,.cloud-warn,.cloud-warn-layer{animation:none}}
+:root[data-motion=reduce] .cloud-need i,:root[data-motion=reduce] .cloud-proof,:root[data-motion=reduce] .cloud-warn{animation:none}
+/* The code is the page: less above it, text reads from the left. */
+.cloud-how{text-align:left}
+#talby-onboarding .cloud-how li{text-align:left}
+#talby-onboarding form:has(.cloud-setup[data-phase]:not([data-phase=connected])) footer .onboard-primary{background:transparent;color:var(--muted);border:1px solid var(--line);box-shadow:none}
+/* Back and Continue stay in reach however small the window. */
+#talby-onboarding form:has(.cloud-setup) footer{position:sticky;bottom:0;z-index:3;padding-bottom:10px;background:linear-gradient(transparent,#050506 34%)}
