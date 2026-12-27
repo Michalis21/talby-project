@@ -62,8 +62,9 @@ function parseWindowCommand(s){
   if((m=s.match(rx(`^(?:minimi[sz]e|hide) (${THIS}|.+?)$|^(?:ελαχιστοποιησε|κρυψε) (${THIS}|.+?)$`))))return {type:'window',op:'minimize',...app(m[1]||m[2])};
   if(/^(?:maximi[sz]e|maximi[sz]e it|make it big)$/.test(s))return {type:'window',op:'maximize',target:'current'};
   if(/^(?:minimi[sz]e|minimi[sz]e it)$/.test(s))return {type:'window',op:'minimize',target:'current'};
-  if(/^(?:show|list|see) all (?:the |my |open )?windows$/.test(s))return {type:'window',op:'list'};
+  if(/^(?:show|list|see)(?: me)? all (?:of )?(?:(?:the|my|open) )*windows$/.test(s))return {type:'window',op:'list'};
   if(/^make (?:this|it|that)(?: window)? (?:full ?screen|bigger)$/.test(s))return {type:'window',op:'maximize',...app('this')};
+  if(/^(?:full ?screen (?:the )?video|make (?:the )?video full ?screen)$/.test(s))return null;
   if((m=s.match(rx(`^(?:maximi[sz]e|make (?:full ?screen|bigger)|full ?screen) (${THIS}|.+?)$|^(?:μεγιστοποιησε|μεγαλωσε) (${THIS}|.+?)$`))))return {type:'window',op:'maximize',...app(m[1]||m[2])};
   if((m=s.match(/^(?:restore|unminimi[sz]e|bring back|bring (.+?) back)(?: (.+))?$|^(?:επαναφερε|φερε πισω) (.+)$/))){const name=m[1]||m[2]||m[3];return {type:'window',op:'restore',...app(name)};}
   // Always on top: "pin this window on top", "keep Notepad on top", "unpin this window".
@@ -78,7 +79,7 @@ function parseWindowCommand(s){
   // "close Spotify" closes an app; "close that"/"close it" is too vague to guess.
   if((m=s.match(/^(?:close|quit|exit) (?:the )?(.+?)(?: app| application| window)?$|^(?:κλεισε) (?:το |τον |την )?(.+)$/))){
     const name=(m[1]||m[2]).trim();
-    if(/^(?:all|everything|tabs?|the tabs.*|this tab|ολα)\b|full ?screen|πληρη οθονη|timer|χρονομετρ|microphone|μικροφωνο|mic$|ηχο|wi-?fi|bluetooth/.test(name))return null;
+    if(/^(?:all|everything|tabs?|the tabs.*|this tab|ολα)\b|full ?screen|^(?:the )?video$|πληρη οθονη|timer|χρονομετρ|microphone|μικροφωνο|mic$|ηχο|wi-?fi|bluetooth/.test(name))return null;
     if(/^(?:this|that|current)(?: active)? (?:window|app|application|program)$|^(?:this|that|current) (?:window|app|application|program)$/.test(name+' '+(/ (?:window|app|application)$/.exec(s)||[''])[0].trim()) || (/^(?:this|that|current)$/.test(name)&&/ (?:window|app|application)$/.test(s)))return {type:'window',op:'close',target:'current'};
     if(/^(?:that|it|this|αυτο)$/.test(name))return {type:'clarify',message:/[Ͱ-Ͽ]/.test(s)?'Ποιο παράθυρο να κλείσω; Πες το όνομα της εφαρμογής.':'Which app should I close? Say its name, for example “Close Spotify”.',clarification:{kind:'command'}};
     return {type:'window',op:'close',...app(name)};
