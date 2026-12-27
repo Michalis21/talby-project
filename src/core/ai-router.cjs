@@ -29,7 +29,8 @@ function createRouter({clock=Date.now,usableReply=reply=>Boolean(reply)}={}){
         return {reply,source:source.id};
       }catch(error){
         if(signal?.aborted)throw error;
-        rest(h,error);last=error;
+        // One that rests its own models (the person's accounts) is never written off as a whole (CAT-A681).
+        if(!source.selfPaced)rest(h,error);last=error;
       }
     }
     // The last real reason is told as it was; with every source resting, that is said instead.

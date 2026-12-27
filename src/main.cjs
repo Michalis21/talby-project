@@ -777,7 +777,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
   if(!write&&!pending&&!later&&!agentPlan&&intent.type==='ai'&&!intent.fromClipboard&&!intent.fromScreen&&!intent.fromDocument&&!intent.fromTasks&&!intent.fromDeliverable&&!cloudWaiting(text)&&meaning&&meaningModel.ready()){
     const hit=await meaning.match(text,{apps:(startIndex.entries||[]).map(entry=>entry.name)});
     const understood=hit&&interpretRequest(hit.command,{messages:[]});
-    if(understood&&!['ai','blocked','clarify'].includes(understood.type)){
+    // A near match must not drop the app the person named (“In Edge, zoom in the page”, CAT-A681).
+    if(understood&&!['ai','blocked','clarify'].includes(understood.type)&&!/^in [a-z0-9 ]{2,20},/i.test(text.trim())){
       if(hit.near)meaningMissed={text,command:hit.command,at:Date.now()};
       // A task the person's free AI can carry out goes to it unless the match is sure: a question would only be in the way.
       else if(!hit.act&&db.settings.cloudActions!==false&&freeCloud?.usable()===true&&!['local','manual'].includes(normalizeMode(db.settings.routeMode))&&require('./core/cloud-actions.cjs').cloudGoal(text,intent,{writing:writingRequest(text)})){}
@@ -3183,7 +3184,7 @@ async function pointByPicture(text,goal,window,signal){
 const sharing=()=>!smokeMode&&db.settings.shareMoves!==false&&db.settings.cloudActions!==false&&!privateActive()&&!['local','manual'].includes(normalizeMode(db.settings.routeMode));
 let sharedSyncing=false,sharedAt=0;
 // The cloud sources, one list for planning and for judging a wording; callers pass only what their gates allow.
-function cloudSources(free,accounts){return [free&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},accounts&&!free&&{id:'accounts',tier:1,usable:()=>true,act:async(m,s,g)=>ownAccounts().act(m,g)}].filter(Boolean);}
+function cloudSources(free,accounts){return [free&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},accounts&&!free&&{id:'accounts',tier:1,selfPaced:true,usable:()=>true,act:async(m,s,g)=>ownAccounts().act(m,g)}].filter(Boolean);}
 function syncShared(){
   if(!sharing()||sharedSyncing)return;sharedSyncing=true;sharedAt=Date.now();
   require('./core/share-client.cjs').sync({after:db.settings.shareCursor||0,recipes:db.settings.sharedRecipes})
