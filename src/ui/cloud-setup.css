@@ -26,7 +26,7 @@
 .cloud-paste-row{display:flex;gap:8px}
 .cloud-paste-row input{flex:1;min-width:0;min-height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.35);color:var(--ink);padding:0 12px}
 .cloud-fine{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}.cloud-error{margin:0;color:#ff8a80}.cloud-error:empty{display:none}
-.cloud-warn-layer{position:absolute;inset:0;z-index:5;display:grid;place-items:center;border-radius:26px;background:rgba(24,2,2,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:cloud-fade .2s}
+.cloud-warn-layer{position:fixed;inset:0;z-index:5;overflow:auto;display:grid;place-items:center;background:rgba(24,2,2,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:cloud-fade .2s}
 .cloud-warn{width:min(420px,94%);box-sizing:border-box;padding:24px;border-radius:24px;text-align:center;background:linear-gradient(170deg,#3a0d0c,#1c0807);border:1.5px solid #ff453a;box-shadow:0 0 0 6px rgba(255,69,58,.16),0 24px 70px rgba(255,40,30,.35);animation:cloud-shake .5s}
 .cloud-warn-sign{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#ff453a;color:#fff;font-size:30px;font-weight:800}
 .cloud-warn h2{margin:12px 0 6px;color:#ff6961;font-size:26px}.cloud-warn p{margin:6px 0;color:#ffd9d6}
@@ -46,7 +46,8 @@
 @media (prefers-reduced-motion:reduce){.cloud-need i,.cloud-proof,.cloud-warn,.cloud-warn-layer{animation:none}}
 :root[data-motion=reduce] .cloud-need i,:root[data-motion=reduce] .cloud-proof,:root[data-motion=reduce] .cloud-warn{animation:none}
 /* The code is the page: less above it, text reads from the left. */
-#talby-onboarding .onboard-body[data-step="1"] .onboard-letter{display:none!important}
 .cloud-how{text-align:left}
 #talby-onboarding .cloud-how li{text-align:left}
 #talby-onboarding form:has(.cloud-setup[data-phase]:not([data-phase=connected])) footer .onboard-primary{background:transparent;color:var(--muted);border:1px solid var(--line);box-shadow:none}
+/* Back and Continue stay in reach however small the window. */
+#talby-onboarding form:has(.cloud-setup) footer{position:sticky;bottom:0;z-index:3;padding-bottom:10px;background:linear-gradient(transparent,#050506 34%)}

@@ -44,13 +44,13 @@ async function check(name,fn){
     for(let step=0;step<5;step++){
       await win.waitForSelector(`#talby-onboarding .onboard-body[data-step="${step}"] .onboard-letter`);
       letters.push(await win.evaluate(()=>({letter:document.querySelector('#talby-onboarding .onboard-letter').textContent,rail:[...document.querySelectorAll('#talby-onboarding .onboard-rail span[aria-hidden]')].map(e=>e.textContent).join(''),current:document.querySelector('#talby-onboarding .onboard-rail [aria-current="step"] .sr-only')?.textContent})));
-      if(step===1)await win.check('#talby-onboarding input[name="goals"]');
-      await win.click('#talby-onboarding .onboard-primary');
+      
+      await win.click('#talby-onboarding .onboard-primary');if(step===1&&await win.$('#cloud-skip'))await win.click('#cloud-skip');
     }
     await check('Personalization spells T, A, L, B, Y, one letter per step',()=>{
       assert.deepEqual(letters.map(l=>l.letter),['T','A','L','B','Y']);
       for(const l of letters)assert.equal(l.rail,'TALBY');
-      assert.deepEqual(letters.map(l=>l.current),['Tone','Aims','Language','Boundaries','Your tools']);
+      assert.deepEqual(letters.map(l=>l.current),['Tone','Abilities','Language','Boundaries','Your tools']);
     });
 
     await win.waitForSelector('#talby-onboarding .onboard-finish #onboard-open');
