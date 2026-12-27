@@ -11,4 +11,6 @@ test('final sweep phrasings stay on this PC',()=>{
   for(const text of ['full screen the video','make the video full screen'])assert.equal(said(text).combo,'f11',text);
   assert.equal(said('navigate to youtube').type,'website');
   assert.equal(said('navigate to Times Square').site,'directions');
+  assert.equal(said('louder again').control,'volume-up');
+  assert.equal(said('how much ram am i using').control,'memory');
 });

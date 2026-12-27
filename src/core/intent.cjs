@@ -435,6 +435,7 @@ function parseIntentOnce(raw) {
   if(/^(?:it'?s|it is|that'?s|that is|this is) (?:way |much |a bit |far )?too quiet$/.test(s))return {type:'system',control:'volume-up'};
   if(/^(?:send (?:this|it) to (?:the )?printer|print (?:it|this page|this document))$/.test(s))return parseIntent('print this');
   if(/^(?:show|check)(?: me)?(?: the| my)? battery(?: level| status)?$/.test(s))return {type:'system',control:'battery'};
+  {const more=s.match(/^(louder|quieter|brighter|dimmer) again$/);if(more)return parseIntent(more[1]);}
   {const down=s.match(/^count ?down (?:from |for )?(.+?)$/);if(down&&/\d.*(?:second|minute|hour)/.test(down[1]))return parseIntent('set a timer for '+down[1]);}
   if(/^(?:i (?:want|would like) to (?:hear|listen to) (?:some )?music|put (?:some )?music on|put on (?:some )?music)$/.test(s))return {type:'media',key:'play'};
   // Said as a complaint, meant as a command: each is one press that the opposite press takes back.
