@@ -48,7 +48,7 @@
 
 ## 4. Premium with Talby-paid credits: margin audit
 
-Assumptions: 24% VAT inside the price; card 1.5% + €0.25 and Billing 0.7%; refunds 2%; support €0.30/month. AI cost from Gemini 2.5 Flash-Lite on OpenRouter, US$0.10 in / US$0.40 out per million tokens (verified 14 Dec 2026): a daily Tolby brief (~15k in, 1.5k out) costs about US$0.002; 1,000 short cloud answers about US$0.54 on that model, about US$2.16 on a mid-tier model. Typical AI spend assumed €0.80; hard cap €2.50 per user per month, never any overage.
+Assumptions: 24% VAT inside the price; card 1.5% + €0.25 and Billing 0.7%; refunds 2%; support €0.30/month. AI cost from Gemini 2.5 Flash-Lite on a third-party router, US$0.10 in / US$0.40 out per million tokens (verified 14 Dec 2026): a daily Tolby brief (~15k in, 1.5k out) costs about US$0.002; 1,000 short cloud answers about US$0.54 on that model, about US$2.16 on a mid-tier model. Typical AI spend assumed €0.80; hard cap €2.50 per user per month, never any overage.
 
 Contribution per paid user per month (euro):
 

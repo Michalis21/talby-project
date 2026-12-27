@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {createAccounts}=require('../src/core/own-accounts.cjs'),{cloudGoal}=require('../src/core/cloud-actions.cjs'),{interpretRequest}=require('../src/core/request-routing.cjs');
 const memory=()=>{let v=null;return {read:async()=>v,write:async t=>{v=t||null;},peek:()=>v};};
-const groq='gsk_'+'a'.repeat(48),mistral='b'.repeat(32);
+const groq='gsk_'+'a'.repeat(48);
 test('a key is checked before it is kept, and accounts take turns around a full one',async()=>{
   const store=memory(),asked=[];
   const fetcher=async(url,o)=>{if(url.endsWith('/models'))return {ok:!o.headers.Authorization.endsWith('zzzz')};const model=JSON.parse(o.body).model;asked.push(model);
@@ -9,10 +9,10 @@ test('a key is checked before it is kept, and accounts take turns around a full 
   const accounts=createAccounts({store,fetcher});
   await assert.rejects(accounts.connect('groq','password123'),{code:'shape'});
   await assert.rejects(accounts.connect('groq','gsk_'+'z'.repeat(48)),{code:'denied'});assert.equal(store.peek(),null);
-  await accounts.connect('groq',groq);await accounts.connect('mistral',mistral);
+  await accounts.connect('groq',groq); await assert.rejects(accounts.connect('mistral','b'.repeat(32)),{code:'shape'});
   assert.equal(await accounts.act([{role:'user',content:'hi'}]),'{"steps":[]}');assert.deepEqual(asked,['openai/gpt-oss-120b','qwen/qwen3.8-27b']);
   const again=createAccounts({store,fetcher});await again.load();assert.equal(again.usable(),true);
-  await again.remove('groq');await again.remove('mistral');assert.equal(store.peek(),null);assert.equal(again.usable(),false);
+  await again.remove('groq');assert.equal(store.peek(),null);assert.equal(again.usable(),false);
 });
 test('with a capable model, orders in any wording are worked out instead of refused or chatted about',()=>{
   const goal=(t,smart)=>cloudGoal(t,interpretRequest(t,{messages:[]}),{smart});
@@ -22,7 +22,7 @@ test('with a capable model, orders in any wording are worked out instead of refu
 test('a picture goes only to a model that can see, and thinking is kept short',async()=>{
   const sent=[],fetcher=async(url,o)=>{if(url.endsWith('/models'))return {ok:true};sent.push(JSON.parse(o.body));return {ok:true,status:200,json:async()=>({choices:[{message:{content:'{}'}}]})};};
   const accounts=createAccounts({store:memory(),fetcher});
-  await accounts.connect('mistral',mistral);assert.equal(accounts.sees(),false);
+  assert.equal(accounts.sees(),false);
   await accounts.connect('groq',groq);assert.equal(accounts.sees(),true);
   await accounts.act([{role:'user',content:'x'}],undefined,{picture:true});await accounts.act([{role:'user',content:'x'}],undefined,{picture:true});
   assert.deepEqual(sent.map(b=>[b.model,b.reasoning_effort]),[['qwen/qwen3.8-27b','none'],['qwen/qwen3.8-27b','none']]);

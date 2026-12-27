@@ -29,11 +29,11 @@
   },
   "freePooledAnswersPerDay": {
     "groq": 100,
-    "openrouterUnpaid": 50,
-    "openrouterAfter10Usd": 1000,
+    "routerUnpaid": 50,
+    "routerAfter10Usd": 1000,
     "cerebrasTrial": 952,
     "verifiedProductionSafe": 150,
-    "note": "Cerebras trial and OpenRouter-after-credit are shown for reference; Cerebras trial commercial terms are not verified, OpenRouter free models are labelled by OpenRouter as not suitable for production."
+    "note": "Cerebras trial and a third-party router-after-credit are shown for reference; Cerebras trial commercial terms are not verified, a third-party router free models are labelled by a third-party router as not suitable for production."
   },
   "premium": {
     "answersPerMonthBudgetCapped": 4222,

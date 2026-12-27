@@ -15,7 +15,7 @@ Reproduce every number: `node scripts/cloud-capacity-model.cjs` (output saved in
 | **Blended 90/10 Haiku/Sonnet, 10% cached** | **0.000639** | calculation |
 
 ## Free capacity that really exists (verified 15 Dec, whole organization, not per user)
-Groq free 100 requests a day (also 200K tokens: ~190 answers, so requests bind). OpenRouter free models 50 a day (1,000 after buying $10 of credits). Cerebras free trial 1M tokens a day (~950 answers) but its commercial-use terms were not verified, so it is not counted. Cloudflare 10,000 Neurons a day (neurons per answer not measured, not counted). Gemini free limits are not on the public page. **Production-safe free pool: about 150 answers a day in total.**
+Groq free 100 requests a day (also 200K tokens: ~190 answers, so requests bind). a third-party router free models 50 a day (1,000 after buying $10 of credits). Cerebras free trial 1M tokens a day (~950 answers) but its commercial-use terms were not verified, so it is not counted. Cloudflare 10,000 Neurons a day (neurons per answer not measured, not counted). Gemini free limits are not on the public page. **Production-safe free pool: about 150 answers a day in total.**
 
 ## Monthly scenarios (USD unless stated)
 | Users | Daily active | Answers/day (all) | AI cost | Server | Total | Premium revenue (5%, EUR) |

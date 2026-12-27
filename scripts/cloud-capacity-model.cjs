@@ -19,8 +19,8 @@ const blendedOpen=(A.efficientShare*per.groq+(1-A.efficientShare)*per.sonnet)*(1
 const out={assumptions:A,perAnswerUsd:{...per,blendedHaikuSonnet:blended,blendedGroqSonnet:blendedOpen}};
 // Free pooled capacity per day from VERIFIED free quotas (organization-wide, not per user).
 const tokensPerAnswer=A.inputTokens+A.outputTokens;
-const free={groq:Math.min(price(A.cheapOpen).rate.rpd,Math.floor(price(A.cheapOpen).rate.tpd/tokensPerAnswer)),openrouterUnpaid:50,openrouterAfter10Usd:1000,cerebrasTrial:Math.floor(1_000_000/tokensPerAnswer)};
-out.freePooledAnswersPerDay={...free,verifiedProductionSafe:free.groq+free.openrouterUnpaid,note:'Cerebras trial and OpenRouter-after-credit are shown for reference; Cerebras trial commercial terms are not verified, OpenRouter free models are labelled by OpenRouter as not suitable for production.'};
+const free={groq:Math.min(price(A.cheapOpen).rate.rpd,Math.floor(price(A.cheapOpen).rate.tpd/tokensPerAnswer)),routerUnpaid:50,routerAfter10Usd:1000,cerebrasTrial:Math.floor(1_000_000/tokensPerAnswer)};
+out.freePooledAnswersPerDay={...free,verifiedProductionSafe:free.groq+free.routerUnpaid,note:'Cerebras trial and a third-party router-after-credit are shown for reference; Cerebras trial commercial terms are not verified, a third-party router free models are labelled by a third-party router as not suitable for production.'};
 // Premium: how many answers the capped AI budget buys.
 out.premium={answersPerMonthBudgetCapped:Math.floor(A.premiumBudgetUsd/blended),answersPerDay:Math.floor(A.premiumBudgetUsd/blended/30),
   efficientOnlyPerMonth:Math.floor(A.premiumBudgetUsd/(per.haiku*(1-A.cacheHit))),openEfficientPerMonth:Math.floor(A.premiumBudgetUsd/((A.efficientShare*per.groq+(1-A.efficientShare)*per.sonnet)*(1-A.cacheHit)))};

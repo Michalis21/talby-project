@@ -212,8 +212,7 @@ async function screenMemoryTick(){
 }
 function syncScreenMemoryTimer(){if(screenMemory.on&&!screenMemoryTimer){screenMemoryTimer=setInterval(screenMemoryTick,smokeMode?2000:60000);screenMemoryTimer.unref?.();setTimeout(screenMemoryTick,smokeMode?200:3000).unref?.();}else if(!screenMemory.on&&screenMemoryTimer){clearInterval(screenMemoryTimer);screenMemoryTimer=null;}}
 const {stopwatchStep,humanDuration}=require('./core/everyday-commands.cjs');let stopwatchState=null;
-const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;let freeKeyFile=null;
-const freeKeyStore=()=>freeKeyFile||=secureFile({file:path.join(app.getPath('userData'),'free-ai.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so free AI was not connected.'});
+const {toGreek}=require('./core/reply-language.cjs');const {fromGreeklish}=require('./core/greeklish.cjs');const {secureFile}=require('./core/secure-file.cjs');let accountStore=null;
 const {DictationSession,cleanDictation,normalizeDictionary,describeResult,dictationStyle,expandSnippet,terminalTypingError}=require('./core/dictation.cjs');const {runSiteFind,runBookmarkSearch,readBookmarks}=require('./core/site-finder.cjs');const {runHistorySearch,readHistory}=require('./core/browser-history.cjs');const {runTabTools}=require('./core/tab-tools.cjs');const {parseCorrection,planCorrection,describeCorrection,findSwap,MAX_AGE_MS:CORRECTION_AGE_MS}=require('./core/dictation-corrections.cjs');const {feedOwner:calendarFeedOwner,invitationsAnswer:calendarInvitationsAnswer,movedAnswer:calendarMovedAnswer,freeAnswer:calendarFreeAnswer,conflictsAnswer:calendarConflictsAnswer,feedUrl:calendarFeedUrl,feedLabel:calendarFeedLabel,parseICS,calendarAnswer,fetchFeed:fetchCalendarFeed,CONNECT_HELP:CALENDAR_HELP,addEventLinks,describeNewEvent,eventsBetween:calendarEventsBetween}=require('./core/ics-calendar.cjs');let keepAwake=null,calendarCache=null,calendarFile=null;
 const mailStore=()=>mailFile||=secureFile({file:path.join(app.getPath('userData'),'mail-glance.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so nothing was saved.'});let mailFile=null;
 const calendarStore=()=>calendarFile||=secureFile({file:path.join(app.getPath('userData'),'calendar-link.enc'),safeStorage,unavailable:'Secure storage is unavailable on this computer, so the calendar link was not saved.'});
@@ -1212,8 +1211,8 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
       try{
         const free=await freeCloud.ask(intent.text,cloudHistory(history),signal,onText);
         answer=free.answer;kind='ai';clearTimeout(patchTimer);
-        cloudRoute=publicRouting({provider:'openrouter',model:free.model,label:free.label+' (free)',tier:'efficient',mode:answerChoice.mode,estimatedCostMicro:0,costStatus:'estimated'});
-        recordCloudUsage(cloudRoute,taskId,'free_cloud_answer');trace({stage:'result',provider:'openrouter',model:free.model,reason:'free-cloud',outcome:'answered'});
+        cloudRoute=publicRouting({provider:'groq',model:free.model,label:free.label+' (free)',tier:'efficient',mode:answerChoice.mode,estimatedCostMicro:0,costStatus:'estimated'});
+        recordCloudUsage(cloudRoute,taskId,'free_cloud_answer');trace({stage:'result',provider:'groq',model:free.model,reason:'free-cloud',outcome:'answered'});
       }catch(e){
         clearTimeout(patchTimer);
         // Words already shown stay, marked as interrupted; another model never finishes them.
@@ -1242,7 +1241,7 @@ async function executeCommand(text,{source='text',utteranceId=null,reviewId=null
     // N5: the same request failing twice gets a different way that works, not the same error again.
     const rescueTip=taskOutcome!=='cancelled'&&e.needsInput!==true&&typeof text==='string'?secondTry.fail(text,intent):null;
     if(e.shownInterrupted!==true)addMessage('assistant',e.message+(rescueTip?'\n\n'+rescueTip:''),e.needsInput===true?'action-needed':'error',require('./core/request-routing.cjs').needsAiSetup(e.reason)?{fix:'setup-ai'}:undefined);if(e.needsInput===true)showPill();broadcast();throw e;}
-  finally{takenAs='';if(taskOutcome==='success')lastDoneIntent=intent;if(taskOutcome==='success'&&typeof text==='string')secondTry.succeed(text);if(taskOutcome==='success'&&source!=='schedule'){recentActions.note(intent);if(sessionTrail.note(intent)){try{persistField('settings',{...db.settings,lastSession:sessionSnapshot()});}catch{}}}if(taskOutcome==='success'&&learned?.name&&learned.name!=='Pick up where I left off')noteRoutineRun(learned.name);if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai',intent.type==='ai'?null:tallyAs==='cloud'?'cloud':['search','website','weather'].includes(intent.type)?'web':'pc');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='openrouter'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
+  finally{takenAs='';if(taskOutcome==='success')lastDoneIntent=intent;if(taskOutcome==='success'&&typeof text==='string')secondTry.succeed(text);if(taskOutcome==='success'&&source!=='schedule'){recentActions.note(intent);if(sessionTrail.note(intent)){try{persistField('settings',{...db.settings,lastSession:sessionSnapshot()});}catch{}}}if(taskOutcome==='success'&&learned?.name&&learned.name!=='Pick up where I left off')noteRoutineRun(learned.name);if(taskOutcome==='success')stampSpeed(enteredWall,performance.now()-entered,firstWordAt===null?null:firstWordAt-entered,intent.type==='ai',intent.type==='ai'?null:tallyAs==='cloud'?'cloud':['search','website','weather'].includes(intent.type)?'web':'pc');trace({stage:'finished',outcome:traceOutcome||taskOutcome,reason:stopReason,elapsedMs:performance.now()-started});latencyLog.record({kind:latencyKind(intent.type),route:intent.type==='ai'&&taskOutcome==='success'?(lastRouting?.provider==='groq'?'free':lastRouting?.route==='cloud'?'cloud':'local'):'none',source,ms:performance.now()-entered,firstWordMs:firstWordAt===null?null:firstWordAt-entered,outcome:taskOutcome});if(taskOutcome!=='waiting'&&scope&&personalMemory&&personal?.enabled&&!['preference','help','clarify','blocked','calculation'].includes(intent.type)){const writing=personalMemory.record(scope,{id:taskId,kind:intent.type==='ai'?'ai':'tool',outcome:intent.type==='ai'&&taskOutcome==='success'?'answered':taskOutcome,steps:intent.type==='plan'?intent.steps:[intent],shortcutId:learned?.id,durationMs:performance.now()-started,source:learned?'shortcut':source,category:taskOutcome==='failed'?(intent.type==='ai'?'inference':'tool'):taskOutcome==='cancelled'?'cancelled':null}).catch(()=>{memoryWarning='The task finished, but its learning signal could not be saved.';}).finally(()=>{memoryWrites.delete(writing);broadcast();});memoryWrites.add(writing);}activeTaskId=null;if(activationEpoch===voiceEpoch){voice?.send({type:'resume'});broadcast();}}
 }
 // The on-device engine for answers and plans. Ollama is used only when the person chose it
 // and it is running with the chosen model; otherwise the built-in engine answers. Both run on this PC.
@@ -3184,7 +3183,7 @@ async function pointByPicture(text,goal,window,signal){
 const sharing=()=>!smokeMode&&db.settings.shareMoves!==false&&db.settings.cloudActions!==false&&!privateActive()&&!['local','manual'].includes(normalizeMode(db.settings.routeMode));
 let sharedSyncing=false,sharedAt=0;
 // The cloud sources, one list for planning and for judging a wording; callers pass only what their gates allow.
-function cloudSources(free,accounts){return [free&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},accounts&&{id:'accounts',tier:1,usable:()=>true,act:async(m,s,g)=>ownAccounts().act(m,g)}].filter(Boolean);}
+function cloudSources(free,accounts){return [free&&{id:'own',tier:0,usable:()=>true,act:(m,s,g)=>freeCloud.act(m,s,g)},accounts&&!free&&{id:'accounts',tier:1,usable:()=>true,act:async(m,s,g)=>ownAccounts().act(m,g)}].filter(Boolean);}
 function syncShared(){
   if(!sharing()||sharedSyncing)return;sharedSyncing=true;sharedAt=Date.now();
   require('./core/share-client.cjs').sync({after:db.settings.shareCursor||0,recipes:db.settings.sharedRecipes})
@@ -3787,9 +3786,7 @@ app.whenReady().then(async()=>{
     if(path.resolve(installedProfile).toLowerCase()!==path.resolve(localDir).toLowerCase())setTimeout(()=>localAI.importFrom(installedProfile).catch(()=>{}),3000).unref();}
   mark('services');
   freeCloud=new FreeCloud({
-    openUrl:url=>shell.openExternal(url),
-    loadKey:()=>freeKeyStore().read(),
-    saveKey:key=>freeKeyStore().write(key||null),
+    accounts:ownAccounts(),
     loadUsage:async()=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;},
     saveUsage:async value=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');fs.writeFileSync(file+'.tmp',JSON.stringify(value),{mode:0o600});fs.renameSync(file+'.tmp',file);}
   });freeCloud.on('update',broadcast);syncCloudTimer();try{const o=resumeOffer(db.settings.lastSession);if(o)eventWatcher.offer('resume:'+String(Math.floor(Date.now()/86400000)),o.text,o.say,o.why);}catch{}try{if(!smokeMode&&!db.settings.tolbyIntroSeen){db.settings.tolbyIntroSeen=true;persistField('settings',db.settings);eventWatcher.offer('intro','New: Tolby can brief you, tell you what you missed, and stay quiet when you focus.','What can Tolby do?','Shown once, the first time. Say “What can Tolby do?” any time.');}}catch{}syncEventTimer();freeCloud.initialize().then(()=>freeCloud.refresh()).catch(()=>{});
@@ -4129,7 +4126,7 @@ app.whenReady().then(async()=>{
   handle('warm',async()=>({warming:warmLocal()}));handle('ready',text=>({warming:warmFor(text).length>0}));handle('foresee',text=>foreseeLine(text));
   handle('latency',async()=>latencyLog.summary());
   handle('voice-latency',async()=>voiceTrace.summary());
-  // Connect free AI: the person's own OpenRouter account, one click, key kept encrypted on this PC.
+  // Connect free AI: the person's own Groq account, key kept encrypted on this PC.
   ownAccounts().load().then(()=>broadcast()).catch(()=>{});
   handle('own-ai',async value=>{
     const id=String(value?.id||''),p=require('./core/own-accounts.cjs').PROVIDERS[id];if(!p)throw new Error('Unknown service.');
@@ -4139,9 +4136,6 @@ app.whenReady().then(async()=>{
     return snapshot();
   });
   handle('free-ai',async action=>{
-    if(action==='connect'){await freeCloud.connect();broadcast();return snapshot();}
-    if(action==='cancel'){freeCloud.cancelConnect();return snapshot();}
-    if(action==='disconnect'){await freeCloud.disconnect();return snapshot();}
     if(action==='refresh'){await freeCloud.refresh();return snapshot();}
     throw new Error('Unsupported free AI action.');
   });
@@ -5237,7 +5231,7 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
         const want=[/^\d+ minutes? until midnight\.$/,/^(?:\d+ hours?(?: and \d+ minutes?)?|\d+ minutes?|Less than a minute) until /,/^3\/4 is 75%\.$/,/^0\.25 is 1\/4\.$/,/^(?:Yes|No)\.$/];
         assert('“Minutes until midnight”, “how long until 5:30 pm”, fractions as percentages and back, and “yes or no” answer on this PC instead of the AI (CAT-A207) · '+ms+' ms for 5 · '+got.map((g,i)=>want[i].test(g)?'':'✗'+asks[i]+'→'+g.slice(0,40)).join(''),got.every((g,i)=>want[i].test(g)));}
       await command('Remind me in five minutes to drink water');assert('Reminder retains its actual message',snapshot().timers.some(t=>t.label==='drink water'&&t.reminder));
-      {await command('Set a timer for 10 minutes');await command('Remind me in 20 minutes to water the plants');await command('Remind me on Sunday at 6 pm to call Dad');const weekly=snapshot().timers.find(t=>/^call Dad \((?:tomorrow|Sunday) 18:00\)$/.test(t.label||'')&&t.reminder);
+      {await command('Set a timer for 10 minutes');await command('Remind me in 20 minutes to water the plants');await command('Remind me on Sunday at 6 pm to call Dad');const sameDay=new Date().getDay()===0&&new Date().getHours()<18,weekly=snapshot().timers.find(t=>(sameDay?/^call Dad \(18:00\)$/:/^call Dad \((?:tomorrow|Sunday) 18:00\)$/).test(t.label||'')&&t.reminder);
         assert('“Remind me on Sunday at 6 PM” rings on that day, labelled with the day (CAT-A229) · '+(weekly?.label||'none'),!!weekly&&weekly.seconds<=608400);
         await command('Remind me in 10, no, 15 minutes to stretch');const fixed=snapshot().timers.filter(t=>/^stretch/i.test(t.label||'')&&t.reminder);
         assert('“Remind me in 10, no, 15 minutes” sets only the corrected 15-minute reminder (B1) · '+fixed.map(t=>t.seconds).join(','),fixed.length===1&&fixed[0].seconds===900);
@@ -5643,13 +5637,10 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
             assert(`“Cancel that.” stops a long on-device answer within 3 s and the next request still answers (CAT-A005) · ${outcome} · stopped in ${stopS} s · next ${r.s} s`,outcome!=='finished'&&Number(stopS)<3&&!runtime.controller&&!commandPending&&!finished&&r.local&&/gracias/i.test(r.text));}
           // Writing, plans and real Office files (src/dev/writing-smoke.cjs).
           await require('./dev/writing-smoke.cjs')({command,currentChat,clipboard,settings:()=>db.settings,profile:app.getPath('userData'),assert});
-          // Free cloud outage drills (AI-004): the real OpenRouter catalogue and a real refusal, then a network outage and a
-          // stream cut mid-answer. Talby must finish on this PC with the same conversation, or keep the shown words and stop.
-          {const {chooseModels,API:FREE_API}=require('./core/free-cloud.cjs'),realFetch=freeCloud.fetcher,saved={key:freeCloud.key,models:freeCloud.models,modelsAt:freeCloud.modelsAt};
-            const catalogue=await realFetch(FREE_API+'/models?max_price=0',{redirect:'error',signal:AbortSignal.timeout(15000)}).then(res=>res.json()).catch(()=>null);
-            const models=chooseModels(catalogue?.data);
-            assert(`The live OpenRouter catalogue offers free models that keep no prompts · ${models.length} · ${models.map(m=>m.id).join(', ').slice(0,160)}`,models.length>0);
-            const connect=()=>{freeCloud.key='sk-or-v1-'+'0'.repeat(64);freeCloud.error=null;freeCloud.offline=false;freeCloud.models=models.length?models:[{id:'talby/drill:free',label:'Drill'}];freeCloud.modelsAt=Date.now();};
+          // Free cloud outage drills (AI-004): a real refusal from Groq, then a network outage and a stream cut mid-answer.
+          // Talby must finish on this PC with the same conversation, or keep the shown words and stop.
+          {const realFetch=freeCloud.fetcher,realAccounts=freeCloud.accounts;
+            const connect=()=>{let key='gsk_'+'0'.repeat(48);freeCloud.accounts={key:()=>key,remove:async()=>{key=null;},act:async()=>''};freeCloud.error=null;freeCloud.offline=false;};
             const assistants=()=>currentChat().messages.filter(m=>m.role==='assistant').length;
             try{
               // A fresh conversation: earlier answers in this run hold times and numbers, which rightly keep a chat off the cloud.
@@ -5658,18 +5649,18 @@ const o=eventWatcher.offers.find(x=>/Zebra standup/.test(x.text));
               connect();const hard='Write a one-sentence travel strategy for visiting that city.';
               assert('The drill question would go to free cloud AI',isHardRequest(hard)&&freeCloud.usable()&&freeEligibility({text:hard,history:cloudHistory(currentChat().messages.filter(m=>['ai','ai-local'].includes(m.kind))),hard:true,localAvailable:true}).ok);
               r=await ask(hard);
-              aiCheck('A real OpenRouter refusal (invalid key) falls back to the on-device AI with the same conversation (AI-004)',r,r.local&&/paris|louvre|montmartre|eiffel|seine|saint-germain|latin quarter/i.test(r.text)&&lastRouting?.route==='local');
+              aiCheck('A real Groq refusal (invalid key) falls back to the on-device AI with the same conversation (AI-004)',r,r.local&&/paris|louvre|montmartre|eiffel|seine|saint-germain|latin quarter/i.test(r.text)&&lastRouting?.route==='local');
               assert('After the refusal Talby asks to connect free AI again instead of retrying it',freeCloud.snapshot().state==='reconnect');
               connect();freeCloud.fetcher=async()=>{throw new TypeError('fetch failed');};
               r=await ask('Write a one-sentence strategy for learning to cook.');
               aiCheck('A network outage before any words falls back to the on-device AI (AI-004)',r,r.local&&/cook|recipe|kitchen|dish/i.test(r.text));
               assert('The outage shows free AI as offline',freeCloud.snapshot().state==='offline');
               connect();const encoder=new TextEncoder();
-              freeCloud.fetcher=async()=>new Response(new ReadableStream({start(c){c.enqueue(encoder.encode('data: '+JSON.stringify({model:freeCloud.models[0].id,choices:[{delta:{content:'A good strategy is to'}}]})+'\n\n'));setTimeout(()=>c.error(new TypeError('network lost')),50);}}),{status:200,headers:{'content-type':'text/event-stream'}});
+              freeCloud.fetcher=async()=>new Response(new ReadableStream({start(c){c.enqueue(encoder.encode('data: '+JSON.stringify({model:'drill',choices:[{delta:{content:'A good strategy is to'}}]})+'\n\n'));setTimeout(()=>c.error(new TypeError('network lost')),50);}}),{status:200,headers:{'content-type':'text/event-stream'}});
               const before=assistants();let thrown='';try{await command('Write a one-sentence strategy for learning to swim.');}catch(error){thrown=error.message;}
               const last=currentChat().messages.at(-1);
               assert(`A stream cut mid-answer keeps the shown words, marks them interrupted and is never finished by another model (AI-004) · ${last.status} · ${JSON.stringify(String(last.text).slice(0,60))} · ${thrown.slice(0,80)}`,assistants()===before+1&&last.status==='interrupted'&&String(last.text).trim()==='A good strategy is to');
-            }finally{freeCloud.fetcher=realFetch;Object.assign(freeCloud,saved);freeCloud.error=null;freeCloud.offline=false;}
+            }finally{freeCloud.fetcher=realFetch;freeCloud.accounts=realAccounts;freeCloud.error=null;freeCloud.offline=false;}
           }
         }}
       else{

@@ -12,4 +12,4 @@ Search of 17 Dec 2026, secondary sources only (comparison blogs and a NVIDIA for
 | NVIDIA NIM | free tier 40 requests/min (forum threads asking for 200) | Possible for low volume; terms for production use unchecked |
 | Cerebras | 1M tokens/day free (already in router) | Yes, already used |
 
-Next step: read each provider's own pricing and limits page before adding a route. None of these beats the existing free routes (Cerebras, Groq, OpenRouter, Cloudflare) for a daily free pool.
+Next step: read each provider's own pricing and limits page before adding a route. None of these beats the existing free routes (Cerebras, Groq, a third-party router, Cloudflare) for a daily free pool.

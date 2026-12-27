@@ -8,7 +8,7 @@ Last updated: [[date]]
 These terms are between you and [[legal name, address]] ("we"), the maker of Talby.
 
 ## 2. What Talby is
-Talby is a voice and typed assistant for Windows. Many features run entirely on your PC. Some optional features use online services: a Talby account, cloud AI, free AI through your own OpenRouter account, and payments through Stripe.
+Talby is a voice and typed assistant for Windows. Many features run entirely on your PC. Some optional features use online services: a Talby account, cloud AI, free AI through your own Groq account, and payments through Stripe.
 
 ## 3. Your account
 You need an account only for cloud features. Keep your sign-in safe. You can delete your account at any time in Talby → Account → Your data. [[Minimum age: decide with counsel.]]
@@ -29,7 +29,7 @@ The installed Talby can download and install signed updates. You can turn automa
 What you say, type and create with Talby is yours. We don't claim ownership of it and we don't use it to train AI models.
 
 ## 9. Third-party services
-Google, Stripe, OpenRouter and AI providers have their own terms. When you use them through Talby, their terms also apply.
+Google, Stripe, Groq and AI providers have their own terms. When you use them through Talby, their terms also apply.
 
 ## 10. Warranty and liability [[counsel must write this section]]
 Placeholder only. Limitations must respect consumer law, and can't limit liability for things the law doesn't allow to be limited.

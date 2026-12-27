@@ -86,7 +86,7 @@
    "commercialUse": "unclear for free tier"
   },
   {
-   "provider": "OpenRouter",
+   "provider": "a third-party router",
    "model": "any :free variant",
    "access": "API",
    "free": {
@@ -94,8 +94,8 @@
     "rpd": 50,
     "rpdAfter10UsdCredits": 1000,
     "class": "official",
-    "source": "https://openrouter.ai/docs/api_reference/limits",
-    "commercialUse": "free models are described by OpenRouter as usually not suitable for production"
+    "source": "https://a third-party router",
+    "commercialUse": "free models are described by a third-party router as usually not suitable for production"
    }
   },
   {

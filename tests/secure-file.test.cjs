@@ -23,7 +23,7 @@ test('without secure storage nothing is written and the message is plain',async 
 });
 test('an encryptor that returns the plaintext is refused',async t=>{
   const f=secureFile({file:path.join(dir(t),'k.enc'),safeStorage:{isAsyncEncryptionAvailable:async()=>true,encryptStringAsync:async t=>Buffer.from(t)}});
-  await assert.rejects(f.write('sk-or-v1-abc'));assert.ok(!fs.existsSync(f.file));
+  await assert.rejects(f.write('gsk_abc'));assert.ok(!fs.existsSync(f.file));
 });
 test('signing out removes the file and any temporary copy; a missing file reads as signed out',async t=>{
   const f=secureFile({file:path.join(dir(t),'account.enc'),safeStorage:fake()});
@@ -33,6 +33,6 @@ test('signing out removes the file and any temporary copy; a missing file reads 
 test('the app stores the session and the free AI key only through secure files',()=>{
   const main=fs.readFileSync(path.join(__dirname,'../src/main.cjs'),'utf8');
   assert.match(main,/accountStore=secureFile\(\{file:sessionFile,safeStorage/);
-  assert.match(main,/loadKey:\(\)=>freeKeyStore\(\)\.read\(\)/);
+  assert.match(main,/createAccounts\(\{store:secureFile\(\{file:[^}]*own-ai\.enc/);
   assert.doesNotMatch(main,/writeFileSync\([^)]*(?:sessionFile|free-ai\.enc)/);
 });

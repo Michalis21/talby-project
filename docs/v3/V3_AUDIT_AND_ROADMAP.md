@@ -24,7 +24,7 @@ Counts are register rows (Verified / Implemented / In progress / Not started / B
 | Computer use (window read, numbered controls, click by name, show numbers, "what's this") | Since R5 | Yes | Yes (A225, CI) | **No outcome check after a click**; no multi-step loop across apps (CAT-A186 Not started); no visual fallback for apps without accessibility data |
 | Agentic plans | CAT-A186–A188 | 5-step model plans over registered actions, review card | A187/A188 | A186 cross-app workflow; A149 weekly plan flaky |
 | Voice | 17 | 15 | 8 | Endpointing on real mics; Greek secondary; hands-on latency vs competitors (A-8) |
-| AI routing (on-device first, own OpenRouter) | 13 | 11 | 7 | Google verification for email (B-1, owner) |
+| AI routing (on-device first, own a third-party router) | 13 | 11 | 7 | Google verification for email (B-1, owner) |
 | Personalization (5-step first run, memory, "how I knew") | A210–A223 | Yes | Most | Memory import scene, welcome back, replay intro |
 | Design (Calm, glow, turtle) | A208–A215 | Yes | Rendered UI CI | 28 stylesheets layered by load order (see §3) |
 | Windows readiness / packaging | 21 | 19 | 9 | Code signing (owner), Store listing |
@@ -58,7 +58,7 @@ Talby keeps its three-layer design and does not copy Skydive's live-video loop:
 
 1. **Instant layer:** deterministic intents (sub-millisecond decision) for the hundreds of everyday commands. Costs nothing, works offline.
 2. **Structured computer-use layer:** Windows UI Automation reads only connected windows as named controls; every act is checked (V3: re-read and report what changed); consequential steps need approval; undo journal.
-3. **Model layer:** on-device Qwen3 4B; optional free cloud through the user's own OpenRouter sign-in, only when the request is hard (free-eligibility.cjs).
+3. **Model layer:** on-device Qwen3 4B; optional free cloud through the user's own a third-party router sign-in, only when the request is hard (free-eligibility.cjs).
 
 Plus **Tolby**, a background observer that reads only signals Talby already holds on the PC, with three levels: Observe (off by default → on asks), Suggest, Execute with authorization. Nothing runs while the PC is off; there is no cloud background work in V3.
 

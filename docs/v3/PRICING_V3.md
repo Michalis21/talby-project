@@ -1,12 +1,12 @@
 # Talby V3 pricing and unit economics
 
-> **Superseded by the owner's decision (15 Dec 2026, 17:47 Athens).** Premium is **€9.99 / US$9.99 a month or €89.99 / US$89.99 a year** (save 25%), and Talby buys the cloud AI for Premium users with a hard cap of about €2.50 per user a month (2.7 M micro-USD, `server/plan-policy.cjs`). Free stays on-device plus the person's own OpenRouter sign-in. The economics, margin audit and feature list are in `TOLBY_AND_PREMIUM_PLAN.md` and on the Premium board. The analysis below is kept for the record of the €4.99 option.
+> **Superseded by the owner's decision (15 Dec 2026, 17:47 Athens).** Premium is **€9.99 / US$9.99 a month or €89.99 / US$89.99 a year** (save 25%), and Talby buys the cloud AI for Premium users with a hard cap of about €2.50 per user a month (2.7 M micro-USD, `server/plan-policy.cjs`). Free stays on-device plus the person's own a third-party router sign-in. The economics, margin audit and feature list are in `TOLBY_AND_PREMIUM_PLAN.md` and on the Premium board. The analysis below is kept for the record of the €4.99 option.
 
 15 December 2026. Replaces the 10 November proposal (`PRICING_MODEL.md`, €14.99 with up to US$4 of company-paid cloud AI per user), which breaks the standing rule that the owner pays for no AI inference. This is a proposal for the owner's decision; nothing is live, and no conversion or retention data exists yet.
 
 ## 1. The principle
 
-**Talby never pays for anyone's AI.** Every answer comes from the on-device model, or from the person's own free OpenRouter account (one-click sign-in, their quota). So the marginal cost of a user, free or paid, is close to zero, and Premium can be cheap and still profitable. Premium sells **software capability**, not tokens.
+**Talby never pays for anyone's AI.** Every answer comes from the on-device model, or from the person's own free a third-party router account (one-click sign-in, their quota). So the marginal cost of a user, free or paid, is close to zero, and Premium can be cheap and still profitable. Premium sells **software capability**, not tokens.
 
 This is the structural difference from Skydive: OpenAI calls Skydive "compute-intensive", meters it by the hour (5 h/week on the US$100 plan) and charges for idle listening. Talby's costs do not grow with use.
 
@@ -18,7 +18,7 @@ This is the structural difference from Skydive: OpenAI calls Skydive "compute-in
 | Voice | "Hey Talby" wake word, push-to-talk, on-device speech, barge-in | Same |
 | PC actions | All instant commands (apps, windows, settings, timers, reminders, files, media, clipboard, "undo that") | Same |
 | Computer use | Read connected windows, click by name, show numbers, numbered controls with approval, outcome check after a click | Multi-step workflows across apps (CAT-A186, roadmap #6) and saved, replayable routines |
-| AI | On-device model, unlimited; optional free cloud through your own OpenRouter account | Same models (Premium does not buy tokens) |
+| AI | On-device model, unlimited; optional free cloud through your own a third-party router account | Same models (Premium does not buy tokens) |
 | Dictation | Into any app, self-corrections, learning dictionary | Context-aware dictation per app, unlimited custom vocabulary, on-device meeting notes |
 | Tolby | Observe and suggest: "What did I miss?", briefing section | Act with your OK, scheduled checks while Talby runs (e.g. 8:00 briefing, page watch), more signals as they ship |
 | Support | Help pages, email librys2026@gmail.com | Priority email reply, early features |
@@ -53,7 +53,7 @@ The last column is why the old model had to charge €14.99: paying for inferenc
 ## 5. Risks and what to measure
 
 - On-device answers are weaker than frontier cloud models; Premium must never promise smarter AI. Measure: share of requests that end in "that didn't help".
-- Older PCs: the on-device model needs memory. Measure first-run success by RAM size; offer the free OpenRouter route when the PC is too small.
+- Older PCs: the on-device model needs memory. Measure first-run success by RAM size; offer the free a third-party router route when the PC is too small.
 - Conversion is unknown. Pilot: show the real price to the first beta cohort; record upgrade interest and cancellation reasons. Try €3.99 and €6.99 only as later experiments.
 - Live payments need the owner's Stripe account, VAT registration and legal review (owner actions).
 
