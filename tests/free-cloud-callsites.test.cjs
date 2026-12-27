@@ -10,7 +10,7 @@ test('every freeCloud.ask call site is gated, and new ones must be reviewed',()=
     const above=src.slice(Math.max(0,n-40),n-1).join('\n');
     assert.ok(gated||/if\(useFree\)/.test(above),`ungated freeCloud.ask at src/main.cjs:${n}`);
   }
-  assert.equal(sites.length,5,'a new free-cloud call site was added: review its privacy gate, then update this count');
+  assert.equal(sites.length,6,'a new free-cloud call site was added: review its privacy gate, then update this count');
 });
 test('the main answer path passes every provenance flag to the eligibility check',()=>{
   const text=src.join('\n');

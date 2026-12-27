@@ -4135,6 +4135,20 @@ app.whenReady().then(async()=>{
     else if(value.op==='remove')await ownAccounts().remove(id);
     return snapshot();
   });
+  // Scan to set up (personalization): a code for the phone, the same key check as Settings, and one timed first answer.
+  let handoff=null;
+  handle('cloud-setup',async value=>{
+    const op=String(value?.op||'');
+    handoff||=require('./core/phone-handoff.cjs').createHandoff({accept:async key=>{await ownAccounts().connect('groq',key);broadcast();}});
+    const answer=state=>{const out={...state,connected:ownAccounts().usable()};
+      if(state.url){const qr=require('qrcode-generator')(0,'M');qr.addData(state.url);qr.make();const n=qr.getModuleCount();out.qr={size:n,path:Array.from({length:n},(_,y)=>Array.from({length:n},(_,x)=>qr.isDark(y,x)?`M${x} ${y}h1v1h-1z`:'').join('')).join('')};}
+      return out;};
+    if(op==='start')return answer(smokeMode?{phase:'no-network'}:await handoff.start());
+    if(op==='status')return answer(handoff.status());
+    if(op==='stop')return answer(handoff.stop());
+    if(op==='proof'){if(normalizeMode(db.settings.routeMode)==='local')throw new Error('Local only is on.');const started=Date.now(),got=normalizeMode(db.settings.routeMode)!=='local'&&await freeCloud.ask('In one short warm sentence, say hello from the cloud and name one thing you can help me with on my PC.',[]);return {text:got.answer.slice(0,240),seconds:Math.round((Date.now()-started)/100)/10};}
+    throw new Error('Unsupported setup step.');
+  });
   handle('free-ai',async action=>{
     if(action==='refresh'){await freeCloud.refresh();return snapshot();}
     throw new Error('Unsupported free AI action.');

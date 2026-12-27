@@ -78,3 +78,5 @@ Controller identity; minimum age (Greece sets 15 for consent to online services,
 - `www.tinkercad.com`: opened in your browser only when you ask for something in Blender and Blender isn’t installed. Nothing is sent to it by Talby.
 - A “make it in Blender” request: only your words go to the AI, which returns measurements. Talby’s own script builds them.
 - “Find me an affordable …” opens an Amazon search in the browser: `www.amazon.com`, `www.amazon.de` or the country's own Amazon, chosen from the PC's region setting. No location is read.
+
+- Scan to set up (personalization): while that page is open, this PC serves one page on its home-network address, behind a random path, so a phone can send the Groq key to it. Plain HTTP inside the home network; it closes after one accepted key, on leaving the page, or after ten minutes.
