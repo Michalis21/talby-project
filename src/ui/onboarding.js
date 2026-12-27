@@ -178,7 +178,7 @@
         <div class="onboard-try-row"><input id="onboard-try-input" type="text" autocomplete="off" aria-label="Ask Talby something" placeholder="${TRY[0]}"><button class="onboard-secondary" type="submit">Run</button></div>
         <div class="onboard-try-chips">${TRY.map(text=>`<button type="button" class="onboard-chip" data-try="${text}">${text}</button>`).join('')}</div>
         <p class="onboard-try-result" id="onboard-try-result" role="status" aria-live="polite"></p></form>
-        <div class="onboard-finish-actions"><button class="onboard-primary" id="onboard-open">Open Talby</button>${nextSteps}</div>
+        <div class="onboard-finish-actions"><button class="onboard-primary" id="onboard-open">Open Talby</button>${cloudOn()?'':'<button type="button" class="onboard-secondary" id="onboard-scan" data-edit-step="1">Scan to set up cloud tasks</button>'}${nextSteps}</div>
         <details class="onboard-yours" id="onboard-yours"${editing?' open':''}><summary>Make it yours</summary>
         ${profileCard()}
         <fieldset class="onboard-look"><legend>Look</legend><div class="onboard-look-options">${OPTIONS.appearance.map(([v,text])=>`<label><input type="radio" name="appearance" value="${v}" ${(latest.settings?.appearance||'system')===v?'checked':''}><span>${text}</span></label>`).join('')}</div></fieldset>
