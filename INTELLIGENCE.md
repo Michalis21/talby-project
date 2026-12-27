@@ -57,13 +57,9 @@ Two routing fixes came out of the benchmark. "Γράψε μου ένα email…"
 Each person spends their own free allowance. Mike pays nothing and no shared pool exists.
 
 - **On-device first.** Actions, files, the clipboard, personal memory and any private-looking text are answered on this PC only. The new Automatic on-device engine (the default) uses the built-in model, or an Ollama model already on the PC when nothing is installed, so no download is needed (`src/core/ollama.cjs` `bestModel`, `main.cjs` `localEngine`).
-- **Connect free AI (optional).** One button starts OpenRouter OAuth with PKCE and a `state` check. The page returns to a loopback address on this PC, the code is exchanged for an API key that belongs to the person, and the key is stored with Electron `safeStorage` (`free-ai.enc`). It is never sent to the renderer, logged or put in the usage counter (`src/core/free-cloud.cjs`).
-- **What may leave the PC** (`src/core/free-eligibility.cjs`): only hard, general questions under 8 KB with nothing personal in them or in the earlier conversation (emails, numbers, paths, secrets, "my doctor/salary/files…", English and Greek). Never in Local only or Manual, and never when Talby's own cloud already answers.
-- **Models.** The current free list is read from OpenRouter's public model list, not hard-coded. Paid, expired, non-text, short-context models and any whose description says prompts may be kept or used for training are skipped. Every request also sets `provider.data_collection:"deny"`. Up to three models go in one request, because OpenRouter counts failed requests too.
-- **Allowance.** "N of 50 left today" comes from `GET /key` (`free_model_daily_requests`) after every answer. Between refreshes it is counted locally and shown as "about N". A 429 is treated as a used-up day only when OpenRouter says per-day. OpenRouter documents 50 a day, or 1,000 after 10 credits are bought.
-- **Fallback.** Used up, offline, revoked key or provider failure before any words: the same question is answered on this PC and marked as lower accuracy. After words have appeared, the answer is marked interrupted and another model never finishes it.
-- **Verified here:** 13 new tests with a fake OpenRouter (PKCE challenge matches the verifier, wrong state refused, key never in snapshot, streaming, limits, 401, offline, interrupted, day rollover, privacy rules, mode gates), Ollama auto-pick, and a rendered check of the new panel. Full suite 490 pass, 0 fail.
-- **Not verified:** a live OpenRouter sign-in, a live free answer, the exact `free_model_daily_requests` field shape, and which free models currently route without data collection. `openrouter.ai` is blocked from this sandbox. The first Windows run settles these.
+- **Connect free AI (optional).** The person makes a key in their own free Groq account and pastes it. It is stored with Electron `safeStorage` on this PC and sent only to Groq (`src/core/own-accounts.cjs`, `src/core/free-cloud.cjs`).
+- **Allowance.** Groq lists 100 requests and 200,000 tokens a day for each of three models. Talby reads what is left from the replies' headers.
+- **Not verified:** a live Groq answer or plan with a real key.
 
 ## On-device answer length and graphics card (milestone 5)
 

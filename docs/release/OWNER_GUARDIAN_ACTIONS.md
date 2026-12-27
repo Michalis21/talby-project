@@ -88,7 +88,7 @@ Why: under GDPR someone must be the "data controller" named in the privacy polic
 Send back: the legal name to show as the controller, the minimum age, and links to the published privacy policy and terms (I'll then add them to the app, the website and the Stripe portal).
 
 ### B-2. AI provider accounts — *not needed while Talby is free*
-Talby answers on the PC first (on-device AI) and, for hard questions, through each person's own free OpenRouter sign-in (C-5). Neither costs you anything, and nobody needs your API keys. Paid Anthropic or OpenAI keys only matter if you ever sell a premium cloud plan.
+Talby answers on the PC first (on-device AI) and, for hard questions, through each person's own free Groq sign-in (C-5). Neither costs you anything, and nobody needs your API keys. Paid Anthropic or OpenAI keys only matter if you ever sell a premium cloud plan.
 
 ### B-3. Hosting — *not needed while Talby is free*
 Talby runs entirely on the person's PC; there is no Talby server to pay for. The free routes are:
@@ -136,7 +136,7 @@ Send back: "approved" with your changes, or the lawyer's version.
 | C-2 | Google verification for Calendar and Gmail (Gmail needs a paid security assessment) | same page → **Data access** | Guardian | Calendar and email actions are blocked until then | Weeks |
 | C-3 | Microsoft Entra app registration + publisher verification | https://entra.microsoft.com → App registrations | Guardian | Outlook and Microsoft calendar | Weeks |
 | C-4 | Chrome Web Store developer account (one-time $5, *optional*: the Talby extension can also be loaded from the Talby folder for free) | https://chrome.google.com/webstore/devconsole | Guardian | Publish the Talby Chrome extension | Days for review |
-| C-5 | Test "Connect free AI" (r6.0): sign in with a free OpenRouter account inside Talby and press Authorize. Don't buy credits | https://openrouter.ai (Talby opens it) | Mike, with guardian OK (it accepts OpenRouter's terms) | Free cloud answers for hard questions. Without it Talby answers on this PC | 5 minutes |
+| C-5 | Test "Connect free AI" (r6.0): sign in with a free Groq account inside Talby and press Authorize. Don't buy credits | https://Groq (Talby opens it) | Mike, with guardian OK (it accepts Groq's terms) | Free cloud answers for hard questions. Without it Talby answers on this PC | 5 minutes |
 
 Send back for each: "done" plus any app ID the page shows (IDs are not secrets).
 

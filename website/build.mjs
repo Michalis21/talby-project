@@ -151,7 +151,7 @@ const footer = `<footer class="footer">
       <div><h2>Help</h2><ul><li><a href="/support/">Support</a></li><li><a href="/#faq">FAQ</a></li><li><a href="/download/#install">Install guide</a></li><li><a href="mailto:${EMAIL}">${EMAIL}</a></li></ul></div>
       <div><h2>Trust</h2><ul><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/">Terms</a></li><li><a href="/download/#verify">Verify a download</a></li><li><a href="/support/#security">Report a security issue</a></li></ul></div>
     </div>
-    <div class="footer-base" data-origin="talby-original-kestrel-7f3a"><span>© ${YEAR} Talby. Windows is a trademark of Microsoft. Talby is independent and not affiliated with Microsoft, Spotify, YouTube or OpenRouter.</span><span>No cookies. No tracking.</span></div>
+    <div class="footer-base" data-origin="talby-original-kestrel-7f3a"><span>© ${YEAR} Talby. Windows is a trademark of Microsoft. Talby is independent and not affiliated with Microsoft, Spotify, YouTube or Groq.</span><span>No cookies. No tracking.</span></div>
   </div>
 </footer>`;
 

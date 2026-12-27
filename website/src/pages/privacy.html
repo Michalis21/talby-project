@@ -44,8 +44,8 @@
   <div class="table-scroll" tabindex="0" role="region" aria-label="What can leave your PC"><table>
     <thead><tr><th scope="col">When</th><th scope="col">What is sent</th><th scope="col">To whom</th></tr></thead>
     <tbody>
-      <tr><td>You connect free cloud AI (optional)</td><td>Hard, general questions only. Never personal text or files. Talby asks for providers that don't keep or train on the data.</td><td>OpenRouter, through <strong>your own</strong> OpenRouter account, and the model provider it routes to</td></tr>
-      <tr><td>You allow cloud actions (optional, asked separately)</td><td>Your request, the name of the window in front and the names of its buttons and menus. Never a picture, never what is written in fields, and never from password, sign-in, bank or health windows. Only providers that keep nothing. If an app names no buttons, Talby asks again before it sends the short words it read there on your PC.</td><td>OpenRouter, through <strong>your own</strong> OpenRouter account, and the model provider it routes to</td></tr>
+      <tr><td>You connect free cloud AI (optional)</td><td>Hard, general questions only. Never personal text or files. Groq says it doesn't keep requests by default, though it may keep them for up to 30 days to investigate faults or abuse.</td><td>Groq, through <strong>your own</strong> Groq account</td></tr>
+      <tr><td>You allow cloud actions (optional, asked separately)</td><td>Your request, the name of the window in front and the names of its buttons and menus. Never a picture, never what is written in fields, and never from password, sign-in, bank or health windows. Groq says it doesn't keep requests by default, though it may keep them for up to 30 days to investigate faults or abuse. If an app names no buttons, Talby asks again before it sends the short words it read there on your PC.</td><td>Groq, through <strong>your own</strong> Groq account</td></tr>
       <tr><td>The shared library (on; say “stop sharing” to turn it off)</td><td>For a task that worked twice: button names, keys and your request with any new word left blank, locked so it can be read only after three different PCs send the same one. You are told before the first time. The server also gets your network address and keeps only a salted hash of it.</td><td>Talby’s library server (Supabase, EU)</td></tr>
       <tr><td>You ask about the weather</td><td>The place you name, or your saved city's map position. Nothing else about you.</td><td>Open-Meteo, a free weather service, or wttr.in if Open-Meteo doesn't answer</td></tr>
       <tr><td>You ask Talby to research a topic or check a fact, or ask what, who, where or how tall something is while on-device AI is off</td><td>The topic only, never your files or conversation</td><td>Wikipedia (Wikimedia Foundation)</td></tr>
@@ -61,7 +61,7 @@
     <li>Turn the microphone, the wake word and cloud AI off at any time.</li>
     <li>Choose <em>Local only</em> so no answer ever comes from the cloud.</li>
     <li>Delete conversations, export a conversation, and erase personal memory in Talby's settings. Say “Clear my problem notes” to remove your notes.</li>
-    <li>Disconnect OpenRouter in Talby, and revoke Talby's access from your OpenRouter account.</li>
+    <li>Remove your Groq key in Talby, and delete the key in your Groq account.</li>
   </ul>
   <p>Depending on where you live, for example in the EU under the GDPR, you also have the right to access, correct, delete or move your data, to object, and to complain to your data protection authority. Because the app keeps your data on your PC, most of it is already under your control. For anything else, email <a href="mailto:{{email}}">{{email}}</a>.</p>
 
@@ -69,7 +69,7 @@
   <p>Personal memory and sign-in tokens are encrypted on your PC with Windows' own data protection. Connections to online services use HTTPS. Updates only install if they carry Talby's digital signature.</p>
 
   <h2 id="children">Children</h2>
-  <p>On-device features need no account and collect nothing. If you're under the age of digital consent where you live, ask a parent or guardian before connecting an online account such as OpenRouter.</p>
+  <p>On-device features need no account and collect nothing. If you're under the age of digital consent where you live, ask a parent or guardian before connecting an online account such as Groq.</p>
 
   <h2 id="contact">Contact and changes</h2>
   <p>Questions about privacy: <a href="mailto:{{email}}?subject=Privacy">{{email}}</a>. If how Talby handles data changes, we'll update this page and say so in the app before the change takes effect.</p>

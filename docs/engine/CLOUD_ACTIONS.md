@@ -44,7 +44,7 @@ When a spoken sentence pauses on words that are already a screen task, the plan 
 “What have you learned to do?” lists the tasks Talby can repeat by itself, and “forget the last task you learned” drops the newest. If the PC refuses a press partway, the steps already done are still told.
 
 ## Which model
-Chosen from OpenRouter's live list, so it follows whatever is free: free, text, fixed-shape answers, best published score first, two fallbacks. `zdr: true` and `data_collection: deny` go with every request. On 22 Dec 2026 the best match is GLM 5.3 (free). Google's own free API tier is not used: its terms exclude apps for people in the EEA, UK and Switzerland.
+Chosen from a third-party router's live list, so it follows whatever is free: free, text, fixed-shape answers, best published score first, two fallbacks. `zdr: true` and `data_collection: deny` go with every request. On 22 Dec 2026 the best match is GLM 5.3 (free). Google's own free API tier is not used: its terms exclude apps for people in the EEA, UK and Switzerland.
 
 ## Limits, and what is not proven
 - How well a live free cloud model plans has not been measured: it needs a connected account. Windows CI proves the hands, checks and privacy with a written reply.
@@ -108,7 +108,7 @@ The model on the PC often says a thing cannot be done without opening any menu. 
 ## CAT-A533, A534: shopping, own free accounts, any wording
 
 - "Find me an affordable …" opens an Amazon search, cheapest first. "Buy me this" presses Add to cart, then stops: the person pays.
-- Each person connects their own free account (Groq, Mistral) in the Intelligence dialog. Talby takes turns between their models and rests one that is full. This replaces the shared relay, which was never switched on.
+- Each person connects their own free account (Groq) in the Intelligence dialog. Talby takes turns between their models and rests one that is full. This replaces the shared relay, which was never switched on.
 - With a capable model connected, an order in any wording goes to the planner. Buying, sending and deleting still ask first.
 
 ## CAT-A535: the model decides

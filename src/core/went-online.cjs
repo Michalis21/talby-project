@@ -22,7 +22,7 @@ function clean(saved,now=Date.now()){
 }
 const PURPOSES=[
   [/(^|\.)open-meteo\.com$/,'weather'],[/(^|\.)news\.google\.com$|(^|\.)bing\.com$/,'news or search'],[/(^|\.)wikipedia\.org$|(^|\.)wikimedia\.org$/,'looking something up'],
-  [/(^|\.)dictionaryapi\.dev$/,'word meanings'],[/(^|\.)(openrouter\.ai|groq\.com|googleapis\.com|mistral\.ai|cerebras\.ai|anthropic\.com|openai\.com)$/,'AI'],
+  [/(^|\.)dictionaryapi\.dev$/,'word meanings'],[/(^|\.)(groq\.com|googleapis\.com|cerebras\.ai|anthropic\.com|openai\.com)$/,'AI'],
   [/(^|\.)(github\.com|githubusercontent\.com)$/,'updates and downloads'],[/(^|\.)huggingface\.co$/,'model download'],[/(^|\.)msftconnecttest\.com$/,'checking the internet'],
   [/(^|\.)(supabase\.co|stripe\.com)$/,'your account'],[/(^|\.)(spotify\.com)$/,'Spotify']
 ];

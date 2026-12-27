@@ -194,7 +194,7 @@ async function check(name,fn){if(seen++%parts!==part-1)return;try{await fn();res
     await p.waitForSelector('#intelligence-numbers');
     assert.equal(await p.$('#free-panel'),null);
     await p.click('#learned-panel summary');assert.equal(await p.$eval('#share-learned',e=>e.checked),true,'sharing is on until switched off');
-    assert.doesNotMatch(await p.$eval('#modal',e=>e.textContent),/OpenRouter/);
+    assert.doesNotMatch(await p.$eval('#modal',e=>e.textContent),/Router|Mistral/);
     assert.ok(await p.$eval('#modal',d=>d.scrollWidth-d.clientWidth)<=0);
     assert.deepEqual(p.errors,[]);
   });

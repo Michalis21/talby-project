@@ -20,4 +20,4 @@ Only the latest release gets security fixes. Talby updates itself when updates a
 - The Talby browser extension and its native host (`browser/`)
 - The update check and installer
 
-Out of scope: third-party services Talby can connect to (OpenRouter, Spotify, Open-Meteo and others); report those to their owners.
+Out of scope: third-party services Talby can connect to (Groq, Spotify, Open-Meteo and others); report those to their owners.

@@ -48,7 +48,7 @@ Legend: **Pass** = checked and met. **Owner** = needs an owner or guardian actio
 | 33 | Real capabilities | Pass | Every capability checked against r6.4 source (`intent.cjs`, `dictation.cjs`, `write-mode.cjs`, `hold-to-talk`) |
 | 34 | Example workflows | Pass | "Say …" examples on every card |
 | 35 | Model selection | Pass | "AI and models": actions, on-device AI, free cloud AI; Automatic vs Local only |
-| 36 | Honest providers | Pass | Only OpenRouter (own account, free non-training models) and Ollama, as in r6.0/r6.4 |
+| 36 | Honest providers | Pass | Only Groq (own account) and Ollama, as in r6.0/r6.4 |
 | 37 | Agentic assistance | Pass | Read and use a connected window, with approval |
 | 38 | Privacy and permissions | Pass | Stays / asks first / can leave / no tracking |
 | 39 | Realistic screenshots | Pass | Two real screenshots, captioned as real |
@@ -72,7 +72,7 @@ Legend: **Pass** = checked and met. **Owner** = needs an owner or guardian actio
 | 53 | No misleading claims | Pass | "Preview", "coming soon", status section with Not yet/Beta badges |
 | 54 | Simple flow | Pass | One page, one button when available; `/download/windows` stable link |
 | 55 | First-use instructions | Pass | Install step 4–5, How it works |
-| 56 | Sign-in entry point | N/A | No website account exists; optional OpenRouter sign-in happens in the app, explained in FAQ |
+| 56 | Sign-in entry point | N/A | No website account exists; optional Groq connection happens in the app, explained in FAQ |
 | 57 | No registration barrier | Pass | No form, no email gate; "Email me when it's ready" opens the visitor's own mail app |
 | 58 | Honest availability | Pass | Status section and limitations list |
 | 59 | FAQ | Pass | 9 questions from real support topics |

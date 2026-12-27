@@ -43,7 +43,7 @@ Status key: **OK** checked and no action needed · **Done** fixed in this round 
 
 | Provider | How Talby uses it | Terms to respect | Status |
 |---|---|---|---|
-| OpenRouter | User signs in with their own account; requests use the user's key and free models | User must meet OpenRouter's age and terms; underlying model providers may log prompts on free routes | Open: say in the sign-in screen that free models may log prompts (privacy policy draft says it) |
+| Groq | User signs in with their own account; requests use the user's key and free models | User must meet Groq's age and terms; underlying model providers may log prompts on free routes | Open: say in the sign-in screen that free models may log prompts (privacy policy draft says it) |
 | Google sign-in | Identity only | Google API Services User Data Policy; OAuth consent screen verification before public launch | Open (owner, B-list) |
 | GitHub Releases, Hugging Face | Download hosts | Public downloads, no account | OK |
 
@@ -57,9 +57,9 @@ Status key: **OK** checked and no action needed · **Done** fixed in this round 
 
 ## 5. Privacy and AI transparency (EU)
 
-- **GDPR:** data stays on the PC by default (voice, transcripts, memory, files). Data map: `PRIVACY_AND_DATA_MAP.md`. New in this round: imported memory facts are stored in the encrypted personal memory, can be removed one by one, are never sent anywhere except as context to the on-device model or, if the user turned it on, their own OpenRouter route. Health, beliefs, sexuality, contact details, credentials and ID numbers are dropped before review (GDPR art. 9 categories plus identifiers). Status: Done in code; the privacy policy draft needs one paragraph on imported facts (Open).
+- **GDPR:** data stays on the PC by default (voice, transcripts, memory, files). Data map: `PRIVACY_AND_DATA_MAP.md`. New in this round: imported memory facts are stored in the encrypted personal memory, can be removed one by one, are never sent anywhere except as context to the on-device model or, if the user turned it on, their own Groq route. Health, beliefs, sexuality, contact details, credentials and ID numbers are dropped before review (GDPR art. 9 categories plus identifiers). Status: Done in code; the privacy policy draft needs one paragraph on imported facts (Open).
 - **EU AI Act art. 50** (transparency for systems that interact with people; applies from 2 Aug 2026): Talby must make clear it is an AI. The app names itself an AI assistant in onboarding and the website. **Lawyer:** confirm wording and whether synthetic speech needs marking; check the status of the Digital Omnibus changes to the AI Act timeline before relying on any date.
-- **Age:** OpenRouter and Google require users to meet their minimum ages. The owner is under 18, so account, payment, store and legal steps need the guardian (B-list). Talby must not offer cloud sign-in to users below the provider's age. Status: Open (terms draft states 16+ for the cloud route; lawyer to confirm).
+- **Age:** Groq and Google require users to meet their minimum ages. The owner is under 18, so account, payment, store and legal steps need the guardian (B-list). Talby must not offer cloud sign-in to users below the provider's age. Status: Open (terms draft states 16+ for the cloud route; lawyer to confirm).
 
 ## 6. Guards added or still needed
 

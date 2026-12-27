@@ -1022,41 +1022,6 @@ async function renderUsage(){
 }
 // On-device engine: the built-in model or an Ollama model already running on this PC.
 // Nobody is sent to an outside AI service (Mike, 24 Dec, CAT-A528). Only someone who already connected one still sees it, to manage or remove it.
-function freePanel(){
-  const f=state.intelligence?.freeCloud||{state:'disconnected'};
-  if(f.state==='disconnected')return '';
-  const time=f.resetsAt?TalbyClock.text(f.resetsAt):'';
-  const privacy='Only hard, general questions are sent, to free models that keep no prompts. Personal text, files and actions stay here. Your key is encrypted.';
-  let body,actions;
-  if(f.state==='connecting'){body='Finish connecting in your browser. Talby is waiting…';actions='<button type="button" class="secondary-button" id="free-cancel">Cancel</button>';}
-  else if(f.state==='disconnected'||f.state==='reconnect'){
-    body=(f.state==='reconnect'&&f.message?escapeHTML(f.message)+' ':'')+'Talby works without this.';
-    actions='<button type="button" class="secondary-button" id="free-connect" data-needs-internet>Connect again</button>';
-  }else{
-    const left=Number.isFinite(f.remaining)&&Number.isFinite(f.limit)&&f.limit>0?Math.max(0,Math.min(100,Math.round(100*f.remaining/f.limit))):null;
-    body=f.state==='used-up'?`Today’s free allowance is used up${time?', it renews around '+escapeHTML(time):''}. Talby answers on this PC until then.`
-      :f.state==='offline'?'No connection to free AI right now. Talby answers on this PC.'
-      :`Connected. ${f.exact?'':'About '}<strong>${f.remaining}</strong> of ${f.limit} free cloud answers left today.${f.model?' Using '+escapeHTML(f.model)+' first.':''}`;
-    body+=left===null?'':`<span class="free-meter" aria-hidden="true"><i data-w="${left}"></i></span>`;
-    actions='<button type="button" class="secondary-button" id="free-disconnect">Disconnect</button>';
-  }
-  return `<details class="engine-panel free-panel intelligence-more" id="free-panel"${f.state==='disconnected'?'':' open'}><summary id="free-title">Your connected AI service</summary><p class="dialog-copy free-status" aria-live="polite">${body}</p><p class="dialog-copy">${privacy}</p>${actions}<p id="free-error" class="inline-error" role="alert"></p></details>`;
-}
-function bindFree(){
-  const box=$('free-panel');if(!box||typeof window.talby.freeAI!=='function')return;
-  for(const bar of box.querySelectorAll('i[data-w]'))bar.style.width=Number(bar.dataset.w)+'%';
-  const error=$('free-error'),redraw=()=>{const now=$('free-panel');if(now&&ownsModal(now)){now.outerHTML=freePanel();bindFree();}};
-  const run=async action=>{
-    let message='';const before=state;
-    try{
-      const next=window.talby.freeAI(action);
-      if(action==='connect'){state={...state,intelligence:{...state.intelligence,freeCloud:{...state.intelligence?.freeCloud,state:'connecting'}}};redraw();}
-      const result=await next;if(result)state=result;
-    }catch(e){state=before;if(!/cancel/i.test(e.message))message=e.message;}
-    redraw();const shown=$('free-error');if(shown)shown.textContent=message;
-  };
-  for(const [id,action] of [['free-connect','connect'],['free-cancel','cancel'],['free-disconnect','disconnect']]){const button=$(id);if(button)button.onclick=()=>{button.disabled=true;run(action);};}
-}
 function enginePanel(){
   const i=state.intelligence||{},o=i.ollama||{state:'unchecked',models:[]},models=Array.isArray(o.models)?o.models:[];
   const choice=['built-in','ollama'].includes(i.localEngine)?i.localEngine:'auto',useOllama=choice==='ollama';
@@ -1083,8 +1048,10 @@ function bindEngine(){
 // Cloud understanding through the person's own free accounts (CAT-A534): get a key, copy it, done.
 function accountsPanel(){
   const list=state.intelligence?.ownAI||[];if(!list.length)return '';
-  const any=list.some(p=>p.connected);
-  return `<details class="intelligence-more" id="accounts-panel"><summary>${any?'Cloud understanding is on':'Understand much more (free)'}</summary><p class="dialog-copy">The AI on this PC handles simple tasks. Your own free accounts understand far more; the more you connect, the longer it lasts. Your request and the button names in the window in front go to the service you connected, never through Talby.</p>${list.map(p=>`<div class="own-account" data-id="${p.id}"><strong>${escapeHTML(p.name)}</strong>${p.connected?'<span>Connected</span><button type="button" class="secondary-button" data-own="remove">Remove</button>':`<button type="button" class="secondary-button" data-own="page" data-needs-internet>1. Get my key</button><input type="password" autocomplete="off" aria-label="${escapeHTML(p.name)} key" placeholder="2. Paste it here"><button type="button" class="secondary-button" data-own="connect">Connect</button>`}${p.note&&!p.connected?`<small>${escapeHTML(p.note)}</small>`:''}</div>`).join('')}<p id="own-error" class="inline-error" role="alert"></p></details>`;
+  const any=list.some(p=>p.connected),f=state.intelligence?.freeCloud;
+  const left=!any||!f?'':f.state==='used-up'?`Today’s free allowance is used up${f.resetsAt?', it renews around '+escapeHTML(TalbyClock.text(f.resetsAt)):''}. Talby answers on this PC until then.`
+    :f.state==='offline'?'No connection to free AI right now. Talby answers on this PC.':`${f.exact?'':'About '}${f.remaining} of ${f.limit} free cloud requests left today.`;
+  return `<details class="intelligence-more" id="accounts-panel"><summary>${any?'Cloud understanding is on':'Understand much more (free)'}</summary><p class="dialog-copy">The AI on this PC handles simple tasks. Your own free Groq account understands far more. Your request and the button names in the window in front go to Groq, never through Talby. Your key is encrypted on this PC.</p>${left?`<p class="dialog-copy free-status" aria-live="polite">${left}</p>`:''}${list.map(p=>`<div class="own-account" data-id="${p.id}"><strong>${escapeHTML(p.name)}</strong>${p.connected?'<span>Connected</span><button type="button" class="secondary-button" data-own="remove">Remove</button>':`<button type="button" class="secondary-button" data-own="page" data-needs-internet>1. Get my key</button><input type="password" autocomplete="off" aria-label="${escapeHTML(p.name)} key" placeholder="2. Paste it here"><button type="button" class="secondary-button" data-own="connect">Connect</button>`}${p.note&&!p.connected?`<small>${escapeHTML(p.note)}</small>`:''}</div>`).join('')}<p id="own-error" class="inline-error" role="alert"></p></details>`;
 }
 function bindAccounts(){
   const box=$('accounts-panel');if(!box)return;
@@ -1110,12 +1077,12 @@ function intelligenceBody(own,errorId){
   const a=state.account||{},models=Array.isArray(a.models)?a.models:[];
   const list=models.length?`<ul class="model-list">${models.map(m=>`<li><span>${escapeHTML(m.label)}</span><small>${m.tier==='advanced'?'Advanced':'Everyday'}${m.privacy==='provider-may-train'?' · free tier, never gets private requests':''}</small></li>`).join('')}</ul>`:'';
   const now=intelligenceLine(state);
-  return `<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}${own}<p id="${errorId}" class="inline-error" role="alert"></p>${freePanel()}${accountsPanel()}${learnedPanel()}<details class="intelligence-more" id="intelligence-numbers"><summary>Speed and usage</summary>${speedPanel()}<section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section></details><details class="intelligence-more" id="intelligence-engine"><summary>The AI on this PC</summary>${enginePanel()}</details>${list?`<details class="intelligence-more"><summary>Cloud models Talby can use</summary>${list}</details>`:''}`;
+  return `<p class="intelligence-now" data-place="${now.place}"><span class="place-dot" aria-hidden="true"></span><span>${escapeHTML(now.text)}</span></p>${routeModePanel(a)}${own}<p id="${errorId}" class="inline-error" role="alert"></p>${accountsPanel()}${learnedPanel()}<details class="intelligence-more" id="intelligence-numbers"><summary>Speed and usage</summary>${speedPanel()}<section class="usage-panel intelligence-usage-panel" aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><div id="intelligence-usage" aria-live="polite"><p class="usage-empty state-line" aria-busy="true">Loading usage…</p></div></section></details><details class="intelligence-more" id="intelligence-engine"><summary>The AI on this PC</summary>${enginePanel()}</details>${list?`<details class="intelligence-more"><summary>Cloud models Talby can use</summary>${list}</details>`:''}`;
 }
 function openIntelligence(){
   if(!state.account?.configured)return account();
   openModal('Intelligence',intelligenceBody('','intelligence-error'));
-  bindRouteMode($('intelligence-error'));bindFree();bindAccounts();bindLearned();bindEngine();renderUsage();renderSpeed();
+  bindRouteMode($('intelligence-error'));bindAccounts();bindLearned();bindEngine();renderUsage();renderSpeed();
 }
 // The Premium offer to show: yearly first when Stripe offers it (the lower
 // monthly figure, with the full yearly amount stated beside it), in the
@@ -1156,7 +1123,7 @@ function account(){
   const routePanel=routeModePanel(a);
   if(!a.configured){
     openModal('Intelligence',intelligenceBody(localPanel,'account-error'));
-    bindFree();bindAccounts();bindLearned();bindEngine();renderUsage();renderSpeed();
+    bindAccounts();bindLearned();bindEngine();renderUsage();renderSpeed();
   }else{
     const summary=a.signedIn?`<div class="account-summary"><span>${escapeHTML(a.email||'Your Talby account')}</span><b>${escapeHTML(u?.name||'Talby Free')}</b></div>`:'';
     const freeCloud=free?.cloudAvailable?`<li>Up to ${count(free.dailyRequests)} sponsored cloud requests per day, while shared capacity lasts</li>`:'';
@@ -1369,7 +1336,7 @@ const PLACES=[
   {label:'Create a PDF report',words:'pdf report document',icon:'file',say:'Create a PDF report',run:()=>send('Create a PDF report')},
   {label:'Export this conversation',words:'export save share download conversation',icon:'share',say:'Export conversation',run:()=>$('export').click()},
   {label:'Extensions and permissions',words:'extensions permissions browser access chrome folders',icon:'shell',run:()=>window.TalbyExtensions?.open()},
-  {label:'AI and account',words:'account ai model openrouter sign in cloud provider plan premium',icon:'panel',run:()=>account()},
+  {label:'AI and account',words:'account ai model groq sign in cloud provider plan premium',icon:'panel',run:()=>account()},
   {label:'Intelligence and usage',words:'intelligence usage speed privacy local cloud',icon:'compass',run:()=>openIntelligence()},
   {label:'About Talby',words:'about version updates feedback help bug problem contact',icon:'shell',run:()=>openAbout()},
   {label:'Focus mode',words:'focus distraction calm hide zen',icon:'panel',run:()=>toggleFocus()},
