@@ -97,7 +97,7 @@ async function chat(model,body){
     if(response.status===429){await response.text();next.set(model,Date.now()+Math.max(gap,5000)*(attempt+1));continue;}
     if(!response.ok)return {error:`http ${response.status}: ${(await response.text()).slice(0,200)}`,ms:Date.now()-started};
     const data=await response.json().catch(()=>null);
-    return {content:data?.choices?.[0]?.message?.content||'',usage:data?.usage,ms:Date.now()-started};
+    return {content:data?.choices?.[0]?.message?.content||'',usage:data?.usage,timings:data?.timings,ms:Date.now()-started};
   }
   return {error:'rate limited',ms:0};
 }
@@ -107,6 +107,8 @@ async function plan(model,tasks=TASKS){
     const {s,deps}=desk(task),times=[],said=[];let broke=null;
     const ask=async(messages,schema)=>{
       const reply=await chat(model,{messages,response_format:{type:'json_schema',json_schema:{name:'steps',strict:true,schema}}});times.push(reply.ms);
+      // Where a reply's time goes (llama.cpp reports it): reading the request, then writing the answer.
+      const t=reply.timings;if(t)console.log(`      timing read ${t.prompt_n} tok ${(t.prompt_ms/1000).toFixed(1)}s (${t.cache_n??0} cached), wrote ${t.predicted_n} tok ${(t.predicted_ms/1000).toFixed(1)}s`);
       if(reply.error){broke=reply.error;throw Object.assign(new Error(reply.error),{code:'unavailable'});}
       said.push(String(reply.content).replace(/\s+/g,' '));return reply.content;};
     let result;try{result=await runCloudAction({goal:task.goal,ask,local:model==='talby-local'&&!process.env.BENCH_CLOUD,capable:Boolean(process.env.BENCH_CLOUD),...deps});}catch(error){result={state:'error',requests:times.length};broke=error.message;}
