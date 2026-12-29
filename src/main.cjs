@@ -3789,6 +3789,8 @@ app.whenReady().then(async()=>{
   if(app.isPackaged&&!smokeMode&&!localAI.installed()){const installedProfile=path.join(app.getPath('appData'),'talby-desktop','on-device-ai');
     if(path.resolve(installedProfile).toLowerCase()!==path.resolve(localDir).toLowerCase())setTimeout(()=>localAI.importFrom(installedProfile).catch(()=>{}),3000).unref();}
   mark('services');
+  // Restore the encrypted account before the first cloud refresh and UI snapshot.
+  await ownAccounts().load();
   freeCloud=new FreeCloud({
     accounts:ownAccounts(),
     loadUsage:async()=>{const file=path.join(app.getPath('userData'),'free-ai-usage.json');return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null;},
@@ -4131,7 +4133,6 @@ app.whenReady().then(async()=>{
   handle('latency',async()=>latencyLog.summary());
   handle('voice-latency',async()=>voiceTrace.summary());
   // Connect free AI: the person's own Groq account, key kept encrypted on this PC.
-  ownAccounts().load().then(()=>broadcast()).catch(()=>{});
   handle('own-ai',async value=>{
     const id=String(value?.id||''),p=require('./core/own-accounts.cjs').PROVIDERS[id];if(!p)throw new Error('Unknown service.');
     if(value.op==='page'){watchForKey(id);await shell.openExternal(p.page);}

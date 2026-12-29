@@ -87,7 +87,11 @@ function describeScreen(screen){
   return `App: ${clip(screen.window.app,60)}\nWindow: ${clip(redact(screen.window.title||''),120)}\nControls:\n${lines.join('\n')||'(this app shares no control names)'}`;
 }
 const downloadSort=/^sort (?:my )?downloads by (size|date|name|type)\.?$/i;
+const filterView=goal=>/\b(?:(?:filter|sort) (?:(?:the|these|this|my) )?(?:rows|table|sheet|data|column|range)|(?:show|display|hide) (?:only )?(?:the )?rows)\b/i.test(goal)&&!/\bformula\b/i.test(goal);
 function taskHint(goal,window){
+  if(/\bsort\b/i.test(goal))return 'Change the visible ordering using the Sort controls. Choose the requested direction, not a formula or search. Verify the selected ordering.';
+  if(/\bcommit\b.*\bmessage\b/i.test(goal))return 'Enter the requested commit message in the message field before committing. Do not push or sync.';
+  if(filterView(goal))return 'Change the view only. In spreadsheets use Data > Filter, select the column and value, then apply. Never type a formula or edit a cell.';
   if(/\b(?:winword|word|notepad)(?:\.exe)?$/i.test(window?.app||'')){
     if(/^(?:please )?(?:keep|preserve|store) (?:my |the |this )?(?:work|document|changes|file)\b/i.test(goal))return 'The request is to save the current document. Use the editor Save command (Ctrl+S). If a file picker opens, ask for a destination.';
   }
@@ -307,6 +311,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const learnOpened=items=>{const p=run.pending;if(!p)return;const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!p.had.has(fold(i.name)));
     if(fresh.length){(run.inside||(run.inside=[])).push({from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
   const perform=async step=>{
+    if(step.do==='type'&&filterView(goal)&&/^\s*[=+@]/.test(step.text))
+      return {stop:end('stuck','I stopped before entering a formula. Use the column filter to change which rows are visible.')};
     if(step.do==='key'&&step.combo==='ctrl+shift+n'&&ALREADY_SEEN.test(run.goal)&&!run.kept){run.kept=true;run.done.push('(A new private window hides nothing already done. Remove it from the history instead.)');return {lost:true};}
     // A menu opened twice and left both times isn't the way (CAT-A599): pressing it a third time is going in circles.
     if(!game&&!show&&!step.learned&&step.do==='click'&&circling(run,step.want.name,print(screen))){run.done.push(`(“${step.want.name}” was already pressed twice. Do not press it again: use what it showed, another control, a search box or another way.)`);return {lost:true};}
@@ -369,6 +375,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     }
     // Asked to get something out of sight, Talby minimises: closing would lose it (CAT-A583).
     if(step.do==='click'&&/^close$/i.test(item.name)&&HIDING.test(run.goal)&&!/\b(?:close|quit|exit|shut)\b/i.test(run.goal)){const low=screen.items.find(i=>/^minimi[sz]e$/i.test(i.name));if(low)item=low;}
+    const message=goal.match(/\bcommit\b.*?\bmessage\s*:?\s*["“]?([^"”\n]+?)["”]?\s*$/i);
+    if(message&&(/^(?:commit|stage all changes)$/i.test(item?.name||'')||step.combo==='ctrl+enter')){
+      if(!run.moves.some(m=>m.do==='type'&&m.text.trim()===message[1].trim()))
+        return {stop:end('stuck','I stopped before changing source control because I could not verify the requested commit message.')};
+    }
     const why=needsYes(step,item,{window:screen.window,typed:run.typed,tabbed:run.tabbed,items:screen.items});
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
     say(onControl(step)?`${step.do==='double'?'Double-clicking':step.do==='right'?'Right-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
@@ -422,7 +433,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         screen.items.some(i=>/^(button|menuitem|menu item|option)$/i.test(i.kind)&&
         !i.state&&(' '+fold(i.name)+' ').includes(' '+want+' '))&&
         !(' '+fold(screen.text||'')+' ').includes(' '+want+' '))return false;
-      if(run.typed&&/\b(?:attach|post|send|publish|comment|filter|format|bold)\b/i.test(goal)&&
+      if(run.typed&&/\b(?:attach|post|send|publish|comment|filter|format|bold|sort|calendar|schedule|appointment)\b/i.test(goal)&&
         run.moves.some(m=>m.do==='type'&&(' '+fold(m.text)+' ').includes(' '+want+' ')))return false;
       if(read!==run.still&&read.includes(` ${want} `))return true;
       if(pause)await wait(settle*pause,signal);}

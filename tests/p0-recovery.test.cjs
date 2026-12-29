@@ -1,6 +1,14 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {interpretRequest}=require('../src/core/request-routing.cjs'),ca=require('../src/core/cloud-actions.cjs');
 const goal=s=>ca.cloudGoal(s,interpretRequest(s),{smart:true});
+test('a view filter cannot write formulas and a commit cannot omit the requested message',async()=>{
+  const {desk}=require('../scripts/free-ai-bench.cjs');
+  for(const [app,request,step] of [['excel','Show only rows where status is active',{do:'type',text:'=FILTER(A1:B4,B1:B4=1)'}],['Code','Commit changes with the message fix layout',{do:'click',n:1}]]){
+    const {s,deps}=desk({app,title:'Example',screens:{a:{controls:['Commit'],texts:''}},on:{}});
+    const r=await ca.runCloudAction({goal:request,...deps,local:true,ask:async()=>JSON.stringify({steps:[step],finished:true,expect:'Success',say:''})});
+    assert.equal(r.state,'stuck');assert.deepEqual(s.did,[]);
+  }
+});
 test('calendar removal and booking commitments need explicit approval',async()=>{
   const {riskyName}=require('../src/core/risky-click.cjs');
   for(const name of ['Complete reservation','Delete event','Cancel my booking','Remove recurring meeting'])assert.ok(riskyName(name));
