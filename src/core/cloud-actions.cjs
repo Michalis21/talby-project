@@ -87,7 +87,12 @@ function describeScreen(screen){
   return `App: ${clip(screen.window.app,60)}\nWindow: ${clip(redact(screen.window.title||''),120)}\nControls:\n${lines.join('\n')||'(this app shares no control names)'}`;
 }
 const downloadSort=/^sort (?:my )?downloads by (size|date|name|type)\.?$/i;
-function taskHint(goal){
+function taskHint(goal,window){
+  if(/\b(?:winword|word|notepad)(?:\.exe)?$/i.test(window?.app||'')){
+    if(/^(?:please )?(?:keep|preserve|store) (?:my |the |this )?(?:work|document|changes|file)\b/i.test(goal))return 'The request is to save the current document. Use the editor Save command (Ctrl+S). If a file picker opens, ask for a destination.';
+  }
+  if(/\b(?:dinging|notification sounds?|message sounds?)\b/i.test(goal))return 'Check the sound switch in notification preferences. To silence alerts it must be off. Opening preferences alone changes nothing.';
+  if(/\b(?:at the bottom|further down|below the fold)\b/i.test(goal))return 'If the requested control is missing, scroll down to reveal it before trying menus. Read the new controls before clicking.';
   if(downloadSort.test(goal))return 'Change only the Downloads view. Click Sort, then the requested column (Date modified for date). Never move files. Verify the selected ordering.';
   if(/\bword wrap\b/i.test(goal))return 'In Notepad open View and read Word wrap. Do not toggle if already set. Verify its checked state, not the menu label.';
   if(DRAFT_TO.test(goal.trim()))return 'Create an unsent draft in the mail app. Verify recipient and body. Never press Send or its shortcut.';
@@ -95,7 +100,12 @@ function taskHint(goal){
   return '';
 }
 function buildMessages(goal,screen,done,game=false,places=[],capable=false,before=''){
-  const hint=taskHint(goal);
+  // Interpret only an unqualified request in a document editor. Preserve the
+  // original wording and leave all approvals and key dispatch to the executor.
+  if(/^(?:winword|word|notepad)(?:\.exe)?$/i.test(screen.window?.app||'')&&
+     /^(?:oh no,? )?(?:please )?(?:take back|reverse|revert) (?:what i (?:just )?did|my last edit|the last edit)[.!]?$/i.test(goal.trim()))
+    goal='Undo my last edit in this document once with Ctrl+Z. Original wording: '+goal;
+  const hint=taskHint(goal,screen.window);
   if(hint)places=[hint,...places];
   // The last task, so “the other one”, “not that” or “again” mean something (CAT-A547).
   const history=(before?`\nJust before this (use it only if the request points back to it, as in “it”, “the other one”, “again” or a correction): ${clip(redact(before),600)}`:'')+(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
@@ -397,6 +407,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!run.expect)return false;
     // Words that were there before the work started prove nothing.
     const want=fold(run.expect);if(!want||run.before?.includes(` ${want} `))return false;
+    // A generic state word can belong to any control in a newly opened panel.
+    if(/^(?:on|off|enabled|disabled|checked|unchecked|true|false)$/.test(want))return false;
     // A slow PC can take seconds to show the result, so the reads spread out to about five; a quick one returns at the first.
     for(const pause of [2,3,5,8,11,0]){screen=await (run.sight?lookWithWords():look());
       const read=await visible();
@@ -482,6 +494,13 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(capable&&!reply.steps.length&&reply.finished&&/^answer:/i.test(reply.say.trim())&&!ASKS_TO_KNOW.test(goal.trim())&&!run.done.length&&!run.toldOff){run.toldOff=true;run.last='';run.done.push('(That asks for something to be done, not told. Do it with steps. Only if nothing at all can be pressed, answer again.)');continue;}
     if(capable&&!reply.steps.length&&reply.finished&&/^answer:/i.test(reply.say.trim()))return end('answered',withProof(reply.say.trim().slice(7).trim(),[screen.window?.title,...screen.items.map(x=>x.name),screen.window?await words(screen.window):'',screen.text]));
     if(!reply.steps.length&&!reply.finished){const out=await blind();if(out)return out;if(out===false)continue;}
+    // An explicit spatial cue is stronger than an unrelated visible menu.
+    // Move one viewport, then ask for a fresh plan, never a blind click.
+    if(local&&!show&&!game&&!reply.finished&&!reply.steps.length&&!run.moves.length&&!run.scrolled&&
+       run.requests-from.requests<most.requests&&/^(?:please )?(?:press|click|find|locate|tap|select)\b.*\b(?:at the bottom|further down|below the fold)\b/i.test(goal)){
+      run.scrolled=true;run.planned=null;run.queue=[{do:'scroll',direction:'down'}];run.finished=false;run.expect='';
+      const out=await drain();if(out)return out;continue;
+    }
     // Nothing was tried yet and something here may hold what it was looking for: asked to look once, never twice.
     if(!reply.steps.length&&!reply.finished&&!game&&!run.urged&&!run.moves.length&&run.requests-from.requests<most.requests){
       const openers=openersOf(items);if(openers.length){run.urged=true;run.done.push(`(Before giving up: it may be inside ${openers.map(n=>`“${n}”`).join(' or ')}, or further down. Press one or scroll to see. If this is clearly the wrong kind of app, reply with no steps again.)`);continue;}
@@ -489,7 +508,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // The model on this PC gives up too early even when asked twice, so Talby looks for itself (CAT-A527): it opens one
     // menu or panel, or scrolls once, and asks again. Only presses that show more, two at most.
     if(local&&!game&&!show&&!reply.steps.length&&run.urged&&run.moves.length===(run.explored||0)&&(run.explored||0)<2&&run.requests-from.requests<most.requests){
-      const tried=run.tried||(run.tried=[]),next=items.find(i=>OPENER.test(labelOf(i))&&!riskyName(i.name)&&!tried.includes(fold(i.name)));
+      const tried=run.tried||(run.tried=[]);
+      const below=!run.scrolled&&/\b(?:at the bottom|further down|below the fold)\b/i.test(goal);
+      const next=!below&&items.find(i=>OPENER.test(labelOf(i))&&!riskyName(i.name)&&!tried.includes(fold(i.name)));
       const step=next?{do:'click',want:{ref:next.ref,name:next.name,kind:next.kind}}:run.scrolled?null:{do:'scroll',direction:'down'};
       if(step){run.explored=(run.explored||0)+1;if(next)tried.push(fold(next.name));else run.scrolled=true;run.planned=null;run.queue=[step];run.finished=false;run.expect='';const out=await drain();if(out)return out;continue;}
     }

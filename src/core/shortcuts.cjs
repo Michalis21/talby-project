@@ -23,7 +23,13 @@ function shortcutsFor(window){
 }
 // The planner hears only of the ones the request is about: a long list sent it hunting by keyboard.
 const SMALL=new Set(['the','new','and','one','for','this','closed','page']);
-const about=(what,goal)=>what.split(' ').some(w=>w.length>2&&!SMALL.has(w)&&new RegExp(`\\b${w}`,'i').test(goal));
+const phrasing=new Map([
+  ['save',/\b(?:keep|preserve|store) (?:my |the |this )?(?:work|document|changes|file)\b/i],
+  ['undo',/\b(?:take back|reverse|revert) (?:what i|my last|the last|that)\b/i],
+  ['select all',/\b(?:select|highlight) (?:absolutely )?(?:everything|all)\b/i],
+  ['reload',/\b(?:refresh|load (?:it|this|the page) again)\b/i],
+]);
+const about=(what,goal)=>phrasing.get(what)?.test(goal)||what.split(' ').some(w=>w.length>2&&!SMALL.has(w)&&new RegExp(`\\b${w}`,'i').test(goal));
 const shortcutLine=(window,goal)=>shortcutsFor(window).filter(([,what])=>goal===undefined||about(what,String(goal))).map(([combo,what])=>`${combo} ${what}`).join('; ');
 const said=combo=>combo.split('+').map(p=>p.length===1?p.toUpperCase():p[0].toUpperCase()+p.slice(1)).join('+');
 module.exports={shortcutsFor,shortcutLine,said,SETS};

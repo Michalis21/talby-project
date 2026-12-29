@@ -2,6 +2,9 @@
 // How an environment works, told to the planner along with what is on screen (CAT-A594). Matched on the window's
 // title and app. Only the line for what is in front is sent, and no line matches a private window on its own.
 const GUIDES=[
+  [/\bspotify\b/,'Spotify: appearance is under Profile > Settings. For playlist renaming open More options, then Edit details. In that dialog click Name, select the old text, type the new title and click the visible Save button. No Ctrl+S. Never assume a track is editable.'],
+  [/\bdiscord\b/,'Discord: change availability from your avatar or My status, then choose the requested presence. Do not disturb is a presence, not a setting.'],
+  [/\bwhatsapp\b/,'WhatsApp: for the current conversation, open Menu or chat info, then Mute notifications and choose the requested duration. Do not mute the whole app.'],
   [/\b2048\b/,'2048: arrow keys slide all tiles; equal tiles merge. Keep the largest tile in one corner and avoid moving away from it.'],
   [/\bchess\b|lichess/,'Chess: play only against the computer (on lichess choose “Play with the computer”), never against people. If the pieces are not listed, press “Accessibility: Enable blind mode” first: they are then listed as text and a move is typed in the move box, then Enter. Click the piece, then its square. Move only on your turn; keep the king safe and do not give pieces away.'],
   [/wordle/,'Wordle: type a five-letter word, then Enter. Green is right place, yellow is in the word elsewhere, grey is not in it.'],

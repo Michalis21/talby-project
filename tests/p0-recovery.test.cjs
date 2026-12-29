@@ -1,6 +1,30 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {interpretRequest}=require('../src/core/request-routing.cjs'),ca=require('../src/core/cloud-actions.cjs');
 const goal=s=>ca.cloudGoal(s,interpretRequest(s),{smart:true});
+test('editor undo interpretation excludes other applications and qualified requests',()=>{
+  const prompt=(app,text)=>ca.buildMessages(text,{window:{app,title:''},items:[]},[])[1].content;
+  assert.match(prompt('winword','reverse my last edit'),/^Request: Undo my last edit/);
+  assert.doesNotMatch(prompt('chrome','reverse my last edit'),/^Request: Undo my last edit/);
+  assert.doesNotMatch(prompt('winword','reverse my last edit in another file'),/^Request: Undo my last edit/);
+});
+test('a bare switch state in a newly opened panel cannot prove a change',async()=>{
+  const {desk,TASKS}=require('../scripts/free-ai-bench.cjs');
+  const task=TASKS.find(t=>t.id==='settings-deep'),{deps,s}=desk(task);
+  const replies=[[3],[2],[]];
+  const result=await ca.runCloudAction({goal:task.goal,...deps,local:true,ask:async()=>{
+    const steps=(replies.shift()||[]).map(n=>({do:'click',n}));
+    return JSON.stringify({steps,finished:!steps.length,expect:steps.length?'':'on',say:''});
+  }});
+  assert.equal(s.at,'c');
+  assert.notEqual(result.state,'done');
+});
+test('a lower-page request scrolls before exploring unrelated menus',async()=>{
+  const {desk,TASKS}=require('../scripts/free-ai-bench.cjs');
+  const task=TASKS.find(t=>t.id==='scroll-to'),{deps,s}=desk(task);
+  await ca.runCloudAction({goal:'Find the link below the fold',...deps,local:true,
+    ask:async()=>JSON.stringify({steps:[],finished:false,expect:'',say:''})});
+  assert.deepEqual(s.did,['scroll down']);
+});
 test('opening an app cannot redirect typing to Chrome or an ambiguous window',async()=>{
   const {verifyFocus}=require('../src/core/plan-focus.cjs');
   const n={pid:12,handle:'AA',app:'Notepad'},other={...n,handle:'BB'};
