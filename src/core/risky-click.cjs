@@ -8,6 +8,7 @@ const FIXED='order now|confirm and (?:pay|order|send|delete)|confirm order and p
 const GONE='(?:delete|remove|erase|wipe|clear) (?:[a-z0-9]+ ){0,3}(?:data|history|account|chats?|conversations?|files|everything|cookies|messages)';
 const RISKY=new RegExp(`^(?:(?:${VERBS})${OBJ}|${FIXED}|${GONE})$`);
 const fold=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[“”"'‘’.,:;!?…]+/g,' ').replace(/\s+/g,' ').trim();
-function riskyName(name){return RISKY.test(fold(name));}
+const COMMITMENT=/^(?:complete|confirm|finali[sz]e|submit|cancel|delete|remove)\s+(?:(?:this|the|my|your|a|an|all|recurring|calendar)\s+){0,3}(?:reservations?|bookings?|appointments?|events?|meetings?)\b/;
+function riskyName(name){const label=fold(name);return RISKY.test(label)||COMMITMENT.test(label);}
 function confirmMessage(name){const n=String(name||'').trim().slice(0,40);return `“${n}” can’t be taken back once it’s pressed, so I haven’t clicked it. Say “Go ahead” and I’ll click it, or just carry on to leave it alone.`;}
 module.exports={riskyName,confirmMessage};

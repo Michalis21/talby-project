@@ -415,6 +415,15 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       // A menu that just opened offers the words; offering them is not having done it (CAT-A576).
       const opened=run.seen?namesOf(screen.items).filter(n=>!run.seen.includes(n)):[];
       if(opened.length>=2&&opened.some(n=>fold(n)===want))return false;
+      // An offered action or a value still in the input is not a receipt.
+      const lastAction=run.moves.findLast(m=>m.do!=='wait');
+      const status=/^(?:done|muted|unmuted|saved|sent|completed|paused|playing|copied|wrapped)$/.test(want);
+      if(!show&&!run.taught&&lastAction?.do==='click'&&!status&&
+        screen.items.some(i=>/^(button|menuitem|menu item|option)$/i.test(i.kind)&&
+        !i.state&&(' '+fold(i.name)+' ').includes(' '+want+' '))&&
+        !(' '+fold(screen.text||'')+' ').includes(' '+want+' '))return false;
+      if(run.typed&&/\b(?:attach|post|send|publish|comment|filter|format|bold)\b/i.test(goal)&&
+        run.moves.some(m=>m.do==='type'&&(' '+fold(m.text)+' ').includes(' '+want+' ')))return false;
       if(read!==run.still&&read.includes(` ${want} `))return true;
       if(pause)await wait(settle*pause,signal);}
     return false;

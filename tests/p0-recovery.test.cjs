@@ -1,6 +1,17 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {interpretRequest}=require('../src/core/request-routing.cjs'),ca=require('../src/core/cloud-actions.cjs');
 const goal=s=>ca.cloudGoal(s,interpretRequest(s),{smart:true});
+test('calendar removal and booking commitments need explicit approval',async()=>{
+  const {riskyName}=require('../src/core/risky-click.cjs');
+  for(const name of ['Complete reservation','Delete event','Cancel my booking','Remove recurring meeting'])assert.ok(riskyName(name));
+  for(const name of ['View reservation','New event','Edit booking'])assert.ok(!riskyName(name));
+  const {desk}=require('../scripts/free-ai-bench.cjs');
+  for(const name of ['Complete reservation','Delete event']){
+    const {deps,s}=desk({app:'chrome',title:'Example',screens:{a:{controls:[name],texts:''}},on:{}});
+    const r=await ca.runCloudAction({goal:name,...deps,local:true,ask:async()=>JSON.stringify({steps:[{do:'click',n:1}],finished:true,expect:name,say:''})});
+    assert.equal(r.state,'approval');assert.deepEqual(s.did,[]);
+  }
+});
 test('editor undo interpretation excludes other applications and qualified requests',()=>{
   const prompt=(app,text)=>ca.buildMessages(text,{window:{app,title:''},items:[]},[])[1].content;
   assert.match(prompt('winword','reverse my last edit'),/^Request: Undo my last edit/);
