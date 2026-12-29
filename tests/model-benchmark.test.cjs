@@ -34,6 +34,8 @@ test('a dry run exercises the whole harness without the network, and the report 
 });
 
 test('a live run needs explicit confirmation and stays under its spending limit',async t=>{
+  // Exercise the spending guard while the fixture's pricing is current.
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-11-29T12:00:00Z')});
   const saved={...process.env};t.after(()=>{for(const k of Object.keys(process.env))if(!(k in saved))delete process.env[k];Object.assign(process.env,saved);});
   const log=t.mock.method(console,'log',()=>{});
   delete process.env.TALBY_BENCH_LIVE;

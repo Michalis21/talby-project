@@ -33,7 +33,20 @@ with tempfile.TemporaryDirectory() as d:
     assert not list(dest.glob("*.part")) and not (dest/"model.bin").exists(); print("ok  no partial or bad file left in place")
     expect_fail(lambda: im.install(dest, mf, "0"*64, opener()), "unpinned manifest")
     mf2, h2 = manifest(d, host="evil.example"); expect_fail(lambda: im.install(dest, mf2, h2, opener()), "non-HF host")
-    (dest/"model.bin").unlink(missing_ok=True); (dest/"model.bin").symlink_to(dest/"config.json")
+
+def test_symlinked_model(tmp_path):
+    # Windows without link privileges must still collect the other audio tests.
+    mf, h = manifest(tmp_path)
+    dest = tmp_path / "models"
+    dest.mkdir()
+    (dest / "config.json").write_bytes(blobs["config.json"])
+    try:
+        (dest / "model.bin").symlink_to(dest / "config.json")
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        import pytest
+        pytest.skip("Windows account lacks symbolic link privileges")
     expect_fail(lambda: im.install(dest, mf, h, opener()), "symlinked model file")
 # real shipped manifest passes pin + structure checks
 for file, pin in im.MODELS.values(): m = im.trusted_manifest(file, pin); im.checked_entries(m); print("ok  shipped manifest pinned:", m["model"], m["revision"][:10], m["downloadBytes"])

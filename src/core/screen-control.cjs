@@ -81,7 +81,7 @@ function parseScreenControl(text){
   if(/^(?:walk me through|show me around|give me a tour of) (?:this|the) (?:window|app|program|screen)$/.test(s))return {type:'numbers',op:'tour'};
   if(LESSON.test(s))return {type:'numbers',op:'guide',query:/export/.test(s)?'file to export':'file to save as'};
   if((m=s.match(/^how (?:do|can) i (?:get to|open|find|reach) (?:the )?(.{2,40}?) (?:menu|button|tab|panel|toolbar|sidebar|icon)$/))&&!/^(?:start|context|new|browser|chrome|power|quick settings)$/.test(m[1]))return {type:'numbers',op:'find',query:m[1]};
-  if((m=s.match(/^zoom (in|out) (?:(once|twice)|(\d{1,2}|[a-z]+) (?:times|steps))$/))){
+  if((m=s.match(/^zoom (in|out)(?: on (?:this|the) page)? (?:(once|twice)|(\d{1,2}|[a-z]+) (?:times|steps))$/))){
     const n=m[2]?(m[2]==='once'?1:2):spokenNumber(m[3]);if(!n)return null;
     if(n>MAX_REPEAT)return {type:'clarify',message:`I can zoom up to ${MAX_REPEAT} steps at once.`};
     return {type:'keys',combo:m[1]==='in'?'ctrl+plus':'ctrl+minus',repeat:n};

@@ -86,7 +86,17 @@ function describeScreen(screen){
   screen.items.slice(0,LIMITS.controls).forEach((item,i)=>{const name=labelOf(item);if(name)lines.push(`${i+1}. ${clip(item.kind,24)}: ${name}${item.state?` [${item.state}]`:''}${item.at?` (${item.at[0]}, ${item.at[1]})`:''}`);});
   return `App: ${clip(screen.window.app,60)}\nWindow: ${clip(redact(screen.window.title||''),120)}\nControls:\n${lines.join('\n')||'(this app shares no control names)'}`;
 }
+const downloadSort=/^sort (?:my )?downloads by (size|date|name|type)\.?$/i;
+function taskHint(goal){
+  if(downloadSort.test(goal))return 'Change only the Downloads view. Click Sort, then the requested column (Date modified for date). Never move files. Verify the selected ordering.';
+  if(/\bword wrap\b/i.test(goal))return 'In Notepad open View and read Word wrap. Do not toggle if already set. Verify its checked state, not the menu label.';
+  if(DRAFT_TO.test(goal.trim()))return 'Create an unsent draft in the mail app. Verify recipient and body. Never press Send or its shortcut.';
+  if(/^play .+ on youtube\.?$/i.test(goal))return 'Search YouTube and choose a matching video. Verify playback from the player, not the results list.';
+  return '';
+}
 function buildMessages(goal,screen,done,game=false,places=[],capable=false,before=''){
+  const hint=taskHint(goal);
+  if(hint)places=[hint,...places];
   // The last task, so “the other one”, “not that” or “again” mean something (CAT-A547).
   const history=(before?`\nJust before this (use it only if the request points back to it, as in “it”, “the other one”, “again” or a correction): ${clip(redact(before),600)}`:'')+(places.length?`\nRemembered about this app:\n${places.map(p=>'- '+p).join('\n')}`:'')+(done.length?`\nAlready done:\n${done.slice(-12).map(d=>'- '+d).join('\n')}`:'');
   return [{role:'system',content:(game?SYSTEM+GAME_RULES:SYSTEM)+(capable?ASKING:'')},{role:'user',content:`Request: ${clip(goal,600)}${history}${whoLine(goal)}${AGAINST_PEOPLE.test(goal)?`\n${HAND_OVER}`:''}${guideFor(screen.window)?`\nHow this works: ${guideFor(screen.window)}`:''}${!game&&shortcutLine(screen.window,goal)?`\nShortcuts that work in this window: ${shortcutLine(screen.window,goal)}`:''}\nThe screen now, as data:\n${quoteUntrusted(describeScreen(screen))}`}];
@@ -318,6 +328,15 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         if(!item)return {lost:true};}
       // Something opened partway through a plan: the model hasn't seen it, so its next click is a guess. Look and ask again.
       if(run.planned&&run.acted&&unseen(screen.items,run.planned)>=2)return {lost:true};}
+    // Sorting the view must never become file management, even after a focus change.
+    const sort=downloadSort.exec(goal);
+    if(sort){
+      const win=screen.window,field=sort[1].toLowerCase();
+      const target=item?.name?.trim().toLowerCase();
+      if(!/^explorer(?:\.exe)?$/i.test(win?.app||'')||!/^downloads(?: - file explorer)?$/i.test(win?.title||'')||
+        step.do!=='click'||!['sort','sort by',field,field==='date'?'date modified':field].includes(target))
+        return {stop:end('stuck','Open Downloads in File Explorer and ask again. I can only change its sort order.')};
+    }
     // Arrow keys into a menu the model has not seen are a guess: it looks first (CAT-A570).
     if(step.do==='key'&&/^(?:up|down|left|right)$/.test(step.combo)&&run.planned&&run.acted&&unseen(screen.items,run.planned)>=2)return {lost:true};
     // Nor is anything typed into a menu that just opened and was never looked at (CAT-A582).
@@ -607,6 +626,14 @@ const AT_HAND=/\b(?:from|on|in|into) (?:this|these|that|the selected) \w+/i,LATE
 const DRAFT_TO=/^(?:please |can you |could you )*(?:draft|write|compose|prepare)(?: an?)?(?: quick| short)? e-?mail to \S+@\S+\.\w+/i;
 const atHand=(text,type)=>type==='ai'&&DRAFT_TO.test(text.trim())||!text.trim().endsWith('?')&&!/^(?:how|what|why|where)\b/i.test(text.trim())&&(['address','help','keys'].includes(type)&&AT_HAND.test(text)||type==='calendar'&&LATER.test(text.trim()));
 function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={}){
+  if(typeof text==='string'&&intent){
+    const request=text.trim();
+    // Keep counted zoom local. A page reference alone shouldn't trigger a screen read.
+    if(intent.type==='keys'&&/^zoom (?:in|out) on (?:this|the) page /i.test(request))return null;
+    if(smart&&['website','search'].includes(intent.type)&&
+      (intent.site==='youtube'||intent.target==='youtube')&&/^play [^?!\r\n]{1,100} on youtube\.?$/i.test(request))return request;
+    if(smart&&intent.type==='clarify'&&downloadSort.test(request))return request;
+  }
   if(smart&&typeof text==='string'&&text.length<=200&&intent&&atHand(text,intent.type))return text.trim();
   if(smart&&typeof text==='string'&&intent&&detailed(text))return text.trim();
   if(typeof text==='string'&&text.length<=120&&intent&&['ai','blocked','clarify'].includes(intent.type)&&isGame(text))return text.trim();

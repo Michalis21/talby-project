@@ -129,6 +129,8 @@ function parseFileCommand(clean){
     return {type:'files',op:'newfile',name,...(m[3]?{folder:strip(m[3])}:{}),...(m[4]&&m[4].trim()?{text:m[4].trim()}:{})};
   }
   // Make a folder: "create a folder called Talby Research in Projects".
+  if(/^(?:please )?(?:create|make|add)(?: me)?(?: a)?(?: new)? folder[.!]?$/i.test(t))
+    return {type:'clarify',message:'What should I call it, and where should it go? Try “Create a folder called Projects in Documents”.',clarification:{kind:'command'}};
   // "create a new folder on the desktop called X": the place may come before or after the name.
   if((m=t.match(/^(?:please )?(?:create|make|add|new)(?: me)?(?: a)?(?: new)? folder (?:on|in|inside|under) (?:the |my )?(?:folder )?(.{1,40}?) (?:called|named|titled) (.{1,80}?)$/i))){
     if(vague(m[2]))return {type:'clarify',message:'What should the new folder be called? Say, for example, “Create a folder called Taxes on the desktop”.',clarification:{kind:'command'}};

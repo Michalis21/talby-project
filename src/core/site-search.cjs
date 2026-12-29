@@ -68,6 +68,8 @@ function parseSiteSearch(text){
   m=/^(?:please )?(?:(?:get |give me |show me |find )?(?:the )?(?:directions|route|way)|navigate|how (?:do|can|would) (?:i|we) get) from (.{2,120}?) to (.{2,120})$/d.exec(s);
   if(m&&!/^(?:here|my location|where i am)$/.test(m[1])&&!/^(?:here|there|it|this|that)$/.test(m[2]))return {type:'search',query:('from '+original.slice(m.indices[1][0],m.indices[1][1]).trim()+' to '+original.slice(m.indices[2][0]).trim()).slice(0,500),site:'directions'};
   m=/^(?:please )?(?:(?:(?:get |give me |show me |find )?(?:the )?(?:directions|route)|navigate|drive|how (?:do|can|would) (?:i|we) get)(?: from (?:here|my location|where i am))?|how long (?:does it|will it|would it) take (?:(?:me|us) )?to (?:get|drive|walk|go)|how(?:'s| is) (?:the )?traffic|(?:the )?traffic) to (.+)$/d.exec(s);
+  // A website's name after "navigate to" is the website, not a place on the map.
+  if(m&&/^(?:youtube|amazon|gmail|netflix|facebook|instagram|reddit|github|twitter|linkedin|google)(?:\.com)?$/.test(m[1]))return {type:'website',target:m[1].replace(/\.com$/,''),url:'https://'+(m[1]==='gmail'?'mail.google.com':'www.'+m[1].replace(/\.com$/,'')+'.com')+'/'};
   if(m&&!NOT_PLACES.test(m[1])){const walk=/ to walk to /.test(s);const query=original.slice(m.indices[1][0]).trim();if(query&&!/^(?:here|there|it|this|that)$/i.test(query))return {type:'search',query:(query+(walk?' on foot':'')).slice(0,500),site:'directions'};}
   // "where can I get coffee", "find me a hotel near the airport": also a place, also Maps.
   m=/^where (?:can|could|do|should) (?:i|we) (?:get|buy|eat|grab) (?:an? |some |the )?(?!(?:it|this|that|these|those|them)\b)(.{2,60}?)(?: (?:here|near here|around here|near me|nearby|close by))?$/d.exec(s);

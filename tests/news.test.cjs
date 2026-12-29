@@ -38,3 +38,10 @@ test('offline, empty and personal cases give a way forward',async()=>{
   const none=await runNews({type:'news',topic:'zzqq'},{fetch:ok(rss([])),now:NOW});assert.match(none.message,/no recent stories/);assert.equal(none.evidence.state,'unchanged');
   await assert.rejects(runNews({type:'news',topic:'my password is hunter2'},{fetch:ok(rss([]))}),/personal/);
 });
+test('headlines never keep markup, even nested or entity-encoded',()=>{
+  const feed=t=>`<rss><channel><item><title>${t}</title><link>https://example.com/a</link><pubDate>Wed, 17 Dec 2026 10:00:00 GMT</pubDate></item></channel></rss>`;
+  for(const t of['Hi <scr<script>ipt>alert(1)</scr</script>ipt> there','Hi &lt;script&gt;alert(1)&lt;/script&gt; there','Hi &lt;scr&lt;script&gt;ipt&gt;x there','Hi <![CDATA[<b>bold</b>]]> there']){
+    const [item]=parseFeed(feed(t));assert.ok(item,t);assert.doesNotMatch(item.title,/[<>]/,t);assert.doesNotMatch(item.title,/<script/i,t);
+  }
+  assert.equal(parseFeed(feed('Fish &amp; Chips'))[0].title,'Fish & Chips');
+});
