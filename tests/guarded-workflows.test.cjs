@@ -93,3 +93,16 @@ test('changed staged files invalidate approval even in the same window',async()=
   const result=await runCloudAction({...deps,resume:first.run,approved:true});
   assert.equal(result.state,'stuck');assert.ok(!moves.includes('Commit'));
 });
+test('retry with a matching commit message asks once and never types it twice',async()=>{
+  const {deps,moves}=fixture(scenarios[2]);
+  deps.words=async()=>'Commit message\nfix login';
+  const result=await runCloudAction(deps);
+  assert.equal(result.state,'approval');
+  assert.deepEqual(moves,['Commit message']);
+});
+test('an unsent draft reaches Metis, a writing request stays in chat',()=>{
+  const request='Write a draft asking for a day off next Friday, do not send it';
+  assert.equal(cloudGoal(request,interpretRequest(request),{smart:true,writing:true}),request);
+  const writing='Write a draft about the history of flight';
+  assert.equal(cloudGoal(writing,interpretRequest(writing),{smart:true,writing:true}),null);
+});

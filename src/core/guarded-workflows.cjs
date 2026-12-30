@@ -28,19 +28,25 @@ function nextAction(task,frame,text,moves){
     const proof=[column+': '+value+' only','Filtered by '+column+': '+value,'Filter applied: '+column+' equals '+value].find(label=>
       items.some(i=>eq(i.name,label)&&i.state==='selected')||String(text).split(/\r?\n/).some(line=>eq(line,label)));
     if(proof)return {proof};
-    if(n>=5)return null;
-    const target=find(['Data','Filter',column,value,'OK'][n]);
+    if(n>=4&&eq(moves.at(-1).name,'OK'))return null;
+    const all=unique(items,i=>i.kind==='CheckBox'&&/^\(?select all\)?$/i.test(i.name));
+    const options=items.filter(i=>i.kind==='CheckBox'&&i!==all);
+    if(n===3&&all?.state==='on'&&options.some(i=>eq(i.name,value))&&options.every(i=>i.state==='on'))return click(all);
+    const index=n-Number(moves.some(m=>m.kind==='CheckBox'&&/^\(?select all\)?$/i.test(m.name)));
+    if(index===4&&options.length&&!options.every(i=>i.state===(eq(i.name,value)?'on':'off')))return null;
+    if(index>4)return null;
+    const target=find(['Data','Filter',column,value,'OK'][index]);
     if(!target||target.state==='on'||target.state==='selected'||/cell|edit/i.test(target.kind)||
-      (n===3&&items.some(i=>i.kind==='CheckBox'&&i.state==='on')))return null;
+      (index===3&&items.some(i=>i.kind==='CheckBox'&&i.state==='on')))return null;
     return click(target);
   }
   if(task.kind==='commit'&&app==='code'&&/visual studio code/i.test(title)){
     const field=unique(items,i=>i.kind==='Edit'&&/^(?:commit message|message(?: \(.*\))?)$/i.test(i.name));
     if(!field||!items.some(i=>/^staged changes\s*[\[(]?[1-9]\d*[\])]?\s*$/i.test(i.name)))return null;
+    const labels=String(text).split(/\r?\n/);
     if(!n)return click(field);
     if(n===1&&field.state==='focused'&&field.ref===moves[0].ref&&!has(task.message))return {do:'type',text:task.message};
-    const labels=String(text).split(/\r?\n/);
-    if(n===2&&labels.some((name,i)=>name===field.name&&labels[i+1]===task.message)&&field.ref===moves[0].ref)
+    if((n===1||n===2)&&labels.some((name,i)=>name===field.name&&labels[i+1]===task.message)&&field.ref===moves[0].ref)
       return click(find('Commit'));
   }
   if(task.kind==='table'&&/^(chrome|msedge|firefox)$/.test(app)&&/opentable/i.test(title)){
@@ -48,20 +54,21 @@ function nextAction(task,frame,text,moves){
     if(!n)return click(find(party));
     if(n===1)return click(find(task.time));
     if(n===2&&['Today','Tonight'].some(day=>has([day,party,task.time].join(' '))||
-      has([party,day,task.time].join(' '))))return click(find('Complete reservation'));
+      has([party,day,task.time].join(' '))||has([day,task.time,party].join(' '))))return click(find('Complete reservation'));
   }
   if(task.kind==='play'&&/^(chrome|msedge|firefox)$/.test(app)&&/youtube/i.test(title)){
     const terms=task.query.toLowerCase().split(/\s+/).filter(t=>t!=='music');
     if(!terms.length)terms.push('music');
     const match=s=>terms.every(t=>s.toLowerCase().split(/\W+/).includes(t));
     if(match(title)&&items.some(i=>i.kind==='Button'&&/^pause(?: \(k\))?$/i.test(i.name))&&!items.some(i=>/^skip ad/i.test(i.name)))return {proof:title};
-    if(!n)return click(unique(items,i=>i.kind==='Edit'&&eq(i.name,'Search')));
-    if(n>=1&&n<=3){
-      const field=find('Search');
-      if(field?.state!=='focused'||field.ref!==moves[0].ref)return null;
-      return n===1?{do:'key',combo:'ctrl+a'}:n===2?{do:'type',text:task.query}:{do:'key',combo:'enter'};
+    const field=unique(items,i=>/^(Edit|ComboBox)$/.test(i.kind)&&/^search(?: youtube)?$/i.test(i.name));
+    const index=n-Number(moves[0]?.kind==='Button');
+    if(!index)return click(field||(!n&&unique(items,i=>i.kind==='Button'&&eq(i.name,'Search'))));
+    if(index>=1&&index<=3){
+      if(field?.state!=='focused'||field.ref!==moves[n-index].ref)return null;
+      return index===1?{do:'key',combo:'ctrl+a'}:index===2?{do:'type',text:task.query}:{do:'key',combo:'enter'};
     }
-    if(n===4)return click(items.find(i=>/^(Hyperlink|Link)$/.test(i.kind)&&match(i.name)&&!/\b(ad|sponsored|promoted)\b/i.test(i.name)));
+    if(index===4)return click(items.find(i=>/^(Hyperlink|Link)$/.test(i.kind)&&match(i.name)&&!/\b(ad|sponsored|promoted)\b/i.test(i.name)));
   }
   return null;
 }

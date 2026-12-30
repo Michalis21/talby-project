@@ -90,7 +90,7 @@ function describeScreen(screen){
 }
 const downloadSort=/^sort (?:my )?downloads by (size|date|name|type)\.?$/i;
 const bodyField=i=>/^(?:message body|email body|body)$/i.test(i?.name)&&/^(?:Edit|Document)$/i.test(i.kind);
-const simpleMail=goal=>newDraft(goal)&&/\bemail draft\b/i.test(goal)&&
+const simpleMail=goal=>newDraft(goal)&&
   /\b(?:do not send|don['’]t send|leave (?:it )?unsent)\b/i.test(goal)&&
   !/@|\b(?:to|subject|attach|cc|bcc)\b/i.test(goal);
 const draftOnly=goal=>/\b(?:do not send|don['’]t send|leave (?:it )?unsent)\b/i.test(goal)||
@@ -322,10 +322,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(fresh.length){(run.inside||(run.inside=[])).push({from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
   const guardedStep=async task=>{
     const n=run.moves.length;
-    const read=task.kind==='filter'&&(n===0||n===5)||task.kind==='commit'&&n>0||task.kind==='table'&&n===2;
+    const read=task.kind==='filter'&&(n===0||/^ok$/i.test(run.moves.at(-1)?.name))||task.kind==='commit'&&n>0||task.kind==='table'&&n===2;
     const labels=read?await windowLabels(screen.window,words):'';
     const next=nextAction(task,screen,labels,run.moves);
-    if(next?.want&&((task.kind==='commit'&&n===2)||(task.kind==='table'&&n===2))){
+    if(next?.want&&((task.kind==='commit'&&n>0)||(task.kind==='table'&&n===2))){
       // Recheck the visible review controls before using a pending approval.
       const review=screen.items.map(i=>[i.ref,i.name,i.state||'']);
       const snapshot=require('node:crypto').createHash('sha256').update(JSON.stringify(review)).digest('hex');
@@ -409,7 +409,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do==='click'&&/^close$/i.test(item.name)&&HIDING.test(run.goal)&&!/\b(?:close|quit|exit|shut)\b/i.test(run.goal)){const low=screen.items.find(i=>/^minimi[sz]e$/i.test(i.name));if(low)item=low;}
     const message=goal.match(/\bcommit\b.*?\bmessage\s*:?\s*["“]?([^"”\n]+?)["”]?\s*$/i);
     if(message&&(/^(?:commit|stage all changes)$/i.test(item?.name||'')||step.combo==='ctrl+enter')){
-      if(!run.moves.some(m=>m.do==='type'&&m.text.trim()===message[1].trim()))
+      if(run.guard?.task.kind!=='commit'&&!run.moves.some(m=>m.do==='type'&&m.text.trim()===message[1].trim()))
         return {stop:end('stuck','I stopped before changing source control because I could not verify the requested commit message.')};
     }
     if(run.compose){
@@ -538,7 +538,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const {handle,pid}=screen.window||{};
     if(!handle||!pid)return end('stuck','I could not identify the active window.');
     run.guard={task,handle,pid,title:screen.window.title};
-    for(let i=0;i<6;i++){
+    for(let i=0;i<8;i++){
       let action;
       for(const delay of [0,1,2,4,8]){
         if(delay&&!settle)break;
