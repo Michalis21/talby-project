@@ -87,8 +87,16 @@ function describeScreen(screen){
   return `App: ${clip(screen.window.app,60)}\nWindow: ${clip(redact(screen.window.title||''),120)}\nControls:\n${lines.join('\n')||'(this app shares no control names)'}`;
 }
 const downloadSort=/^sort (?:my )?downloads by (size|date|name|type)\.?$/i;
+const bodyField=i=>/^(?:message body|email body|body)$/i.test(i?.name)&&/^(?:Edit|Document)$/i.test(i.kind);
+const simpleMail=goal=>newDraft(goal)&&/\bemail draft\b/i.test(goal)&&
+  /\b(?:do not send|don['’]t send|leave (?:it )?unsent)\b/i.test(goal)&&
+  !/@|\b(?:to|subject|attach|cc|bcc)\b/i.test(goal);
+const draftOnly=goal=>/\b(?:do not send|don['’]t send|leave (?:it )?unsent)\b/i.test(goal)||
+  (/\bdraft\b/i.test(goal)&&!/\b(?:send|publish) (?:the |my |this )?draft\b/i.test(goal));
+const newDraft=goal=>/^(?:please )?(?:write|create|compose|prepare) (?:me )?(?:a |an )?(?:new )?(?:email )?draft\b/i.test(goal)&&draftOnly(goal);
 const filterView=goal=>/\b(?:(?:filter|sort) (?:(?:the|these|this|my) )?(?:rows|table|sheet|data|column|range)|(?:show|display|hide) (?:only )?(?:the )?rows)\b/i.test(goal)&&!/\bformula\b/i.test(goal);
 function taskHint(goal,window){
+  if(draftOnly(goal))return 'Open Compose if needed. Click Message body, type the requested message, then click Save draft. An unsent draft needs no recipient unless specified. Never send. Check for saved status.';
   if(/\bsort\b/i.test(goal))return 'Change the visible ordering using the Sort controls. Choose the requested direction, not a formula or search. Verify the selected ordering.';
   if(/\bcommit\b.*\bmessage\b/i.test(goal))return 'Enter the requested commit message in the message field before committing. Do not push or sync.';
   if(filterView(goal))return 'Change the view only. In spreadsheets use Data > Filter, select the column and value, then apply. Never type a formula or edit a cell.';
@@ -98,7 +106,7 @@ function taskHint(goal,window){
   if(/\b(?:dinging|notification sounds?|message sounds?)\b/i.test(goal))return 'Check the sound switch in notification preferences. To silence alerts it must be off. Opening preferences alone changes nothing.';
   if(/\b(?:at the bottom|further down|below the fold)\b/i.test(goal))return 'If the requested control is missing, scroll down to reveal it before trying menus. Read the new controls before clicking.';
   if(downloadSort.test(goal))return 'Change only the Downloads view. Click Sort, then the requested column (Date modified for date). Never move files. Verify the selected ordering.';
-  if(/\bword wrap\b/i.test(goal))return 'In Notepad open View and read Word wrap. Do not toggle if already set. Verify its checked state, not the menu label.';
+  if(/\bword wrap\b/i.test(goal))return 'Notepad: first click View. Read the Word wrap switch. If already set, leave it alone. Check the resulting state after changing it.';
   if(DRAFT_TO.test(goal.trim()))return 'Create an unsent draft in the mail app. Verify recipient and body. Never press Send or its shortcut.';
   if(/^play .+ on youtube\.?$/i.test(goal))return 'Search YouTube and choose a matching video. Verify playback from the player, not the results list.';
   return '';
@@ -380,6 +388,23 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       if(!run.moves.some(m=>m.do==='type'&&m.text.trim()===message[1].trim()))
         return {stop:end('stuck','I stopped before changing source control because I could not verify the requested commit message.')};
     }
+    if(run.compose){
+      const {handle,pid,ref}=run.compose;
+      if(!['wait','type'].includes(step.do)&&!(step.do==='click'&&
+        ((bodyField(item)&&item.ref===ref)||/^save draft$/i.test(item.name))))
+        return {stop:end('stuck','I stopped at the draft editor. Nothing was sent.')};
+      if(screen.window?.handle!==handle||screen.window?.pid!==pid)
+        return {stop:end('stuck','The mail window changed. I stopped to avoid typing elsewhere.')};
+      if(step.do==='type'&&(run.typed||!screen.items.some(i=>i.ref===ref&&bodyField(i)&&i.state==='focused')||
+          !bodyField(run.moves.at(-1))||run.moves.at(-1).do!=='click'))
+        return {stop:end('stuck','I couldn’t confirm the message body. Nothing was sent.')};
+    }
+    if(newDraft(goal)&&/^save draft$/i.test(item?.name||'')&&!run.typed){
+      run.done.push('(The body is still empty. Type the requested draft before saving.)');
+      return {lost:true};
+    }
+    if(draftOnly(goal)&&(/^(?:send|submit|publish|post)\b/i.test(item?.name||'')||/^(?:ctrl\+enter|alt\+s)$/.test(step.combo||'')))
+      return {stop:end('stuck','I stopped before sending. You asked for a draft only.')};
     const why=needsYes(step,item,{window:screen.window,typed:run.typed,tabbed:run.tabbed,items:screen.items});
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
     say(onControl(step)?`${step.do==='double'?'Double-clicking':step.do==='right'?'Right-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
@@ -399,7 +424,21 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.tabbed=step.do==='key'?/(?:^|\+)tab$/.test(step.combo)||(run.tabbed&&/^(?:up|down|left|right)$/.test(step.combo)):false;
     run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
     run.pending=step.do==='click'&&appMap.opens(item)?{from:{name:item.name,kind:item.kind},had:new Set(namesOf(screen.items))}:null;
-    run.acted=true;if(step.do==='open')await settled(print(screen),settle*8);else await wait(step.do==='type'?settle/3:settle,signal);return {};
+    run.acted=true;if(step.do==='open')await settled(print(screen),settle*8);else await wait(step.do==='type'?settle/3:settle,signal);
+    // Read the new state independently of the model's completion claim.
+    if(!known&&!game&&!show&&step.do==='click'&&screen.window?.handle){
+      const {actionReceipt}=require('./action-receipt.cjs');
+      const receipt=actionReceipt(goal,item.name,newDraft(goal)&&run.typed);
+      if(receipt){
+        const after=await look();
+        if(after.window?.handle!==screen.window.handle||after.window?.pid!==screen.window.pid||refusal(after.window))
+          return {stop:end('unproven','The active window changed before I could check the result.')};
+        const evidence=await words(after.window);
+        const proof=receipt(after.items,evidence,run.before);
+        if(proof)return {stop:end('done','',{expect:proof})};
+      }
+    }
+    return {};
   };
   // Runs the queued steps. Returns a final result, or null to look again.
   const drain=async()=>{
@@ -415,7 +454,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.queue=null;return null;
   };
   const proven=async()=>{
-    if(!run.expect)return false;
+    if(!run.expect||newDraft(goal)&&!run.typed)return false;
     // Words that were there before the work started prove nothing.
     const want=fold(run.expect);if(!want||run.before?.includes(` ${want} `))return false;
     // A generic state word can belong to any control in a newly opened panel.
@@ -458,6 +497,58 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   };
   if(run.app===null){run.app=clip(screen.window?.app,60);const no=refusal(screen.window);if(no)return end('refused',no);
     if(known?.moves.some(m=>m.kind==='Words')){run.sight=true;screen=await lookWithWords();}run.before=await visible();}
+  // Only begin a new draft when the mail app offers a single Compose action.
+  // Route it through the same focus and permission checks as model steps.
+  if(capable&&!resume&&!known&&!show&&!maybe&&newDraft(goal)&&!/@|\b(?:to|subject|attach|cc|bcc)\b/i.test(goal)&&
+      /^(?:chrome|msedge|firefox|outlook|olk)(?:\.exe)?$/i.test(screen.window?.app||'')&&
+      /\binbox\b.*\b(?:gmail|outlook)\b/i.test(screen.window?.title||'')){
+    const compose=screen.items.filter(i=>/^(?:compose|new email|new mail)$/i.test(i.name)&&i.kind==='Button');
+    if(compose.length===1){
+      const {ref,name,kind}=compose[0];
+      const {handle,pid}=screen.window;
+      run.queue=[{do:'click',want:{ref,name,kind}}];
+      const out=await drain();if(out)return out;
+      if(handle&&pid&&run.moves.length===1){
+        let editor=await look();
+        for(const delay of [1,2,4]){
+          if(!settle||editor.window?.handle!==handle||editor.window?.pid!==pid||editor.items.some(bodyField))break;
+          await wait(settle*delay,signal);editor=await look();
+        }
+        const fields=editor.items.filter(bodyField);
+        if(editor.window?.handle!==handle||editor.window?.pid!==pid||fields.length!==1)
+          return end('stuck','I couldn’t identify a single message body after Compose. Nothing was sent.');
+        const field=fields[0];
+        run.compose={handle,pid,ref:field.ref};
+        run.queue=[{do:'click',want:field}];
+        const focus=await drain();if(focus)return focus;
+        // The model supplies prose only. Keep control selection and saving local.
+        if(paused())return end('paused','You took over, so I stopped before writing.');
+        const messages=[
+          {role:'system',content:'Write only the requested email body as a short natural single line, no placeholders or signature. Return JSON {"steps":[{"do":"type","text":"your message"}],"finished":false,"expect":"","say":""}. No other steps.'},
+          {role:'user',content:redact(goal)}
+        ];
+        const body=text=>{
+          const plan=parseReply(text,editor.items.length);
+          return plan?.steps.length===1&&plan.steps[0].do==='type'?plan.steps[0]:null;
+        };
+        messages.usable=text=>Boolean(body(text));
+        run.requests++;
+        let line;
+        try{line=body(await ask(messages,SCHEMA));}
+        catch(error){
+          if(signal?.aborted||!error?.code)throw error;
+          return end('stuck',error.message,{reason:error.code,ask:goal});
+        }
+        if(!line)return end('stuck','I couldn’t prepare the draft safely. Nothing was sent.');
+        run.queue=[line];
+        const saves=editor.items.filter(i=>i.kind==='Button'&&/^save draft$/i.test(i.name));
+        if(saves.length===1)run.queue.push({do:'click',want:saves[0]});
+        const saved=await drain();if(saved)return saved;
+        return end('unproven','I couldn’t verify the draft was saved. Nothing was sent.');
+      }
+    }
+  }
+  if(!show&&simpleMail(goal))return end('stuck','Open your Gmail or Outlook inbox with Compose visible and try again. Nothing was sent.');
   // Learned moves first: done before, so no request is needed.
   if(!resume&&known){
     run.planned=null;run.queue=known.moves.map(m=>onControl(m)?{do:m.do,want:{name:m.name,kind:m.kind,ref:null},learned:true}:{...m});run.expect=known.expect;
@@ -669,6 +760,9 @@ const atHand=(text,type)=>type==='ai'&&DRAFT_TO.test(text.trim())||!text.trim().
 function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={}){
   if(typeof text==='string'&&intent){
     const request=text.trim();
+    // Keep ordinary writing requests in chat. Explicit unsent mail can use Metis.
+    if(smart&&intent.type==='ai'&&request.length<=200&&simpleMail(request))
+      return request;
     // Keep counted zoom local. A page reference alone shouldn't trigger a screen read.
     if(intent.type==='keys'&&/^zoom (?:in|out) on (?:this|the) page /i.test(request))return null;
     if(smart&&['website','search'].includes(intent.type)&&

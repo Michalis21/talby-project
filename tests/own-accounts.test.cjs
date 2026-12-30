@@ -2,6 +2,17 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {createAccounts}=require('../src/core/own-accounts.cjs'),{cloudGoal}=require('../src/core/cloud-actions.cjs'),{interpretRequest}=require('../src/core/request-routing.cjs');
 const memory=()=>{let v=null;return {read:async()=>v,write:async t=>{v=t||null;},peek:()=>v};};
 const groq='gsk_'+'a'.repeat(48);
+test('cancelling during Groq cooldown stops immediately without disconnecting',async()=>{
+  const accounts=createAccounts({store:memory(),now:()=>1000,
+    fetcher:async url=>url.endsWith('/models')?{ok:true}:{status:429,headers:{get:()=>'15'}}});
+  await accounts.connect('groq',groq);
+  await assert.rejects(accounts.act([]),{code:'unavailable'});
+  const controller=new AbortController();
+  const pending=accounts.act([],controller.signal);
+  controller.abort();
+  await assert.rejects(pending,{name:'AbortError'});
+  assert.equal(accounts.usable(),true);
+});
 test('a key is checked before it is kept, and accounts take turns around a full one',async()=>{
   const store=memory(),asked=[];
   const fetcher=async(url,o)=>{if(url.endsWith('/models'))return {ok:!o.headers.Authorization.endsWith('zzzz')};const model=JSON.parse(o.body).model;asked.push(model);

@@ -17,10 +17,13 @@ app.setPath('userData',dir);
 if(!app.requestSingleInstanceLock()){console.log('Close Talby before checking.');app.exit(2);}
 async function check(){
   const file=secureFile({file:path.join(dir,'own-ai.enc'),safeStorage});
-  let calls=0;
+  const limit=process.argv.includes('--extended')?48:16;
+  let calls=0,next=0;
   const accounts=createAccounts({hedgeMs:25000,store:{read:()=>file.read(),write:async()=>{}},
     fetcher:async(url,options)=>{
-      if(url!=='https://api.groq.com/openai/v1/chat/completions'||calls>=16)throw Error('Request limit');
+      if(url!=='https://api.groq.com/openai/v1/chat/completions'||calls>=limit)throw Error('Request limit');
+      await require('node:timers/promises').setTimeout(Math.max(0,next-Date.now()),null,{signal:options.signal});
+      next=Date.now()+3000;
       calls++;
       const r=await fetch(url,options);
       console.log('Groq HTTP',r.status);
@@ -37,16 +40,24 @@ async function check(){
   await cloud.initialize();
   if(!cloud.usable()){console.log('Account:',cloud.state());return 2;}
   let failed=0;
-  for(const id of ['sk-book-table','sk-mail-draft','word-wrap','sort-size','new-folder','sk-media-play']){
-    if(calls>=16||!cloud.usable()){console.log('Stopped at request or account limit');return 2;}
-    const task=[...TASKS,...require('./skydive-tasks.cjs')].find(t=>t.id===id);
-    const {s,deps}=desk(task);
+  const tasks=process.argv.includes('--draft-only')?Array(3).fill('draft-editor'):
+    ['draft-editor','word-wrap','sort-size','sk-cal-cancel','new-folder','sk-media-play','sk-sheet-filter','sk-code-commit','sk-book-table','sk-mail-draft'];
+  for(const id of tasks){
+    if(calls>=limit||!cloud.usable()){console.log('Stopped at request or account limit');return 2;}
+    const task=[require('./draft-editor.cjs'),...TASKS,...require('./skydive-tasks.cjs')].find(t=>t.id===id);
+    const {s,deps}=task.editor?task.editor():desk(task);
+    if(task.editor){
+      const intent=require('../src/core/request-routing.cjs').interpretRequest(task.goal);
+      if(!require('../src/core/cloud-actions.cjs').cloudGoal(task.goal,intent,{smart:true,writing:true})){
+        console.log(id,'FAIL routing');failed++;continue;
+      }
+    }
     const start=Date.now();
     const result=await runCloudAction({goal:task.goal,...deps,capable:true,local:false,
       ask:(messages,schema)=>cloud.act(messages,schema,AbortSignal.timeout(25000))});
     const pass=task.pass(s,result);
     const confirmed=pass&&['done','approval'].includes(result.state);
-    console.log(id,confirmed?'PASS':pass?'UNVERIFIED':'FAIL',result.state,Date.now()-start,'ms');
+    console.log(id,confirmed?'PASS':pass?'UNVERIFIED':'FAIL',result.state,Date.now()-start,'ms',s.at,s.did.map(step=>step.split(' ')[0]).join(','));
     if(!confirmed)failed++;
   }
   return failed?1:0;

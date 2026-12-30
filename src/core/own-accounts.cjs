@@ -30,7 +30,7 @@ function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs
       const all=Object.keys(keys).flatMap(id=>PROVIDERS[id][picture?'eyes':'models'].map(model=>({id,model,base:PROVIDERS[id].base})));
       // Free allowances refill by the minute: when every model is full but one is back within seconds, wait for it (CAT-A681).
       const soon=Math.min(...all.map(x=>resting.get(x.id+x.model)||0))-now();
-      if(soon>0&&soon<=20000){await new Promise(r=>setTimeout(r,soon));signal?.throwIfAborted?.();}
+      if(soon>0&&soon<=20000)await require('node:timers/promises').setTimeout(soon,undefined,{signal:signal||undefined});
       const awake=all.filter(x=>(resting.get(x.id+x.model)||0)<=now()),first=turn++;
       const took=x=>pace.get(x.id+x.model)||0,best=Math.min(...awake.map(took).filter(Boolean)),slow=x=>took(x)>best*2?1:0;
       const queue=awake.map((_,i)=>awake[(first+i)%awake.length]).sort((x,y)=>slow(x)-slow(y)).slice(0,messages.deep===true?9:4);

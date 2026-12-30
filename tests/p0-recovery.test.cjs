@@ -1,6 +1,24 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {interpretRequest}=require('../src/core/request-routing.cjs'),ca=require('../src/core/cloud-actions.cjs');
 const goal=s=>ca.cloudGoal(s,interpretRequest(s),{smart:true});
+test('a visual receipt rejects stale text, unrelated labels and contradictory switches',()=>{
+  const {actionReceipt}=require('../src/core/action-receipt.cjs');
+  const sort=actionReceipt('Sort this list by size','Size');
+  assert.equal(sort([],'Sorted by size','Downloads'),'Sorted by size');
+  assert.equal(sort([],'Sorted by size','sorted by size'),null);
+  assert.equal(sort([],'Size',''),null);
+  assert.equal(actionReceipt('Sort this list by size and delete it','Size'),null);
+  const wrap=actionReceipt('Turn on word wrap','Word wrap');
+  assert.equal(wrap([{name:'Word wrap',state:'off'}],'Wrapped',''),null);
+  assert.equal(wrap([{name:'Word wrap',state:'on'}],'',''),'Word wrap on');
+});
+test('a draft-only request stops before a proposed send',async()=>{
+  const {desk}=require('../scripts/free-ai-bench.cjs');
+  const {s,deps}=desk({app:'outlook',title:'New mail',screens:{a:{controls:['Send'],texts:''}},on:{}});
+  const r=await ca.runCloudAction({goal:'Write a draft, do not send',...deps,capable:true,
+    ask:async()=>JSON.stringify({steps:[{do:'click',n:1}],finished:true,expect:'Sent',say:''})});
+  assert.equal(r.state,'stuck');assert.deepEqual(s.did,[]);
+});
 test('a view filter cannot write formulas and a commit cannot omit the requested message',async()=>{
   const {desk}=require('../scripts/free-ai-bench.cjs');
   for(const [app,request,step] of [['excel','Show only rows where status is active',{do:'type',text:'=FILTER(A1:B4,B1:B4=1)'}],['Code','Commit changes with the message fix layout',{do:'click',n:1}]]){
@@ -70,5 +88,26 @@ test('Downloads sort cannot be used to click other controls or switch apps',asyn
       ask:async()=>JSON.stringify({steps:[{do:'click',n:1}],finished:true,expect:'Sorted',say:''}),
       click:async()=>{clicks++;}});
     assert.equal(clicks,0);assert.notEqual(r.state,'done');
+  }
+});
+test('new mail needs focused body, persisted draft and no delivery',async()=>{
+  const t=require('../scripts/draft-editor.cjs');
+  assert.equal(ca.cloudGoal(t.goal,interpretRequest(t.goal),{smart:true,writing:true}),t.goal);
+  assert.equal(ca.cloudGoal(t.goal,interpretRequest(t.goal),{writing:true}),null);
+  for(const mode of ['ok','lost focus','send','no receipt','other window']){
+    const {s,deps}=t.editor(),look=deps.look;
+    deps.look=async()=>{
+      const frame=await look();
+      if(mode==='lost focus')delete frame.items[0].state;
+      if(mode==='other window'&&s.at==='body')frame.window.handle='B2';
+      return frame;
+    };
+    if(mode==='no receipt')deps.words=async()=>s.body;
+    const r=await ca.runCloudAction({goal:t.goal,...deps,capable:true,local:false,
+      ask:async()=>JSON.stringify({steps:[{do:'type',text:'May I take next Friday off?'},...(mode==='send'?[{do:'click',n:3}]:[])],finished:true,expect:'Draft saved',say:''})});
+    assert.equal(r.state==='done',mode==='ok',mode);
+    assert.equal(s.invalid,false);
+    if(mode==='ok')assert.ok(t.pass(s));
+    if(['lost focus','other window'].includes(mode))assert.equal(s.body,'');
   }
 });
