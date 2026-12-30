@@ -344,7 +344,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(fresh.length){(run.inside||(run.inside=[])).push({from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
   const guardedStep=async task=>{
     const n=run.moves.length;
-    const read=task.kind==='filter'&&(n===0||n>=4)||task.kind==='commit'&&n>0||task.kind==='table'&&n===2;
+    const read=['browser','wifi','header'].includes(task.kind)||task.kind==='filter'&&(n===0||n>=4)||task.kind==='commit'&&n>0||task.kind==='table'&&n===2;
     const labels=read?await windowLabels(screen.window,words):'';
     const next=nextAction(task,screen,labels,run.moves);
     if(task.kind==='play'){
@@ -621,7 +621,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         screen=await look();
         const w=screen.window;
         if(w?.handle!==handle||w.pid!==pid||refusal(w))return end('stuck','The window changed. I stopped.');
-        if(task.kind!=='play'&&w.title!==run.guard.title)return end('stuck','The active document changed. I stopped.');
+        const settings=['browser','wifi'].includes(task.kind)&&/^systemsettings(?:\.exe)?$/i.test(w.app);
+        if(!settings&&task.kind!=='play'&&w.title!==run.guard.title)return end('stuck','The active document changed. I stopped.');
         run.guard.title=w.title;
         action=await guardedStep(task);
         if(action)break;
@@ -641,7 +642,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     }
     if(task.kind==='play'&&/before you continue to youtube/i.test(String(await windowLabels(screen.window,words))))
       return end('stuck','YouTube needs your cookie choice before playback. Choose your preference and ask again.');
-    const reason={table:'Check the restaurant, date, time and party size. I did not confirm a reservation.',
+    const reason={header:'I couldn’t confirm both bold formatting and a frozen top row.',
+      browser:'Windows did not confirm the requested default browser.',
+      wifi:'Windows did not confirm the requested network connection.',
+      table:'Check the restaurant, date, time and party size. I did not confirm a reservation.',
       commit:'Open Source Control in VS Code with the intended changes staged and an empty message field. I did not commit.',
       play:'I couldn’t verify playback in the YouTube player.',
       filter:'I couldn’t verify the selected filter in Excel.'};

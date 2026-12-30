@@ -2,6 +2,12 @@
 // Narrow, single-intent requests. Controls are resolved again before every action.
 const numbers=['zero','one','two','three','four','five','six','seven','eight'];
 function workflow(goal){
+  if(/^(?:please )?(?:make (?:the )?(?:first|header|top) row bold and freeze it|bold and freeze (?:the )?(?:first|header|top) row)[.!]?$/i.test(goal))
+    return {kind:'header'};
+  const browser=/^(?:please )?(?:make|set) (?:google )?(chrome|firefox|edge) (?:as )?(?:my |the )?default browser[.!]?$/i.exec(goal);
+  if(browser)return {kind:'browser',name:({chrome:'Google Chrome',edge:'Microsoft Edge',firefox:'Firefox'})[browser[1].toLowerCase()]};
+  const wifi=/^(?:please )?connect to (?:the )?([\w-]+(?: [\w-]+){0,3}) (?:wi-fi )?network[.!]?$/i.exec(goal);
+  if(wifi&&!/\b(any|open|public|nearest|available|best|free|strongest|and|or)\b/i.test(wifi[1]))return {kind:'wifi',name:wifi[1]};
   const filter=/^(?:please )?(?:only show|show only) (?:the )?rows where (?:the )?([\w -]{1,35}) is ([\w -]{1,40})[.!]?$/i.exec(goal);
   if(filter&&!/\b(and|then|or|not)\b/i.test(goal))return {kind:'filter',column:filter[1],value:filter[2]};
   const commit=/^(?:please )?commit (?:my |the |staged )?changes with (?:the )?message[: ]+["“]?([^"\r\n”]{1,120})["”]?$/i.exec(goal);
@@ -29,6 +35,40 @@ function nextAction(task,frame,text,moves){
   const click=item=>item?{do:'click',want:item}:null;
   const has=name=>includesLabel(text,name);
   const n=moves.length;
+  const labels=String(text).split(/\r?\n/).map(s=>s.trim());
+  const selected=i=>i&&['on','selected'].includes(i.state);
+  const visited=name=>moves.some(m=>eq(m.name,name));
+  if(task.kind==='header'&&app==='excel'){
+    const bold=labels.some(l=>/^(?:header|first|top) row (?:is )?bold$/i.test(l));
+    const frozen=labels.some(l=>/^(?:header|first|top) row (?:is )?frozen$/i.test(l))||selected(find('Freeze Top Row'));
+    if(bold&&frozen)return {proof:'Header row bold and frozen'};
+    if(!n)return click(find('Row 1'));
+    if(!visited('Bold')&&!selected(find('Bold'))&&!bold&&!visited('View'))return click(find('Bold'));
+    if(frozen||visited('Freeze Top Row')||find('Unfreeze Panes'))return null;
+    for(const name of ['View','Freeze Panes','Freeze Top Row']){
+      if(!visited(name)&&find(name)&&!selected(find(name)))return click(find(name));
+    }
+    return null;
+  }
+  if(['browser','wifi'].includes(task.kind)&&app==='systemsettings'){
+    const browser=task.kind==='browser',name=task.name;
+    const proof=browser?['Default browser: '+name,name+' is your default browser']:
+      ['Connected to '+name,name+', Connected',name+', Connected, secured'];
+    const confirmed=proof.find(p=>labels.some(l=>browser?eq(l,p):l===p));
+    if(confirmed)return {proof:confirmed};
+    const finish=browser?'Set default':'Connect';
+    if(visited(finish))return null;
+    if(visited(name)){
+      const target=find(finish);
+      if(!target||target.kind!=='Button'||items.some(i=>i.kind==='Edit'&&/password|security key/i.test(i.name)))return null;
+      return click(target);
+    }
+    const target=unique(items,i=>browser?eq(i.name,name):i.name===name);
+    const path=browser?['Apps','Default apps']:['Network & internet','Wi-Fi'];
+    if(target&&visited(path[1]))return click(target);
+    for(const section of path)if(!visited(section)&&find(section)&&!selected(find(section)))return click(find(section));
+    return null;
+  }
   if(task.kind==='filter'&&app==='excel'){
     const {column,value}=task;
     const proof=[column+': '+value+' only','Filtered by '+column+': '+value,'Filter applied: '+column+' equals '+value].find(label=>
