@@ -451,6 +451,20 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // A press the PC refuses ends the run, but what was already done is still told.
     // A closing key press that changes nothing has proved nothing (CAT-A568): what it reads now is kept for the check.
     run.still=step.do==='key'&&run.finished&&run.queue.length===1?await visible():null;
+    // A context read or a model response can outlive the focus it relied on.
+    // Check the actual input target one last time, including on search shortcuts.
+    if((run.guard||run.compose)&&['type','key'].includes(step.do)){
+      const active=frame=>frame.items.filter(i=>i.state==='focused');
+      const original=active(screen);
+      const fresh=await look(),w=fresh.window;
+      const current=active(fresh);
+      if(!w||refusal(w)||['handle','pid','started','title'].some(k=>w[k]!==screen.window[k])||
+        original.length!==1||current.length!==1||!original[0].ref||
+        ['ref','kind','name'].some(k=>original[0][k]!==current[0][k]))
+        return {stop:end('stuck','The input changed. I stopped before sending keystrokes.')};
+    }
+    signal?.throwIfAborted?.();
+    if(paused())return {stop:end('paused','You took over. I stopped before the next action.')};
     try{
       if(onControl(step))await click(item,screen.window.handle,step.do,step.target);
       else if(step.do==='search'){if(await open('search:'+step.text)===false)return {lost:true};}
@@ -553,6 +567,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       for(const delay of [0,1,2,4,8]){
         if(delay&&!settle)break;
         if(delay)await wait(settle*delay,signal);
+        if(paused())return end('paused','You took over. I stopped before the next action.');
         screen=await look();
         const w=screen.window;
         if(w?.handle!==handle||w.pid!==pid||refusal(w))return end('stuck','The window changed. I stopped.');
