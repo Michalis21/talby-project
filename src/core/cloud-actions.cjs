@@ -329,7 +329,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       run.guard.priorAck=/\b(?:ok|apply|filter) (?:done|completed|applied)\b/i.test(labels);
     if(next?.acknowledged&&(run.before?.includes(' '+fold(next.proof)+' ')||
       run.guard.priorAck!==false))return null;
-    if(next?.want&&((task.kind==='commit'&&n>0)||(task.kind==='table'&&n===2))){
+    if(next?.want&&((task.kind==='commit'&&/^commit$/i.test(next.want.name))||(task.kind==='table'&&n===2))){
       // Recheck the visible review controls before using a pending approval.
       const review=screen.items.map(i=>[i.ref,i.name,i.state||'']);
       const snapshot=require('node:crypto').createHash('sha256').update(JSON.stringify(review)).digest('hex');

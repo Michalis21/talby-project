@@ -52,12 +52,18 @@ function nextAction(task,frame,text,moves){
     return click(target);
   }
   if(task.kind==='commit'&&app==='code'&&/visual studio code/i.test(title)){
-    const field=unique(items,i=>i.kind==='Edit'&&/^(?:commit message|message(?: \(.*\))?)$/i.test(i.name));
-    if(!field||!items.some(i=>/^staged changes\s*[\[(]?[1-9]\d*[\])]?\s*$/i.test(i.name)))return null;
+    const field=unique(items,i=>i.kind==='Edit'&&/^(?:commit message|message(?: \(.*\)(?:, Use Alt\+F1.*)?)?)$/i.test(i.name));
+    const source=unique(items,i=>i.kind==='TabItem'&&/^Source Control \(/i.test(i.name));
+    if(!n&&!field&&source&&source.state!=='selected')return click(source);
+    const offset=Number(moves[0]?.kind==='TabItem');
+    const staged=items.findIndex(i=>i.kind==='TreeItem'&&eq(i.name,'Staged Changes'));
+    const indexed=staged>=0&&items[staged+1]?.kind==='TreeItem'&&/, Index (Added|Modified|Deleted|Renamed|Copied)$/i.test(items[staged+1].name);
+    if(!field||(!indexed&&!items.some(i=>/^staged changes\s*[\[(]?[1-9]\d*[\])]?\s*$/i.test(i.name))))return null;
     const labels=String(text).split(/\r?\n/);
-    if(!n)return click(field);
-    if(n===1&&field.state==='focused'&&field.ref===moves[0].ref&&!has(task.message))return {do:'type',text:task.message};
-    if((n===1||n===2)&&labels.some((name,i)=>name===field.name&&labels[i+1]===task.message)&&field.ref===moves[0].ref)
+    if(n===offset)return click(field);
+    if(n===offset+1&&field.state==='focused'&&field.ref===moves[offset].ref&&!has(task.message))return {do:'type',text:task.message};
+    if((n===offset+1||n===offset+2)&&labels.some((name,i)=>(name===field.name||
+      field.name.length===80&&name.startsWith(field.name))&&labels[i+1]===task.message)&&field.ref===moves[offset].ref)
       return click(find('Commit'));
   }
   if(task.kind==='table'&&/^(chrome|msedge|firefox)$/.test(app)&&/opentable/i.test(title)){
@@ -77,14 +83,27 @@ function nextAction(task,frame,text,moves){
     }
   }
   if(task.kind==='play'&&/^(chrome|msedge|firefox)$/.test(app)&&/youtube/i.test(title)){
-    const terms=task.query.toLowerCase().split(/\s+/).filter(t=>t!=='music');
+    const terms=task.query.toLowerCase().split(/\s+/).filter((t,i,a)=>t!=='music'||a[i-1]==='no');
     if(!terms.length)terms.push('music');
     const match=s=>terms.every(t=>s.toLowerCase().split(/\W+/).includes(t));
-    if(match(title)&&items.some(i=>i.kind==='Button'&&/^pause(?: \(k\))?$/i.test(i.name))&&!items.some(i=>/^skip ad/i.test(i.name)))return {proof:title};
+    const ad=items.some(i=>/^(?:skip ad|my ad center|visit advertiser)/i.test(i.name));
+    const atStart=items.some(i=>/^(?:0 hours? )?0 minutes? 0 seconds? of /i.test(i.name));
+    if(match(title)&&items.some(i=>i.kind==='Button'&&/^pause(?: \(k\))?$/i.test(i.name))&&!ad&&!atStart)return {proof:title};
+    if(match(title)&&!items.some(i=>/^skip ad/i.test(i.name))&&!moves.some(m=>eq(m.name,'Play (k)'))){
+      const play=unique(items,i=>i.kind==='Button'&&eq(i.name,'Play (k)'));
+      if(play)return click(play);
+    }
+    if(moves.some(m=>eq(m.name,'Play (k)')))return null;
     const field=unique(items,i=>/^(Edit|ComboBox)$/.test(i.kind)&&/^search(?: youtube)?$/i.test(i.name));
     const result=i=>/^(Hyperlink|Link|Button)$/.test(i.kind)&&match(i.name)&&
       !/\b(ad|sponsored|promoted|playlist|subscribe|remove|delete|share|download|queue|save)\b/i.test(i.name)&&
       (i.kind!=='Button'||/\b\d+\s*(?:hours?|minutes?|mins?)\b|\d+:\d\d/i.test(i.name));
+    // Reuse a matching search page without overwriting the user's query.
+    if(!n&&eq(title.split(' - YouTube')[0],task.query)){
+      const video=items.find(i=>i.kind==='Hyperlink'&&result(i)&&/\b\d+\s*(?:hours?|minutes?|mins?)\b|\d+:\d\d/i.test(i.name));
+      if(video)return click(video);
+    }
+    if(moves[0]?.kind==='Hyperlink')return null;
     // Search can open a list of suggestions with no accessible text field.
     // Select only a unique matching video, then still require player evidence.
     if(n===1&&moves[0].kind==='Button'&&!field)return click(unique(items,result));
