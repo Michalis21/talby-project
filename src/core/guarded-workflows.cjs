@@ -16,6 +16,12 @@ const eq=(a,b)=>a?.trim().toLowerCase()===b.toLowerCase();
 // punctuation, so "Paid" never matches "Unpaid" or a different amount.
 const includesLabel=(text,label)=>(' '+String(text||'').replace(/\s+/g,' ').toLowerCase()+' ').includes(' '+label.toLowerCase()+' ');
 const unique=(items,p)=>{const matches=items.filter(p);return matches.length===1?matches[0]:null;};
+function playerClock(items){
+  for(const item of items){
+    const m=/^(?:(\d+) hours? )?(?:(\d+) minutes? )?(\d+) seconds? of (.+)$/i.exec(item.name);
+    if(m)return {elapsed:3600*Number(m[1]||0)+60*Number(m[2]||0)+Number(m[3]),duration:m[4]};
+  }
+}
 function nextAction(task,frame,text,moves){
   if(text==null)return null;
   const {items,window:w}=frame,app=w?.app?.replace(/\.exe$/i,'').toLowerCase(),title=w?.title||'';
@@ -88,12 +94,13 @@ function nextAction(task,frame,text,moves){
     const match=s=>terms.every(t=>s.toLowerCase().split(/\W+/).includes(t));
     const ad=items.some(i=>/^(?:skip ad|my ad center|visit advertiser)/i.test(i.name));
     const atStart=items.some(i=>/^(?:0 hours? )?0 minutes? 0 seconds? of /i.test(i.name));
-    if(match(title)&&items.some(i=>i.kind==='Button'&&/^pause(?: \(k\))?$/i.test(i.name))&&!ad&&!atStart)return {proof:title};
-    if(match(title)&&!items.some(i=>/^skip ad/i.test(i.name))&&!moves.some(m=>eq(m.name,'Play (k)'))){
-      const play=unique(items,i=>i.kind==='Button'&&eq(i.name,'Play (k)'));
+    const playButton=i=>i.kind==='Button'&&/^play (?:\(k\)|keyboard shortcut k)$/i.test(i.name);
+    if(match(title)&&items.some(i=>i.kind==='Button'&&/^pause(?: \(k\)| keyboard shortcut k)?$/i.test(i.name))&&!ad&&!atStart)return {proof:title};
+    if(match(title)&&!items.some(i=>/^skip ad/i.test(i.name))&&!moves.some(playButton)){
+      const play=unique(items,playButton);
       if(play)return click(play);
     }
-    if(moves.some(m=>eq(m.name,'Play (k)')))return null;
+    if(moves.some(playButton))return null;
     const field=unique(items,i=>/^(Edit|ComboBox)$/.test(i.kind)&&/^search(?: youtube)?$/i.test(i.name));
     const result=i=>/^(Hyperlink|Link|Button)$/.test(i.kind)&&match(i.name)&&
       !/\b(ad|sponsored|promoted|playlist|subscribe|remove|delete|share|download|queue|save)\b/i.test(i.name)&&
@@ -118,4 +125,4 @@ function nextAction(task,frame,text,moves){
   }
   return null;
 }
-module.exports={workflow,nextAction};
+module.exports={workflow,nextAction,playerClock};

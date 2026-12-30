@@ -11,7 +11,7 @@ const {shortcutLine,shortcutsFor,said:keyName}=require('./shortcuts.cjs'),{guide
 const {quoteUntrusted}=require('./untrusted.cjs');
 const {withProof}=require('./answer-proof.cjs');
 const {blocked,redact,fold}=require('./screen-memory.cjs');
-const {workflow,nextAction}=require('./guarded-workflows.cjs');
+const {workflow,nextAction,playerClock}=require('./guarded-workflows.cjs');
 const {windowLabels}=require('./window-labels.cjs');
 const {validateKeyStep}=require('./key-press.cjs');
 const {withWords}=require('./screen-words.cjs');
@@ -89,7 +89,7 @@ function describeScreen(screen){
   return `App: ${clip(screen.window.app,60)}\nWindow: ${clip(redact(screen.window.title||''),120)}\nControls:\n${lines.join('\n')||'(this app shares no control names)'}`;
 }
 const downloadSort=/^sort (?:my )?downloads by (size|date|name|type)\.?$/i;
-const bodyField=i=>/^(?:message body|email body|body)$/i.test(i?.name)&&/^(?:Edit|Document)$/i.test(i.kind);
+const bodyField=i=>/^(?:message body|email body|body|Σώμα μηνύματος)$/iu.test(i?.name)&&/^(?:Edit|Document)$/i.test(i.kind);
 const simpleMail=goal=>newDraft(goal)&&
   /\b(?:do not send|don['’]t send|leave (?:it )?unsent)\b/i.test(goal)&&
   !/@|\b(?:to|subject|attach|cc|bcc)\b/i.test(goal);
@@ -325,6 +325,18 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const read=task.kind==='filter'&&(n===0||n>=4)||task.kind==='commit'&&n>0||task.kind==='table'&&n===2;
     const labels=read?await windowLabels(screen.window,words):'';
     const next=nextAction(task,screen,labels,run.moves);
+    if(task.kind==='play'){
+      const clock=playerClock(screen.items);
+      if(clock)run.guard.hasClock=true;
+      if(!next?.proof)delete run.guard.sample;
+      else if(run.guard.hasClock){
+        if(!clock)return null;
+        const previous=run.guard.sample;
+        run.guard.sample={...clock,title:screen.window.title};
+        if(!previous||previous.title!==screen.window.title||previous.duration!==clock.duration||
+          clock.elapsed<=previous.elapsed)return null;
+      }
+    }
     if(task.kind==='filter'&&/^ok$/i.test(next?.want?.name))
       run.guard.priorAck=/\b(?:ok|apply|filter) (?:done|completed|applied)\b/i.test(labels);
     if(next?.acknowledged&&(run.before?.includes(' '+fold(next.proof)+' ')||
@@ -564,7 +576,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.guard={task,handle,pid,title:screen.window.title};
     for(let i=0;i<8;i++){
       let action;
-      for(const delay of [0,1,2,4,8]){
+      const delays=[0,1,2,4,8];
+      let lastClock='',progress=now();
+      for(const delay of delays){
         if(delay&&!settle)break;
         if(delay)await wait(settle*delay,signal);
         if(paused())return end('paused','You took over. I stopped before the next action.');
@@ -575,6 +589,12 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         run.guard.title=w.title;
         action=await guardedStep(task);
         if(action)break;
+        if(task.kind==='play'&&settle&&delay===delays.at(-1)&&now()-started<90000&&delays.length<50){
+          const clock=screen.items.find(i=>/\bseconds? of \d+/i.test(i.name))?.name;
+          if(clock&&clock!==lastClock){lastClock=clock;progress=now();}
+          if(clock&&now()-progress<6000&&screen.items.some(i=>/^pause\b/i.test(i.name)))
+            delays.push(Math.max(1,Math.ceil(2000/settle)));
+        }
       }
       if(action?.proof)return end('done',action.acknowledged?
         'Excel acknowledged the filter. I couldn’t check each visible row.':'',{expect:action.proof});
@@ -583,6 +603,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       const out=await drain();if(out)return out;
       if(run.moves.length!==i+1)break;
     }
+    if(task.kind==='play'&&/before you continue to youtube/i.test(String(await windowLabels(screen.window,words))))
+      return end('stuck','YouTube needs your cookie choice before playback. Choose your preference and ask again.');
     const reason={table:'Check the restaurant, date, time and party size. I did not confirm a reservation.',
       commit:'Open Source Control in VS Code with the intended changes staged and an empty message field. I did not commit.',
       play:'I couldn’t verify playback in the YouTube player.',
@@ -593,14 +615,18 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   // Route it through the same focus and permission checks as model steps.
   if(capable&&!resume&&!known&&!show&&!maybe&&newDraft(goal)&&!/@|\b(?:to|subject|attach|cc|bcc)\b/i.test(goal)&&
       /^(?:chrome|msedge|firefox|outlook|olk)(?:\.exe)?$/i.test(screen.window?.app||'')&&
-      /\binbox\b.*\b(?:gmail|outlook)\b/i.test(screen.window?.title||'')){
-    const compose=screen.items.filter(i=>/^(?:compose|new email|new mail)$/i.test(i.name)&&i.kind==='Button');
-    if(compose.length===1){
-      const {ref,name,kind}=compose[0];
+      /(?:\binbox\b|εισερχόμενα|σύνθεση μηνύματος|compose (?:mail|message)).*\b(?:gmail|outlook)\b/iu.test(screen.window?.title||'')){
+    const compose=screen.items.filter(i=>/^(?:compose|new email|new mail|Σύνταξη)$/iu.test(i.name)&&i.kind==='Button');
+    const opened=/^(?:σύνθεση μηνύματος|compose (?:mail|message)).*gmail/iu.test(screen.window.title)&&
+      screen.items.some(i=>bodyField(i)&&i.state==='focused')&&/\b(?:current|open) draft\b/i.test(goal);
+    if(compose.length===1||opened){
       const {handle,pid}=screen.window;
-      run.queue=[{do:'click',want:{ref,name,kind}}];
-      const out=await drain();if(out)return out;
-      if(handle&&pid&&run.moves.length===1){
+      if(!opened){
+        const {ref,name,kind}=compose[0];
+        run.queue=[{do:'click',want:{ref,name,kind}}];
+        const out=await drain();if(out)return out;
+      }
+      if(handle&&pid&&(opened||run.moves.length===1)){
         let editor=await look();
         for(const delay of [1,2,4]){
           if(!settle||editor.window?.handle!==handle||editor.window?.pid!==pid||editor.items.some(bodyField))break;
@@ -639,6 +665,18 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         const saves=editor.items.filter(i=>i.kind==='Button'&&/^save draft$/i.test(i.name));
         if(saves.length===1)run.queue.push({do:'click',want:saves[0]});
         const saved=await drain();if(saved)return saved;
+        if(!saves.length&&run.typed&&/gmail/i.test(editor.window.title)){
+          for(const delay of [0,1,2,4,8]){
+            if(delay&&!settle)break;
+            if(delay)await wait(settle*delay,signal);
+            if(paused())break;
+            const check=await look(),w=check.window;
+            if(w?.pid!==pid||w.handle!==handle||refusal(w)||!check.items.some(i=>bodyField(i)&&i.ref===field.ref))break;
+            const labels=String(await windowLabels(w,words)).split(/\r?\n/);
+            if(labels.some(l=>l.trim()===line.text.trim())&&labels.some(l=>/^(?:draft saved|saved to drafts|το πρόχειρο αποθηκεύτηκε|αποθηκεύτηκε στα πρόχειρα)$/iu.test(l.trim())))
+              return end('done','Draft saved. Nothing was sent.',{expect:'Draft saved'});
+          }
+        }
         return end('unproven','I couldn’t verify the draft was saved. Nothing was sent.');
       }
     }
