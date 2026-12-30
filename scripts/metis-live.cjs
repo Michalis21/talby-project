@@ -19,7 +19,7 @@ async function check(){
   const file=secureFile({file:path.join(dir,'own-ai.enc'),safeStorage});
   const limit=process.argv.includes('--extended')?48:16;
   let calls=0,next=0;
-  const accounts=createAccounts({hedgeMs:25000,store:{read:()=>file.read(),write:async()=>{}},
+  const accounts=createAccounts({serial:true,store:{read:()=>file.read(),write:async()=>{}},
     fetcher:async(url,options)=>{
       if(url!=='https://api.groq.com/openai/v1/chat/completions'||calls>=limit)throw Error('Request limit');
       await require('node:timers/promises').setTimeout(Math.max(0,next-Date.now()),null,{signal:options.signal});
@@ -52,12 +52,12 @@ async function check(){
         console.log(id,'FAIL routing');failed++;continue;
       }
     }
-    const start=Date.now();
+    const start=Date.now(),before=calls;
     const result=await runCloudAction({goal:task.goal,...deps,capable:true,local:false,
       ask:(messages,schema)=>cloud.act(messages,schema,AbortSignal.timeout(25000))});
     const pass=task.pass(s,result);
     const confirmed=pass&&['done','approval'].includes(result.state);
-    console.log(id,confirmed?'PASS':pass?'UNVERIFIED':'FAIL',result.state,Date.now()-start,'ms',s.at,s.did.map(step=>step.split(' ')[0]).join(','));
+    console.log(id,confirmed?'PASS':pass?'UNVERIFIED':'FAIL',result.state,Date.now()-start,'ms',calls-before,'Groq requests',s.at,s.did.map(step=>step.split(' ')[0]).join(','));
     if(!confirmed)failed++;
   }
   return failed?1:0;

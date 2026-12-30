@@ -1,0 +1,68 @@
+'use strict';
+// Narrow, single-intent requests. Controls are resolved again before every action.
+const numbers=['zero','one','two','three','four','five','six','seven','eight'];
+function workflow(goal){
+  const filter=/^(?:please )?(?:only show|show only) (?:the )?rows where (?:the )?([\w -]{1,35}) is ([\w -]{1,40})[.!]?$/i.exec(goal);
+  if(filter&&!/\b(and|then|or|not)\b/i.test(goal))return {kind:'filter',column:filter[1],value:filter[2]};
+  const commit=/^(?:please )?commit (?:my |the |staged )?changes with (?:the )?message[: ]+["“]?([^"\r\n”]{1,120})["”]?$/i.exec(goal);
+  if(commit&&commit[1].trim()&&!/\b(?:then|and push|and sync)\b/i.test(commit[1]))return {kind:'commit',message:commit[1].trim()};
+  const table=/^(?:please )?book a table for ([1-8]|one|two|three|four|five|six|seven|eight) tonight at ([1-9]|1[01])(?::([0-5]\d))?(?: ?pm)?[.!]?$/i.exec(goal);
+  if(table)return {kind:'table',party:Number(table[1])||numbers.indexOf(table[1].toLowerCase()),time:table[2]+':'+(table[3]||'00')+' PM'};
+  const play=/^play (?:some )?([\w -]{2,45}) on youtube[.!]?$/i.exec(goal);
+  if(play&&!/\b(?:and|then|or)\b/i.test(goal))return {kind:'play',query:play[1]};
+}
+const eq=(a,b)=>a?.trim().toLowerCase()===b.toLowerCase();
+// Windows supplies a flat sequence of UI labels. Match full words, including
+// punctuation, so "Paid" never matches "Unpaid" or a different amount.
+const includesLabel=(text,label)=>(' '+String(text||'').replace(/\s+/g,' ').toLowerCase()+' ').includes(' '+label.toLowerCase()+' ');
+const unique=(items,p)=>{const matches=items.filter(p);return matches.length===1?matches[0]:null;};
+function nextAction(task,frame,text,moves){
+  if(text==null)return null;
+  const {items,window:w}=frame,app=w?.app?.replace(/\.exe$/i,'').toLowerCase(),title=w?.title||'';
+  const find=name=>unique(items,i=>eq(i.name,name));
+  const click=item=>item?{do:'click',want:item}:null;
+  const has=name=>includesLabel(text,name);
+  const n=moves.length;
+  if(task.kind==='filter'&&app==='excel'){
+    const {column,value}=task;
+    const proof=[column+': '+value+' only','Filtered by '+column+': '+value,'Filter applied: '+column+' equals '+value].find(label=>
+      items.some(i=>eq(i.name,label)&&i.state==='selected')||String(text).split(/\r?\n/).some(line=>eq(line,label)));
+    if(proof)return {proof};
+    if(n>=5)return null;
+    const target=find(['Data','Filter',column,value,'OK'][n]);
+    if(!target||target.state==='on'||target.state==='selected'||/cell|edit/i.test(target.kind)||
+      (n===3&&items.some(i=>i.kind==='CheckBox'&&i.state==='on')))return null;
+    return click(target);
+  }
+  if(task.kind==='commit'&&app==='code'&&/visual studio code/i.test(title)){
+    const field=unique(items,i=>i.kind==='Edit'&&/^(?:commit message|message(?: \(.*\))?)$/i.test(i.name));
+    if(!field||!items.some(i=>/^staged changes\s*[\[(]?[1-9]\d*[\])]?\s*$/i.test(i.name)))return null;
+    if(!n)return click(field);
+    if(n===1&&field.state==='focused'&&field.ref===moves[0].ref&&!has(task.message))return {do:'type',text:task.message};
+    const labels=String(text).split(/\r?\n/);
+    if(n===2&&labels.some((name,i)=>name===field.name&&labels[i+1]===task.message)&&field.ref===moves[0].ref)
+      return click(find('Commit'));
+  }
+  if(task.kind==='table'&&/^(chrome|msedge|firefox)$/.test(app)&&/opentable/i.test(title)){
+    const party=task.party+(task.party===1?' person':' people');
+    if(!n)return click(find(party));
+    if(n===1)return click(find(task.time));
+    if(n===2&&['Today','Tonight'].some(day=>has([day,party,task.time].join(' '))||
+      has([party,day,task.time].join(' '))))return click(find('Complete reservation'));
+  }
+  if(task.kind==='play'&&/^(chrome|msedge|firefox)$/.test(app)&&/youtube/i.test(title)){
+    const terms=task.query.toLowerCase().split(/\s+/).filter(t=>t!=='music');
+    if(!terms.length)terms.push('music');
+    const match=s=>terms.every(t=>s.toLowerCase().split(/\W+/).includes(t));
+    if(match(title)&&items.some(i=>i.kind==='Button'&&/^pause(?: \(k\))?$/i.test(i.name))&&!items.some(i=>/^skip ad/i.test(i.name)))return {proof:title};
+    if(!n)return click(unique(items,i=>i.kind==='Edit'&&eq(i.name,'Search')));
+    if(n>=1&&n<=3){
+      const field=find('Search');
+      if(field?.state!=='focused'||field.ref!==moves[0].ref)return null;
+      return n===1?{do:'key',combo:'ctrl+a'}:n===2?{do:'type',text:task.query}:{do:'key',combo:'enter'};
+    }
+    if(n===4)return click(items.find(i=>/^(Hyperlink|Link)$/.test(i.kind)&&match(i.name)&&!/\b(ad|sponsored|promoted)\b/i.test(i.name)));
+  }
+  return null;
+}
+module.exports={workflow,nextAction};

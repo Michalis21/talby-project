@@ -5,7 +5,7 @@ const PROVIDERS=Object.freeze({
   groq:{name:'Groq',base:'https://api.groq.com/openai/v1',page:'https://console.groq.com/keys',key:/^gsk_[A-Za-z0-9]{40,80}$/,pickup:true,models:['openai/gpt-oss-120b','qwen/qwen3.8-27b','openai/gpt-oss-20b'],eyes:['qwen/qwen3.8-27b']},
 });
 const fail=(message,code)=>Object.assign(new Error(message),{code});
-function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs=1200}){
+function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs=1200,serial=false}){
   let keys={},turn=0;const resting=new Map(),pace=new Map();
   const save=async()=>{await store.write(Object.keys(keys).length?JSON.stringify(keys):'');changed();};
   const snapshot=()=>Object.entries(PROVIDERS).map(([id,p])=>({id,name:p.name,connected:Boolean(keys[id]),note:p.note||''}));
@@ -62,7 +62,7 @@ function createAccounts({store,fetcher=fetch,now=Date.now,changed=()=>{},hedgeMs
           if(next>=queue.length){if(!live)end(resolve,spare);return;}
           const x=queue[next++];live++;
           one(x).then(v=>{live--;if(v&&good(v))end(resolve,v);else{spare||=v;start();}},e=>end(reject,e));
-          if(next<queue.length)timer=setTimeout(start,deep?hedgeMs*5:best<Infinity?Math.min(hedgeMs,Math.max(500,Math.round(best*1.6))):hedgeMs);
+          if(!serial&&next<queue.length)timer=setTimeout(start,deep?hedgeMs*5:best<Infinity?Math.min(hedgeMs,Math.max(500,Math.round(best*1.6))):hedgeMs);
         };
         start();
       });

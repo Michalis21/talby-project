@@ -11,6 +11,8 @@ const {shortcutLine,shortcutsFor,said:keyName}=require('./shortcuts.cjs'),{guide
 const {quoteUntrusted}=require('./untrusted.cjs');
 const {withProof}=require('./answer-proof.cjs');
 const {blocked,redact,fold}=require('./screen-memory.cjs');
+const {workflow,nextAction}=require('./guarded-workflows.cjs');
+const {windowLabels}=require('./window-labels.cjs');
 const {validateKeyStep}=require('./key-press.cjs');
 const {withWords}=require('./screen-words.cjs');
 const appMap=require('./app-map.cjs');
@@ -318,6 +320,20 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const played=()=>end('paused',`I made ${count(run)==='1 step'?'1 move':`${count(run,true)} moves`} so far. Say “continue” and I’ll keep playing.`);
   const learnOpened=items=>{const p=run.pending;if(!p)return;const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!p.had.has(fold(i.name)));
     if(fresh.length){(run.inside||(run.inside=[])).push({from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
+  const guardedStep=async task=>{
+    const n=run.moves.length;
+    const read=task.kind==='filter'&&(n===0||n===5)||task.kind==='commit'&&n>0||task.kind==='table'&&n===2;
+    const labels=read?await windowLabels(screen.window,words):'';
+    const next=nextAction(task,screen,labels,run.moves);
+    if(next?.want&&((task.kind==='commit'&&n===2)||(task.kind==='table'&&n===2))){
+      // Recheck the visible review controls before using a pending approval.
+      const review=screen.items.map(i=>[i.ref,i.name,i.state||'']);
+      const snapshot=require('node:crypto').createHash('sha256').update(JSON.stringify(review)).digest('hex');
+      if(!run.guard.review)run.guard.review=snapshot;
+      else if(snapshot!==run.guard.review)return null;
+    }
+    return next;
+  };
   const perform=async step=>{
     if(step.do==='type'&&filterView(goal)&&/^\s*[=+@]/.test(step.text))
       return {stop:end('stuck','I stopped before entering a formula. Use the column filter to change which rows are visible.')};
@@ -353,6 +369,14 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       // Something opened partway through a plan: the model hasn't seen it, so its next click is a guess. Look and ask again.
       if(run.planned&&run.acted&&unseen(screen.items,run.planned)>=2)return {lost:true};}
     // Sorting the view must never become file management, even after a focus change.
+    if(run.guard){
+      const {task,handle,pid,title}=run.guard;
+      const w=screen.window;
+      const expected=w.handle===handle&&w.pid===pid&&w.title===title&&await guardedStep(task);
+      if(!expected||expected.do!==step.do||expected.want?.ref!==item?.ref||
+        expected.text!==step.text||expected.combo!==step.combo)
+        return {stop:end('stuck','The target changed. I stopped before the next action.')};
+    }
     const sort=downloadSort.exec(goal);
     if(sort){
       const win=screen.window,field=sort[1].toLowerCase();
@@ -405,7 +429,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     }
     if(draftOnly(goal)&&(/^(?:send|submit|publish|post)\b/i.test(item?.name||'')||/^(?:ctrl\+enter|alt\+s)$/.test(step.combo||'')))
       return {stop:end('stuck','I stopped before sending. You asked for a draft only.')};
-    const why=needsYes(step,item,{window:screen.window,typed:run.typed,tabbed:run.tabbed,items:screen.items});
+    let why=needsYes(step,item,{window:screen.window,typed:run.typed,tabbed:run.tabbed,items:screen.items});
+    if(run.guard?.task.kind==='commit'&&/^commit$/i.test(item?.name))
+      why='Commit staged changes: '+run.guard.task.message;
+    if(run.guard?.task.kind==='table'&&/^complete reservation$/i.test(item?.name))
+      why='Reserve for '+run.guard.task.party+' tonight at '+run.guard.task.time+' — '+run.guard.title;
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
     say(onControl(step)?`${step.do==='double'?'Double-clicking':step.do==='right'?'Right-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
     // A switch that was flipped is the one press that pressing again takes back (CAT-A588).
@@ -423,6 +451,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do==='type')run.typed=true;else if(why)run.typed=false;
     run.tabbed=step.do==='key'?/(?:^|\+)tab$/.test(step.combo)||(run.tabbed&&/^(?:up|down|left|right)$/.test(step.combo)):false;
     run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
+    if(run.guard&&item)run.moves.at(-1).ref=item.ref;
     run.pending=step.do==='click'&&appMap.opens(item)?{from:{name:item.name,kind:item.kind},had:new Set(namesOf(screen.items))}:null;
     run.acted=true;if(step.do==='open')await settled(print(screen),settle*8);else await wait(step.do==='type'?settle/3:settle,signal);
     // Read the new state independently of the model's completion claim.
@@ -433,7 +462,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         const after=await look();
         if(after.window?.handle!==screen.window.handle||after.window?.pid!==screen.window.pid||refusal(after.window))
           return {stop:end('unproven','The active window changed before I could check the result.')};
-        const evidence=await words(after.window);
+        const evidence=await windowLabels(after.window,words);
+        if(evidence==null)return {stop:end('unproven','The active window changed during verification.')};
         const proof=receipt(after.items,evidence,run.before);
         if(proof)return {stop:end('done','',{expect:proof})};
       }
@@ -497,6 +527,42 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   };
   if(run.app===null){run.app=clip(screen.window?.app,60);const no=refusal(screen.window);if(no)return end('refused',no);
     if(known?.moves.some(m=>m.kind==='Words')){run.sight=true;screen=await lookWithWords();}run.before=await visible();}
+  const task=workflow(goal);
+  if(run.guard){
+    if(!approved||!run.queue?.length)return end('stuck','I stopped before confirming. Please check the current screen.');
+    const out=await drain();if(out)return out;
+    return end('unproven','Please check the result in the app. I cannot verify completion yet.');
+  }
+  if(task&&!resume&&!game&&!show&&capable&&!maybe&&
+      !(task.kind==='play'&&!/youtube/i.test(screen.window?.title||''))){
+    const {handle,pid}=screen.window||{};
+    if(!handle||!pid)return end('stuck','I could not identify the active window.');
+    run.guard={task,handle,pid,title:screen.window.title};
+    for(let i=0;i<6;i++){
+      let action;
+      for(const delay of [0,1,2,4,8]){
+        if(delay&&!settle)break;
+        if(delay)await wait(settle*delay,signal);
+        screen=await look();
+        const w=screen.window;
+        if(w?.handle!==handle||w.pid!==pid||refusal(w))return end('stuck','The window changed. I stopped.');
+        if(task.kind!=='play'&&w.title!==run.guard.title)return end('stuck','The active document changed. I stopped.');
+        run.guard.title=w.title;
+        action=await guardedStep(task);
+        if(action)break;
+      }
+      if(action?.proof)return end('done','',{expect:action.proof});
+      if(!action)break;
+      run.queue=[action];
+      const out=await drain();if(out)return out;
+      if(run.moves.length!==i+1)break;
+    }
+    const reason={table:'Check the restaurant, date, time and party size. I did not confirm a reservation.',
+      commit:'Open Source Control in VS Code with the intended changes staged and an empty message field. I did not commit.',
+      play:'I couldn’t verify playback in the YouTube player.',
+      filter:'I couldn’t verify the selected filter in Excel.'};
+    return end(run.moves.length?'unproven':'stuck',reason[task.kind]);
+  }
   // Only begin a new draft when the mail app offers a single Compose action.
   // Route it through the same focus and permission checks as model steps.
   if(capable&&!resume&&!known&&!show&&!maybe&&newDraft(goal)&&!/@|\b(?:to|subject|attach|cc|bcc)\b/i.test(goal)&&
@@ -763,6 +829,7 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
     // Keep ordinary writing requests in chat. Explicit unsent mail can use Metis.
     if(smart&&intent.type==='ai'&&request.length<=200&&simpleMail(request))
       return request;
+    if(smart&&intent.type==='ai'&&['filter','commit'].includes(workflow(request)?.kind))return request;
     // Keep counted zoom local. A page reference alone shouldn't trigger a screen read.
     if(intent.type==='keys'&&/^zoom (?:in|out) on (?:this|the) page /i.test(request))return null;
     if(smart&&['website','search'].includes(intent.type)&&
