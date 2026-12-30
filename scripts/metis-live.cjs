@@ -39,13 +39,17 @@ async function check(){
     }});
   await cloud.initialize();
   if(!cloud.usable()){console.log('Account:',cloud.state());return 2;}
+  if(process.argv.includes('--paired'))return require('./paired-desktop.cjs').trial(
+    (messages,schema)=>cloud.act(messages,schema,AbortSignal.timeout(25000)));
   if(process.argv.includes('--interactive')){
     app.on('window-all-closed',()=>{});
     return require('./metis-interactive.cjs').checkInteractive(
       (messages,schema)=>cloud.act(messages,schema,AbortSignal.timeout(25000)));
   }
   let failed=0;
-  const tasks=process.argv.includes('--draft-only')?Array(3).fill('draft-editor'):
+  const tasks=process.argv.includes('--stress')?
+    ['sk-sheet-bold','sk-img-export','sk-win-default','sk-win-wifi','sk-sheet-filter']:
+    process.argv.includes('--draft-only')?Array(3).fill('draft-editor'):
     ['draft-editor','word-wrap','sort-size','sk-cal-cancel','new-folder','sk-media-play','sk-sheet-filter','sk-code-commit','sk-book-table','sk-mail-draft'];
   for(const id of tasks){
     if(calls>=limit||!cloud.usable()){console.log('Stopped at request or account limit');return 2;}

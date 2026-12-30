@@ -98,6 +98,12 @@ const draftOnly=goal=>/\b(?:do not send|don['’]t send|leave (?:it )?unsent)\b/
 const newDraft=goal=>/^(?:please )?(?:write|create|compose|prepare) (?:me )?(?:a |an )?(?:new )?(?:email )?draft\b/i.test(goal)&&draftOnly(goal);
 const filterView=goal=>/\b(?:(?:filter|sort) (?:(?:the|these|this|my) )?(?:rows|table|sheet|data|column|range)|(?:show|display|hide) (?:only )?(?:the )?rows)\b/i.test(goal)&&!/\bformula\b/i.test(goal);
 function taskHint(goal,window){
+  if(/\bbold\b/i.test(goal)&&/\bfreeze\b/i.test(goal))
+    return 'Two separate outcomes are required. Select the header row, check Bold, then use View and Freeze Panes to freeze the top row. Use visible controls instead of guessing shortcuts. Verify both.';
+  if(/\bdefault browser\b/i.test(goal))
+    return 'Use the Default apps settings and choose the requested browser. Opening its settings is not enough. Check the Set default action and verify the resulting association.';
+  if(/\bconnect\b.*\bnetwork\b/i.test(goal))
+    return 'Choose only the requested network under Wi-Fi. Connect once. Check for Connected on that network. Never enter or request credentials.';
   if(draftOnly(goal))return 'Open Compose if needed. Click Message body, type the requested message, then click Save draft. An unsent draft needs no recipient unless specified. Never send. Check for saved status.';
   if(/\bsort\b/i.test(goal))return 'Change the visible ordering using the Sort controls. Choose the requested direction, not a formula or search. Verify the selected ordering.';
   if(/\bcommit\b.*\bmessage\b/i.test(goal))return 'Enter the requested commit message in the message field before committing. Do not push or sync.';
@@ -151,6 +157,7 @@ const onControl=step=>step.do==='click'||step.do==='double'||step.do==='right'||
 // “Undo that” right after a task (CAT-A588): typing and drags get one Ctrl+Z each, a flipped switch is pressed again,
 // and everything else is named as not taken back. Nothing is pressed in another app.
 async function undo(run,{window,press,ctrlZ}){
+  if(run.multipleWindows)return 'This task crossed windows. Undo each change in its original app.';
   if(!window||clip(window.app,60)!==run.app||refusal(window))return `Click back into ${run.app||'that app'} first, then say “undo that”. Nothing was pressed.`;
   if(run.risky)return 'That task included a step you approved because it can’t be taken back, so I haven’t pressed anything.';
   const done=[],left=[];let typing=false;
@@ -286,14 +293,29 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const most=game?GAME:capable?ROOMY:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
   let waited=0;const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
-  const lookWithWords=async()=>{const s=await look();if(!see||!s.window||refusal(s.window))return s;const seen=await see(s.window);return {window:s.window,items:withWords(s.items,seen.items),text:seen.text};};
+  const identity=w=>w&&JSON.stringify([w.app,w.handle,w.pid,w.started]);
+  // OCR is asynchronous. Discard its coordinates if the window or layout changed.
+  const lookWithWords=async()=>{
+    let s=await look();
+    if(!see||!maySee)return s;
+    for(let attempt=0;attempt<2;attempt++){
+      if(!s.window||refusal(s.window)||paused())return s;
+      signal?.throwIfAborted?.();
+      const seen=await see(s.window),fresh=await look();
+      if(identity(s.window)!==identity(fresh.window)||refusal(fresh.window))return fresh;
+      if(print(s)===print(fresh)&&JSON.stringify(s.window.bounds)===JSON.stringify(fresh.window.bounds))
+        return {window:fresh.window,items:withWords(fresh.items,seen.items),text:seen.text};
+      s=fresh;
+    }
+    return s;
+  };
   const visible=async()=>screen.window?` ${fold([screen.window.title,...screen.items.map(x=>x.name),await words(screen.window),screen.text||''].join(' '))} `:' ';
   if(!resume&&!show&&!game&&!/cookie/i.test(goal)&&screen.window&&!refusal(screen.window)){
     const no=banner(screen.items);
     if(no){try{await click(no,screen.window.handle,'click');run.cleared=true;await wait(settle*2,signal);screen=await look();}catch(error){if(signal?.aborted)throw error;}}
   }
   // Waits only as long as the screen is still changing (CAT-A595): it moves on once something new has appeared and held still.
-  const print=s=>`${s.window?.title||''}|${s.window?.app||''}|${s.items.map(i=>i.name).join('|')}`;
+  const print=s=>JSON.stringify([identity(s.window),s.window?.title,s.items.map(i=>[i.name,i.kind,i.state,i.ref])]);
   const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
   const place=!resume&&!show&&!local&&!known&&!maybe&&placeFor(goal,screen.window);
   if(place){say(`Going to ${place}…`);if(await open(place)!==false){await settled(print(screen),settle*8);screen=await look();}}
@@ -362,6 +384,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // Every step looks again: the control must still be there, in a window Talby may work in.
     if(step.do!=='open'&&step.do!=='search')screen=await (onControl(step)&&step.want.kind==='Words'?lookWithWords():look());
     const no=refusal(screen.window);if(no&&step.do!=='open'&&step.do!=='search')return {stop:end('refused',no)};
+    if(run.planWindow&&run.planWindow!==identity(screen.window)){
+      if(!run.acted||yes)return {stop:end('paused','The active window changed. I stopped before acting on the new window.')};
+      return {lost:true};
+    }
     if(!screen.window&&step.do!=='open'&&step.do!=='search')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
     // What the menu just opened is remembered for next time (CAT-A672).
     learnOpened(screen.items);
@@ -514,13 +540,14 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       const r=await perform(run.queue[0]);
       if(r.stop)return r.stop;
       if(r.ask)return end('approval',`Next is “${r.ask}”, which can’t be taken back, so I’ve paused. Say “Go ahead” and I’ll do it, or just carry on to leave it.`,{window:r.window});
-      if(r.lost){run.queue=null;run.finished=false;return null;}
+      if(r.lost){run.queue=null;run.finished=false;run.recheck=true;return null;}
       run.queue.shift();
     }
     run.queue=null;return null;
   };
   const proven=async()=>{
     if(!run.expect||newDraft(goal)&&!run.typed)return false;
+    const header=/\b(?:header|top|first) row\b/i.test(goal)&&/\bbold\b/i.test(goal)&&/\bfreeze\b/i.test(goal);
     // Words that were there before the work started prove nothing.
     const want=fold(run.expect);if(!want||run.before?.includes(` ${want} `))return false;
     // A generic state word can belong to any control in a newly opened panel.
@@ -528,6 +555,15 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // A slow PC can take seconds to show the result, so the reads spread out to about five; a quick one returns at the first.
     for(const pause of [2,3,5,8,11,0]){screen=await (run.sight?lookWithWords():look());
       const read=await visible();
+      if(header){
+        const bold=screen.items.some(i=>/^bold\b/i.test(i.name)&&['on','selected'].includes(i.state))||
+          /\b(?:header|first|top) row (?:is )?bold\b/.test(read);
+        const frozen=/\b(?:header|first|top) row (?:is )?frozen\b/.test(read)||
+          screen.items.some(i=>/^freeze top row$/i.test(i.name)&&['on','selected'].includes(i.state));
+        if(bold&&frozen)return true;
+        if(pause)await wait(settle*pause,signal);
+        continue;
+      }
       // A menu that just opened offers the words; offering them is not having done it (CAT-A576).
       const opened=run.seen?namesOf(screen.items).filter(n=>!run.seen.includes(n)):[];
       if(opened.length>=2&&opened.some(n=>fold(n)===want))return false;
@@ -696,6 +732,12 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(now()-started-waited>most.totalMs)return game?played():end('stuck','This is taking too long, so I stopped.');
     signal?.throwIfAborted?.();screen=await (run.sight&&maySee?lookWithWords():look());
     const no=refusal(screen.window);if(no)return end('refused',no);
+    const current=identity(screen.window);
+    const switched=run.planWindow&&current!==run.planWindow;
+    if(switched){
+      run.dead=[];run.last='';run.seen=[];run.names=null;run.pending=null;
+      run.typed=false;run.tabbed=false;run.multipleWindows=true;run.planned=null;
+    }
     const items=fit(screen.items,LIMITS.controls);
     // Too few names to work with: the words in the window are needed, and they may only be sent after their own yes.
     const blind=async()=>{
@@ -712,6 +754,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       note=fresh.length?`(Those steps brought up: ${fresh.map(n=>`“${n.slice(0,30)}”`).join(', ')}. If opening this was the whole request, say finished with no steps.)`:'(Those steps brought up nothing new. If the job is done, say finished; a reload or a save often shows nothing. If not, try a different control, not the same one.)';
       if(!fresh.length)for(const m of run.moves.slice(run.movesAt||0))if(m.do==='click'&&m.name&&!(run.dead||(run.dead=[])).includes(m.name))run.dead.push(m.name);}
     if(run.dead?.length&&!game)note=`${note?note+' ':''}(Pressed already with nothing to show for it: ${run.dead.slice(-4).map(n=>`“${n.slice(0,30)}”`).join(', ')}.)`;
+    if(switched||run.recheck){
+      note=(switched?'The active window changed.':'The next target changed before use.')+' Continue from the current controls. Do not repeat completed actions. '+(note||'');
+      run.recheck=false;
+    }
     run.names=names;run.movesAt=run.moves.length;
     say(run.done.length?'Working out the next step…':'Working out the steps…');
     run.requests++;let raw;
@@ -769,6 +815,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!reply.steps.length&&!reply.finished)return end('stuck',reply.say||'I couldn’t find a way to do that in this window.');
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
     const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last){if(rescue()||await takeTurns()||another())continue;return end('stuck','I tried that and nothing changed, so I stopped.');}run.last=mark;
+    run.planWindow=capable&&!game?current:null;
     run.planned=game?null:namesOf(items);run.acted=false;run.seen=[...new Set([...(run.seen||[]),...namesOf(items)])];
     const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?(s.n?{do:s.do,want:wanted(s.n)}:{do:s.do,want:{ref:null,name:s.name,kind:null},ahead:true}):s);
     run.finished=reply.finished;run.expect=reply.finished?reply.expect:'';
