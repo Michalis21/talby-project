@@ -322,9 +322,13 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(fresh.length){(run.inside||(run.inside=[])).push({from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
   const guardedStep=async task=>{
     const n=run.moves.length;
-    const read=task.kind==='filter'&&(n===0||/^ok$/i.test(run.moves.at(-1)?.name))||task.kind==='commit'&&n>0||task.kind==='table'&&n===2;
+    const read=task.kind==='filter'&&(n===0||n>=4)||task.kind==='commit'&&n>0||task.kind==='table'&&n===2;
     const labels=read?await windowLabels(screen.window,words):'';
     const next=nextAction(task,screen,labels,run.moves);
+    if(task.kind==='filter'&&/^ok$/i.test(next?.want?.name))
+      run.guard.priorAck=/\b(?:ok|apply|filter) (?:done|completed|applied)\b/i.test(labels);
+    if(next?.acknowledged&&(run.before?.includes(' '+fold(next.proof)+' ')||
+      run.guard.priorAck!==false))return null;
     if(next?.want&&((task.kind==='commit'&&n>0)||(task.kind==='table'&&n===2))){
       // Recheck the visible review controls before using a pending approval.
       const review=screen.items.map(i=>[i.ref,i.name,i.state||'']);
@@ -373,6 +377,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       const {task,handle,pid,title}=run.guard;
       const w=screen.window;
       const expected=w.handle===handle&&w.pid===pid&&w.title===title&&await guardedStep(task);
+      if(expected?.needsSummary&&yes)
+        return {stop:end('unproven','I still can’t read the reservation details, so I left the final button untouched.')};
       if(!expected||expected.do!==step.do||expected.want?.ref!==item?.ref||
         expected.text!==step.text||expected.combo!==step.combo)
         return {stop:end('stuck','The target changed. I stopped before the next action.')};
@@ -434,6 +440,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       why='Commit staged changes: '+run.guard.task.message;
     if(run.guard?.task.kind==='table'&&/^complete reservation$/i.test(item?.name))
       why='Reserve for '+run.guard.task.party+' tonight at '+run.guard.task.time+' — '+run.guard.title;
+    if(why&&step.needsSummary&&!yes){
+      run.waiting=why;run.risky=true;
+      return {stop:end('approval','Please review “'+why+'”. I can’t read the summary. Show the details and say “Go ahead” to approve. I’ll recheck them before booking.',{window:screen.window})};
+    }
     if(why&&yes!==why){run.waiting=why;run.risky=true;return {ask:why,window:screen.window};}
     say(onControl(step)?`${step.do==='double'?'Double-clicking':step.do==='right'?'Right-clicking':'Clicking'} “${item.name.slice(0,40)}”…`:step.do==='open'?`Opening ${step.name}…`:step.do==='type'?'Typing…':'Working…');
     // A switch that was flipped is the one press that pressing again takes back (CAT-A588).
@@ -551,7 +561,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         action=await guardedStep(task);
         if(action)break;
       }
-      if(action?.proof)return end('done','',{expect:action.proof});
+      if(action?.proof)return end('done',action.acknowledged?
+        'Excel acknowledged the filter. I couldn’t check each visible row.':'',{expect:action.proof});
       if(!action)break;
       run.queue=[action];
       const out=await drain();if(out)return out;
@@ -581,12 +592,14 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
           await wait(settle*delay,signal);editor=await look();
         }
         const fields=editor.items.filter(bodyField);
-        if(editor.window?.handle!==handle||editor.window?.pid!==pid||fields.length!==1)
-          return end('stuck','I couldn’t identify a single message body after Compose. Nothing was sent.');
+        if(editor.window?.handle!==handle||editor.window?.pid!==pid||refusal(editor.window))
+          return end('stuck','The mail window changed. Nothing was sent.');
         const field=fields[0];
-        run.compose={handle,pid,ref:field.ref};
-        run.queue=[{do:'click',want:field}];
-        const focus=await drain();if(focus)return focus;
+        if(fields.length===1){
+          run.compose={handle,pid,ref:field.ref};
+          run.queue=[{do:'click',want:field}];
+          const focus=await drain();if(focus)return focus;
+        }
         // The model supplies prose only. Keep control selection and saving local.
         if(paused())return end('paused','You took over, so I stopped before writing.');
         const messages=[
@@ -606,6 +619,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
           return end('stuck',error.message,{reason:error.code,ask:goal});
         }
         if(!line)return end('stuck','I couldn’t prepare the draft safely. Nothing was sent.');
+        if(fields.length!==1)return end('unproven','I couldn’t identify the message body. Nothing was saved or sent. Here’s the draft:\n\n'+line.text);
         run.queue=[line];
         const saves=editor.items.filter(i=>i.kind==='Button'&&/^save draft$/i.test(i.name));
         if(saves.length===1)run.queue.push({do:'click',want:saves[0]});

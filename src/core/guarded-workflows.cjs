@@ -28,7 +28,18 @@ function nextAction(task,frame,text,moves){
     const proof=[column+': '+value+' only','Filtered by '+column+': '+value,'Filter applied: '+column+' equals '+value].find(label=>
       items.some(i=>eq(i.name,label)&&i.state==='selected')||String(text).split(/\r?\n/).some(line=>eq(line,label)));
     if(proof)return {proof};
-    if(n>=4&&eq(moves.at(-1).name,'OK'))return null;
+    if(n>=4&&eq(moves.at(-1).name,'OK')){
+      // Some dialogs acknowledge the operation instead of repeating its values.
+      // Require the complete selection chain and a newly dismissed dialog.
+      const path=moves.filter(m=>m.kind!=='CheckBox'||!/^\(?select all\)?$/i.test(m.name));
+      const applied=path.length===5&&['Data','Filter',column,value,'OK'].every((name,i)=>
+        path[i].do==='click'&&eq(path[i].name,name));
+      const closed=!items.some(i=>eq(i.name,'OK')||eq(i.name,value)||i.kind==='CheckBox');
+      const ack=String(text).trim();
+      if(applied&&closed&&/^(?:ok|apply|filter) (?:done|completed|applied)[.!]?$/i.test(ack))
+        return {proof:ack,acknowledged:true};
+      return null;
+    }
     const all=unique(items,i=>i.kind==='CheckBox'&&/^\(?select all\)?$/i.test(i.name));
     const options=items.filter(i=>i.kind==='CheckBox'&&i!==all);
     if(n===3&&all?.state==='on'&&options.some(i=>eq(i.name,value))&&options.every(i=>i.state==='on'))return click(all);
@@ -53,8 +64,17 @@ function nextAction(task,frame,text,moves){
     const party=task.party+(task.party===1?' person':' people');
     if(!n)return click(find(party));
     if(n===1)return click(find(task.time));
-    if(n===2&&['Today','Tonight'].some(day=>has([day,party,task.time].join(' '))||
-      has([party,day,task.time].join(' '))||has([day,task.time,party].join(' '))))return click(find('Complete reservation'));
+    if(n===2){
+      const final=find('Complete reservation');
+      if(!final)return null;
+      if(['Today','Tonight'].some(day=>has([day,party,task.time].join(' '))||
+        has([party,day,task.time].join(' '))||has([day,task.time,party].join(' '))))return click(final);
+      // A controls-only review page needs an explicit check by the user.
+      // Never dispatch it until the reservation summary is readable too.
+      if(!String(text).trim()&&final.kind==='Button'&&
+        eq(moves[0].name,party)&&eq(moves[1].name,task.time)&&!find(party)&&!find(task.time))
+        return {...click(final),needsSummary:true};
+    }
   }
   if(task.kind==='play'&&/^(chrome|msedge|firefox)$/.test(app)&&/youtube/i.test(title)){
     const terms=task.query.toLowerCase().split(/\s+/).filter(t=>t!=='music');
@@ -62,13 +82,20 @@ function nextAction(task,frame,text,moves){
     const match=s=>terms.every(t=>s.toLowerCase().split(/\W+/).includes(t));
     if(match(title)&&items.some(i=>i.kind==='Button'&&/^pause(?: \(k\))?$/i.test(i.name))&&!items.some(i=>/^skip ad/i.test(i.name)))return {proof:title};
     const field=unique(items,i=>/^(Edit|ComboBox)$/.test(i.kind)&&/^search(?: youtube)?$/i.test(i.name));
+    const result=i=>/^(Hyperlink|Link|Button)$/.test(i.kind)&&match(i.name)&&
+      !/\b(ad|sponsored|promoted|playlist|subscribe|remove|delete|share|download|queue|save)\b/i.test(i.name)&&
+      (i.kind!=='Button'||/\b\d+\s*(?:hours?|minutes?|mins?)\b|\d+:\d\d/i.test(i.name));
+    // Search can open a list of suggestions with no accessible text field.
+    // Select only a unique matching video, then still require player evidence.
+    if(n===1&&moves[0].kind==='Button'&&!field)return click(unique(items,result));
+    if(n>=2&&moves[0].kind==='Button'&&moves[1].kind==='Button')return null;
     const index=n-Number(moves[0]?.kind==='Button');
     if(!index)return click(field||(!n&&unique(items,i=>i.kind==='Button'&&eq(i.name,'Search'))));
     if(index>=1&&index<=3){
       if(field?.state!=='focused'||field.ref!==moves[n-index].ref)return null;
       return index===1?{do:'key',combo:'ctrl+a'}:index===2?{do:'type',text:task.query}:{do:'key',combo:'enter'};
     }
-    if(index===4)return click(items.find(i=>/^(Hyperlink|Link)$/.test(i.kind)&&match(i.name)&&!/\b(ad|sponsored|promoted)\b/i.test(i.name)));
+    if(index===4)return click(items.find(result));
   }
   return null;
 }
