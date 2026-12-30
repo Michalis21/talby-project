@@ -610,6 +610,12 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const {handle,pid}=screen.window||{};
     if(!handle||!pid)return end('stuck','I could not identify the active window.');
     run.guard={task,handle,pid,title:screen.window.title};
+    const native=require('./window-labels.cjs').nativeWindow(screen.window);
+    const probe=require('./windows-outcomes.cjs').readWindowsOutcome;
+    if(native&&task.kind==='wifi'&&await probe('wifi',signal)==='no-wifi')
+      return end('stuck','Windows reports no physical Wi-Fi adapter. I left your current connection unchanged.');
+    if(native&&task.kind==='browser'&&await probe('browser',signal)===task.name)
+      return end('done','HTTP and HTTPS already open in '+task.name+'.',{expect:task.name});
     for(let i=0;i<8;i++){
       let action;
       const delays=[0,1,2,4,8];
@@ -618,6 +624,12 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         if(delay&&!settle)break;
         if(delay)await wait(settle*delay,signal);
         if(paused())return end('paused','You took over. I stopped before the next action.');
+        // Settings can lose foreground during an association refresh. After
+        // dispatch only read both protocols, without another click.
+        if(native&&task.kind==='browser'&&run.moves.length&&/^(?:Set default|Make .+ your default browser)$/i.test(run.moves.at(-1).name)){
+          if(await probe('browser',signal)===task.name)return end('done','Verified HTTP and HTTPS in '+task.name+'.',{expect:task.name});
+          continue;
+        }
         screen=await look();
         const w=screen.window;
         if(w?.handle!==handle||w.pid!==pid||refusal(w))return end('stuck','The window changed. I stopped.');

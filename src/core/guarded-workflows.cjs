@@ -50,13 +50,19 @@ function nextAction(task,frame,text,moves){
     }
     return null;
   }
-  if(['browser','wifi'].includes(task.kind)&&app==='systemsettings'){
+  if(['browser','wifi'].includes(task.kind)&&(app==='systemsettings'||(app==='applicationframehost'&&title==='Settings'))){
     const browser=task.kind==='browser',name=task.name;
     const proof=browser?['Default browser: '+name,name+' is your default browser']:
       ['Connected to '+name,name+', Connected',name+', Connected, secured'];
     const confirmed=proof.find(p=>labels.some(l=>browser?eq(l,p):l===p));
     if(confirmed)return {proof:confirmed};
     const finish=browser?'Set default':'Connect';
+    const direct='Make '+name+' your default browser';
+    if(browser&&visited(direct))return null;
+    if(browser&&find(name)){
+      const button=unique(items,i=>i.kind==='Button'&&eq(i.name,direct));
+      if(button)return click(button);
+    }
     if(visited(finish))return null;
     if(visited(name)){
       const target=find(finish);
