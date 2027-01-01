@@ -90,7 +90,7 @@ function describeScreen(screen){
 }
 const downloadSort=/^sort (?:my )?downloads by (size|date|name|type)\.?$/i;
 const bodyField=i=>/^(?:message body|email body|body|Σώμα μηνύματος)$/iu.test(i?.name)&&/^(?:Edit|Document)$/i.test(i.kind);
-const {mailTarget,documentPrompt,editor:documentEditor}=require('./writing-target.cjs');
+const {notepadPrompt,newNote,mailTarget,documentPrompt,editor:documentEditor}=require('./writing-target.cjs');
 const simpleMail=goal=>Boolean(mailTarget(goal));
 const draftOnly=goal=>/\b(?:do not send|don['’]t send|leave (?:it )?unsent)\b/i.test(goal)||
   (/\bdraft\b/i.test(goal)&&!/\b(?:send|publish) (?:the |my |this )?draft\b/i.test(goal));
@@ -331,14 +331,17 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     return s;
   };
   const visible=async()=>screen.window?` ${fold([screen.window.title,...screen.items.map(x=>x.name),await words(screen.window),screen.text||''].join(' '))} `:' ';
-  if(!resume&&!show&&!game&&!/cookie/i.test(goal)&&screen.window&&!refusal(screen.window)){
+  const notePrompt=notepadPrompt(goal);
+  if(!notePrompt&&!resume&&!show&&!game&&!/cookie/i.test(goal)&&screen.window&&!refusal(screen.window)){
     const no=banner(screen.items);
     if(no){try{await click(no,screen.window.handle,'click');run.cleared=true;await wait(settle*2,signal);screen=await look();}catch(error){if(signal?.aborted)throw error;}}
   }
   // Waits only as long as the screen is still changing (CAT-A595): it moves on once something new has appeared and held still.
   const print=s=>JSON.stringify([identity(s.window),s.window?.title,s.items.map(i=>[i.name,i.kind,i.state,i.ref])]);
   const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
-  const place=!resume&&!show&&!local&&!known&&!maybe&&!documentPrompt(goal)&&placeFor(goal,screen.window);
+  if(notePrompt&&(resume||show||known||local||game||!capable||paused()||refusal(screen.window)))
+    return {state:'paused',message:'I stopped before opening Notepad.',run,requests:run.requests,steps:0};
+  const place=notePrompt?'notepad':!resume&&!show&&!local&&!known&&!maybe&&!documentPrompt(goal)&&placeFor(goal,screen.window);
   const end=(state,message,more={})=>({state,message:state==='done'&&AGAINST_PEOPLE.test(goal)?'The online match is open. Your moves are yours: playing a real person for you would be cheating them.':run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
   if(place){
     say(`Going to ${place}…`);
@@ -797,7 +800,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const proof=String(await windowLabels(screen.window,words)||'').split(/\r?\n/).find(s=>header.test(s.trim()));
     if(proof)return end('done','',{expect:proof.trim()});
   }
-  const task=workflow(goal);
+  const task=notePrompt?null:workflow(goal);
   if(run.guard){
     if(!approved||!run.queue?.length)return end('stuck','I stopped before confirming. Please check the current screen.');
     const out=await drain();if(out)return out;
@@ -866,7 +869,8 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   }
   // The model supplies prose only. No document text, control names or
   // window titles are included in this request, and only one insertion is allowed.
-  const prompt=documentPrompt(goal);
+  const prompt=notePrompt||documentPrompt(goal);
+  if(notePrompt&&!newNote(screen.window))return end('stuck','Open a blank Notepad tab first. I left the current document untouched.');
   if(prompt&&!show&&!known&&capable){
     if(resume||run.typed)return end('unproven','Check the document before inserting more text.');
     if(paused())return end('paused','You took over before I started writing.');
@@ -1209,7 +1213,7 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
     const request=text.trim();
     if(smart&&!writing&&intent.type==='ai'&&require('./meaning.cjs').directedWorkflow(request))return request;
     // Keep ordinary writing requests in chat. Explicit unsent mail can use Metis.
-    if(smart&&intent.type==='ai'&&(simpleMail(request)||documentPrompt(request)))
+    if(smart&&intent.type==='ai'&&(simpleMail(request)||notepadPrompt(request)||documentPrompt(request)))
       return request;
     if(smart&&intent.type==='ai'&&['filter','commit'].includes(workflow(request)?.kind))return request;
     // Keep counted zoom local. A page reference alone shouldn't trigger a screen read.

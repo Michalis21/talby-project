@@ -39,3 +39,23 @@ test('spoken unsent email stays in the guarded compose path',async()=>{
     assert.ok(!s.did.includes('click Send'));
   }
 });
+for(const mode of ['ok','existing','dirty','other','change','failed','no proof']){
+  test('launch and write in Notepad '+mode,async()=>{
+    let opened=false,asks=0,writes=0;
+    const q='Open Notepad and write a short poem about the sea';
+    assert.equal(route(q),q);
+    const r=await runCloudAction({goal:q,capable:true,settle:0,
+      open:async name=>{assert.equal(name,'notepad');opened=true;return mode!=='failed'},
+      look:async()=>!opened?{window:{app:'chrome',handle:'1',pid:1,title:'Private'},items:[]}:
+        {window:{app:mode==='other'?'WINWORD':'Notepad.exe',pid:2,handle:'2',
+          title:mode==='existing'||mode==='change'&&asks?'Private.txt - Notepad':mode==='dirty'?'*Untitled - Notepad':'Untitled - Notepad'},
+          items:[{ref:'2',kind:'Document',state:'focused',name:'Private'}]},
+      words:async()=>writes&&mode!=='no proof'?line:'',
+      ask:async m=>{asks++;assert.equal(m[1].content,'write a short poem about the sea');return model()},
+      keys:async s=>{writes++;assert.equal(s.text,line)}});
+    assert.equal(opened,true);
+    assert.equal(asks,['ok','change','no proof'].includes(mode)?1:0);
+    assert.equal(writes,['ok','no proof'].includes(mode)?1:0);
+    assert.equal(r.state==='done',mode==='ok');
+  });
+}

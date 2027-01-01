@@ -19,7 +19,17 @@ function documentPrompt(text){
   const dest='(?:in|into) (?:this|the (?:current|open)) document';
   const m=new RegExp('^(?:'+dest+',? (.+)|(.+) '+dest+')$','i').exec(s);
   const prompt=m&&(m[1]||m[2]);
-  return prompt&&/^(?:write|draft|compose|generate) (?:an? )?(?:short |brief |one[- ]paragraph )?(?:summary|brief|paragraph|introduction|outline|description|note|overview|headline|title) (?:about|on|for|of) .+/i.test(prompt)?prompt:null;
+  return prompt&&/^(?:write|draft|compose|generate) (?:an? )?(?:short |brief |one[- ]paragraph )?(?:summary|brief|paragraph|introduction|outline|description|note|overview|headline|title|poem|report) (?:about|on|for|of) .+/i.test(prompt)?prompt:null;
+}
+// Explicit launch requests may only use an untitled, unmodified Notepad window.
+function notepadPrompt(text){
+  if(typeof text!=='string'||text.length>300||/[\r\n]/.test(text))return null;
+  const m=/^(?:open|launch|start) (?:windows )?notepad,? (?:and then|then|and|to) (.+)$/i.exec(clean(text));
+  if(!m||/\b(?:and (?:open|launch|click|type|run|close|press|copy|paste|write|print)|in (?:word|excel|chrome|gmail|outlook)|from (?:my|this|the)|clipboard|my files?)\b/i.test(m[1]))return null;
+  return documentPrompt(m[1]+' in this document');
+}
+function newNote(w){
+  return /^notepad(?:\.exe)?$/i.test(w?.app||'')&&/^Untitled - Notepad$/i.test(w.title||'');
 }
 function editor(frame){
   const app=frame.window?.app?.replace(/\.exe$/i,'').toLowerCase();
@@ -29,4 +39,4 @@ function editor(frame){
   const f=fields[0];
   return f.kind==='Document'||app==='notepad'&&f.kind==='Edit'&&/^(?:text editor|text area|editor)$/i.test(f.name)?f:null;
 }
-module.exports={documentPrompt,mailTarget,editor};
+module.exports={notepadPrompt,newNote,documentPrompt,mailTarget,editor};
