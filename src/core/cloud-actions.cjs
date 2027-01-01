@@ -410,6 +410,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     }
     return next;
   };
+  // The model can take seconds. A tab or focused field can change within
+  // the same native window. Keep this snapshot local to one planning turn.
+  let reviewed=null;
+  const focusKey=frame=>JSON.stringify(frame.items.filter(i=>i.state==='focused')
+    .map(i=>[i.ref,i.kind,i.name]));
   const perform=async step=>{
     if(step.do==='type'&&filterView(goal)&&/^\s*[=+@]/.test(step.text))
       return {stop:end('stuck','I stopped before entering a formula. Use the column filter to change which rows are visible.')};
@@ -422,6 +427,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // Every step looks again: the control must still be there, in a window Talby may work in.
     if(step.do!=='open'&&step.do!=='search')screen=await (onControl(step)&&step.want.kind==='Words'?lookWithWords():look());
     const no=refusal(screen.window);if(no&&step.do!=='open'&&step.do!=='search')return {stop:end('refused',no)};
+    if(reviewed&&!run.acted&&run.planWindow&&step.do!=='open'&&step.do!=='search'&&
+       (reviewed.title!==screen.window?.title||
+         (['type','key'].includes(step.do)&&reviewed.focus!==focusKey(screen))))
+      return {stop:end('paused','The active tab or input changed while I was planning. I stopped before acting.')};
     if(run.planWindow&&run.planWindow!==identity(screen.window)){
       if(!run.acted||yes)return {stop:end('paused','The active window changed. I stopped before acting on the new window.')};
       return {lost:true};
@@ -551,7 +560,14 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.still=step.do==='key'&&run.finished&&run.queue.length===1?await visible():null;
     // A context read or a model response can outlive the focus it relied on.
     // Check the actual input target one last time, including on search shortcuts.
-    if((run.guard||run.compose)&&['type','key'].includes(step.do)){
+    const previous=run.moves.at(-1);
+    const fieldClick=previous?.do==='click'&&/^(Edit|ComboBox|TextBox|Document)$/i.test(previous.kind);
+    const writing=step.do==='type'||step.do==='key'&&['ctrl+v','shift+insert'].includes(step.combo);
+    const focusedWrite=writing&&capable&&!game&&(fieldClick||screen.items.some(i=>i.state==='focused'));
+    if(focusedWrite&&fieldClick&&!screen.items.some(i=>i.state==='focused'&&
+        i.kind===previous.kind&&i.name===previous.name&&(!previous.ref||i.ref===previous.ref)))
+      return {stop:end('paused','The selected field lost focus. I stopped before typing.')};
+    if(focusedWrite||(run.guard||run.compose)&&['type','key'].includes(step.do)){
       const active=frame=>frame.items.filter(i=>i.state==='focused');
       const original=active(screen);
       const fresh=await look(),w=fresh.window;
@@ -583,7 +599,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(step.do==='type')run.typed=true;else if(why)run.typed=false;
     run.tabbed=step.do==='key'?/(?:^|\+)tab$/.test(step.combo)||(run.tabbed&&/^(?:up|down|left|right)$/.test(step.combo)):false;
     run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
-    if(run.guard&&item)run.moves.at(-1).ref=item.ref;
+    if(item&&(run.guard||/^(Edit|ComboBox|TextBox|Document)$/i.test(item.kind)))run.moves.at(-1).ref=item.ref;
     if(step.do==='click'){
       (run.controlApps||={})[run.moves.length-1]={app:screen.window?.app,window:identity(screen.window)};
     }
@@ -986,6 +1002,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(!reply.steps.length&&!reply.finished)return end('stuck',reply.say||'I couldn’t find a way to do that in this window.');
     // The same plan on the same screen again means it isn't working; asking a third time would only spend the allowance.
     const mark=JSON.stringify([reply.steps,describeScreen(screen)]);if(reply.steps.length&&mark===run.last){if(rescue()||await takeTurns()||another())continue;return end('stuck','I tried that and nothing changed, so I stopped.');}run.last=mark;
+    reviewed={title:screen.window?.title,focus:focusKey(screen)};
     run.planWindow=capable&&!game?current:null;
     run.planned=game?null:namesOf(items);run.acted=false;run.seen=[...new Set([...(run.seen||[]),...namesOf(items)])];
     const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?(s.n?{do:s.do,want:wanted(s.n)}:{do:s.do,want:{ref:null,name:s.name,kind:null},ahead:true}):s);
