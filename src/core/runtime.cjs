@@ -46,7 +46,18 @@ class TaskRuntime extends EventEmitter {
       method:earlier?.method||''
     }));
     this.#task={version:1,taskId,sequence:0,status:'accepted',event:'started',kind,message:'Starting your task',createdAt:this.now(),updatedAt:this.now(),step:null,actions:rows,scope,conversationId};this.#event('started');
-    try {this.set(rows.length?'executing':'thinking',rows.length?'Checking the action plan…':'Thinking it through…');const result=await work(controller.signal);if(controller.signal.aborted&&result?.committed===true){this.set('success',result.message+' '+(result.commitMessage||'The file was saved before cancellation completed.'));return {...result,cancelledAfterCommit:true};}controller.signal.throwIfAborted();this.set(result.awaitingClarification?'waiting':'success',result.message||'Done');return result;}
+    try {
+      this.set(rows.length?'executing':'thinking',rows.length?'Checking the action plan…':'Thinking it through…');
+      const result=await work(controller.signal);
+      if(controller.signal.aborted&&result?.committed===true){this.set('success',result.message+' '+(result.commitMessage||'The file was saved before cancellation completed.'));return {...result,cancelledAfterCommit:true};}
+      controller.signal.throwIfAborted();
+      // Completing the planner loop is different from completing the user's task.
+      const outcome=result.actionOutcome;
+      const waiting=result.awaitingClarification||['approval','question','paused','waiting','words','unproven'].includes(outcome);
+      const state=waiting?'waiting':outcome&&!['done','answered'].includes(outcome)?'error':'success';
+      this.set(state,result.message||(state==='success'?'Done':'Please check the task.'));
+      return result;
+    }
     catch(e){if(controller.signal.aborted){const uncertain=e?.mayHaveRun===true,error=Object.assign(new Error(uncertain?e.message:'Task cancelled.'),{cancelled:true,...(uncertain?{mayHaveRun:true}:{})});this.set('idle',uncertain?error.message:'Cancelled');throw error;}this.set(e.needsInput===true?'waiting':'error',e.message);throw e;}
     finally{if(this.controller===controller)this.controller=null;this.emit('settled');}
   }

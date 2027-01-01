@@ -18,7 +18,16 @@ async function call(fetcher,name,body){
 }
 // Sends one learned task once. Returns the tags sent so far, unchanged when nothing may be shared.
 async function contribute({entry,edge,device,sent=[],own=[],fetcher=fetch}){
-  const recipe=edge?shared.place(edge,{own}):shared.shareable(entry,{own}),piece=recipe&&shared.seal(recipe,device);
+  let recipe=edge?shared.place(edge,{own}):shared.shareable(entry,{own});
+  // Normalize only after privacy filtering. Leave signed history and typed slots intact.
+  if(recipe&&!edge&&!recipe.moves.some(m=>m.do==='type')){
+    const {line}=require('./same-request.cjs'),goal=line(recipe.goal,recipe.app);
+    if(goal.split(' ').length>=2&&line(goal,recipe.app)===goal){
+      const candidate={...recipe,goal},checked=shared.accept(candidate);
+      if(checked&&shared.shareable(checked.entry,{own}))recipe=candidate;
+    }
+  }
+  const piece=recipe&&shared.seal(recipe,device);
   if(!piece||sent.includes(piece.tag))return sent;
   return await call(fetcher,'contribute',piece)===true?[...sent,piece.tag].slice(-KEPT):sent;
 }

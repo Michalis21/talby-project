@@ -109,7 +109,7 @@
     let refreshExample,saving=Promise.resolve();
     function refreshPreferenceControls(){
       $('personal-length').value=data.preferences.responseLength;
-      $('personal-language').value=data.preferences.language;
+      $('personal-language').value='en';
       refreshExample?.();
       $('personal-undo').hidden=!data.changes.length;
     }
@@ -117,7 +117,7 @@
     function renderPreferences(){
       panel('preferences').innerHTML=`<form id="personal-preferences" class="settings-form">
           <label class="field">Answer length<select id="personal-length">${lengthChoices.map(value=>`<option value="${value}">${value[0].toUpperCase()+value.slice(1)}</option>`).join('')}</select></label>
-          <label class="field">Preferred language<select id="personal-language"><option value="auto">Follow my question</option><option value="el">Greek</option><option value="en">English</option></select></label>
+          <label class="field">Preferred language<select id="personal-language" disabled><option value="en">English</option></select></label>
           <div class="dialog-actions">
             <button type="button" class="text-button" id="personal-undo">Undo last change</button>
           </div>

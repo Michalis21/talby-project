@@ -13,7 +13,7 @@
   const OPTIONS={
     style:[['calm','Calm & concise','',true],['warm','Warm & conversational'],['direct','Direct & efficient'],['analytical','Detailed & analytical']],
     goals:[['study','Study & learning'],['focus','Focus & productivity'],['writing','Writing & research'],['computer','Everyday computer tasks'],['planning','Planning & organization'],['projects','Personal projects']],
-    language:[['auto','Match my question','',true],['en','English']],
+    language:[['en','English','',true]],
     responseLength:[['concise','Brief'],['balanced','Balanced','',true],['detailed','Detailed']],
     voice:[['choose','Ask me later'],['voice','Voice'],['text','Text']],
     boundaries:[['standard','Use existing safeguards','Run authorized local tasks; keep each tool’s permissions and confirmations.',true],['ask','Ask before every supported tool action','Review the action and its target before Talby runs it.']],
@@ -342,12 +342,12 @@
     ensure();
     profile=latest.personal.profileId;
     draft=structuredClone(latest.personal.onboarding);
-    draft.language=latest.personal.preferences.language;
+    draft.language='en';
     draft.responseLength=latest.personal.preferences.responseLength;
     if(fromStart||draft.complete){draft.complete=false;draft.step=0;}
     // Sensible defaults: pressing Enter through every step gives a good setup (each is marked Recommended).
     for(const [key,options] of Object.entries(OPTIONS)){const rec=options.find(o=>o[3]);if(rec&&key in draft&&!draft[key])draft[key]=rec[0];}
-    if(draft.language==='el')draft.language='auto';
+    draft.language='en';
     entry=draft.step===0;playedIntro=false;resuming=!entry;editing=false;voiceError='';
     if(!dialog.open)dialog.showModal();
     draw();

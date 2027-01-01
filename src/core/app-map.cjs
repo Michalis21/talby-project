@@ -62,4 +62,17 @@ function hints(list,app,goal){
     .map(([,e])=>{const way=route(here,app,e.to);return `“${e.to}” is inside ${(way.length?way:[e.from]).map(w=>`“${w}”`).join(' then ')}.`;});
   return lines;
 }
-module.exports={inside,opens,note,route,knows,forget,trail,hints,clean,MAX,FRESH};
+// A menu and its command must belong to the same window. Persist only app and control names.
+function fromRun(list,run){
+  let out=clean(list);
+  const scope=run.controlApps||{};
+  for(let i=1;i<run.moves.length;i++){
+    const prev=scope[i-1],next=scope[i];
+    if(!prev?.window||prev.window!==next?.window||prev.app!==next.app)continue;
+    const pair=run.moves.slice(i-1,i+1);
+    if(pair.every(m=>m.do==='click'))out=note(out,next.app,pair);
+  }
+  for(const menu of run.inside||[])if(menu.app)out=inside(out,menu.app,[menu]);
+  return out;
+}
+module.exports={fromRun,inside,opens,note,route,knows,forget,trail,hints,clean,MAX,FRESH};

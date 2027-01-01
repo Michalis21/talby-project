@@ -38,3 +38,14 @@ test('the planner is told only about places the request names, and the store is 
   const many=Array.from({length:map.MAX+20},(_,i)=>({app:'a',from:'More',to:'Item '+i}));
   assert.equal(map.clean(many).length,map.MAX);
 });
+test('Metis keeps each app map separate and never replays across windows as one app',()=>{
+  const moves=[more,night,more,night].map(x=>({...x,do:'click'}));
+  const a={app:'notes',window:'A'},b={app:'paint',window:'B'};
+  const run={app:'notes',moves,controlApps:[a,b,b,b],multipleWindows:true,
+    inside:[{app:'paint',from:more,to:[{name:'Zoom',kind:'Button'}]}]};
+  const list=map.fromRun([],run);
+  assert.deepEqual(map.route(list,'notes','Night mode'),[]);
+  assert.deepEqual(map.route(list,'paint','Night mode'),['More']);
+  assert.deepEqual(map.route(list,'paint','Zoom'),['More']);
+  assert.deepEqual(require('../src/core/learned-moves.cjs').learn([],{goal:'toggle night mode',result:{state:'done',run,expect:'Dark'}}),[]);
+});

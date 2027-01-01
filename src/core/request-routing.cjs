@@ -348,10 +348,42 @@ const SAID_AS=[
 ];
 const saidAs=text=>SAID_AS.find(([re])=>re.test(String(text).replace(/\s+/g,' ').trim().replace(/[.!?]+$/,'')))?.[1]||null;
 function interpretRequest(text,options={}){
+  // Bare game launches belong to the user. Leave move requests and media to their own routes.
+  if(typeof text==='string'&&!options.preparedPlan&&text.length<=400&&!/[\r\n]/.test(text)){
+    const command=normalizeRequest(text).replace(/^(?:you now |(?:basically|just|now|please)[, ]+)/i,'').trim();
+    // Resolve spoken context before the compound parser splits the request.
+    // Carry explicit browser choice through navigation, only for known destinations.
+    const browserCommand=command.replace(/^(?:(?:hey )?talby[, ]+)?(?:(?:please|can you|could you|let me) )*/i,'');
+    const destination=/^(?:(?:open|launch|start) (?:google )?chrome(?:,? (?:and then|and|then|to)|,)|in (?:google )?chrome,?(?: to)?) (.+)$/i.exec(browserCommand);
+    const action=destination?destination[1]:browserCommand;
+    const site=/^(?:open|visit|go to|navigate to|take me to) ([\w ]+)[.!?]*$/i.exec(action);
+    if(destination&&site&&!/\b(?:then|and|without|except|instead)\b/i.test(site[1])){
+      const {parseOpenTarget,WEBSITES}=require('./intent.cjs');
+      const target=parseOpenTarget(site[1]+' in chrome');
+      if(target?.type==='website'&&target.browser==='chrome'&&Object.hasOwn(WEBSITES,target.target))return target;
+    }
+    // Talby is already open. Never discard an additional action or a negation.
+    const media=command.replace(/^(?:open|launch) (?:talby|spotify),? (?:and then|and|then) /i,'');
+    if(/^play /i.test(media)&&!/(?:\b(?:and|then|after|before|except|instead|without|don't|never)\b|[;:])/i.test(media)){
+      const track=/^play (?:(?:some )?(?:music|a song|a track) )?(?:in|on) spotify (?:by )?(.+)$/i.exec(media);
+      if(track||media!==command){
+        const lookup=require('./spotify-command.cjs').parseSpotifyLookup(track?'play '+track[1].replace(/[.!?]+$/,'')+' on Spotify':media);
+        if(lookup?.type==='spotify-find'&&lookup.play)return lookup;
+      }
+    }
+    const game=/^(play|start|open) (?:some |a game of |the game )?(chess|sudoku|solitaire|2048|minesweeper|wordle)(?: game)?( online)?(?: (?:in|on|using) (?:google )?chrome)?(?: please)?[.!?]*$/i.exec(action);
+    if(game){
+      const target=game[2].toLowerCase(),chrome=Boolean(destination)||/\bchrome\b/i.test(action);
+      // Preserve direct play as a Metis goal when the user may already be on a board.
+      if(!chrome&&!game[3]&&/^play$/i.test(game[1])&&/^play \w+$/i.test(command))return {type:'ai',text};
+      return {type:'website',target,url:require('./intent.cjs').WEBSITES[target],...(chrome?{browser:'chrome'}:{})};
+    }
+  }
   if(typeof text==='string'&&!options.preparedPlan&&text.length<=120){const known=saidAs(text);if(known)text=known;}
   if(typeof text==='string'&&!options.preparedPlan&&text.length<=120){const plain=everyday(text);if(plain)return plain;}
   if(typeof text==='string'&&!options.preparedPlan)text=text.replace(LEAD_PAUSE,'$1');
   const got=interpretWords(text,options);
+  if(got?.type==='window'&&got.op==='focus'&&require('./meaning.cjs').calculatorMode(text))return {type:'ai',text};
   if(typeof text!=='string'||options.preparedPlan||text.length>200)return got;
   // Dots are never meant inside a command; words to type or keep may want theirs, so those wait until nothing else fits.
   const dotted=unpause(text);

@@ -27,3 +27,16 @@ test('a place in an app is shared and used by others, commands only',async()=>{
   assert.equal(client.recall(got.recipes,'status bar','notepad'),null);
   for(const bad of [{toKind:'ListItem'},{from:'Bold',fromKind:'Button'},{to:'Delete everything'},{to:'mike@example.com'}])assert.equal(shared.place({...edge,...bad}),null);
 });
+test('three independent paraphrases converge without pooling opposite actions',async()=>{
+  const parts=[],fetcher=async(_,o)=>{parts.push(JSON.parse(o.body));return {ok:true,json:async()=>true};};
+  for(const goal of ['turn on line wrapping','enable line wrapping','please turn on the line wrapping','disable line wrapping']){
+    await client.contribute({entry:{...entry,key:goal+'|notes'},device:client.newDevice(),fetcher});
+  }
+  assert.equal(parts.length,4);
+  assert.notEqual(parts[0].tag,parts[3].tag);
+  assert.equal(shared.open(parts.slice(1)),null);
+  const learned=shared.accept(shared.open(parts.slice(0,3)));
+  assert.ok(learned);
+  assert.ok(shared.recall([learned.entry],'enable line wrapping','notes'));
+  assert.equal(shared.recall([learned.entry],'disable line wrapping','notes'),null);
+});

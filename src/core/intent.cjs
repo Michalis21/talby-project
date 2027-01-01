@@ -44,7 +44,10 @@ const {parseMeetingCommand}=require('./meeting-notes.cjs');
 const {parseUndoCommand,validateUndoStep}=require('./undo-journal.cjs');
 const {parseDictionaryCommand,validateDictionaryStep}=require('./dictionary-learning.cjs');
 const {parseKeyCommand,validateKeyStep,parseClickCommand,validateClickStep,parseNumbersCommand,validateNumbersStep}=require('./key-press.cjs');
-const WEBSITES = Object.freeze({youtube:'https://www.youtube.com/', 'youtube analytics':'https://studio.youtube.com/', spotify:'https://open.spotify.com/', google:'https://www.google.com/', gmail:'https://mail.google.com/', calendar:'https://calendar.google.com/', notion:'https://www.notion.so/',
+const WEBSITES = Object.freeze({
+  chess:'https://www.chess.com/play/computer',sudoku:'https://sudoku.com/',solitaire:'https://solitr.com/',
+  '2048':'https://play2048.co/',minesweeper:'https://minesweeper.online/',wordle:'https://www.nytimes.com/games/wordle/',
+  youtube:'https://www.youtube.com/', 'youtube analytics':'https://studio.youtube.com/', spotify:'https://open.spotify.com/', google:'https://www.google.com/', gmail:'https://mail.google.com/', calendar:'https://calendar.google.com/', notion:'https://www.notion.so/',
   // Everyday sites people open by name. Apps that also have a website (Discord, Teams…) open the installed app first.
   reddit:'https://www.reddit.com/',netflix:'https://www.netflix.com/',amazon:'https://www.amazon.com/',wikipedia:'https://www.wikipedia.org/','google maps':'https://www.google.com/maps',
   linkedin:'https://www.linkedin.com/',instagram:'https://www.instagram.com/',twitter:'https://x.com/',facebook:'https://www.facebook.com/','google drive':'https://drive.google.com/',

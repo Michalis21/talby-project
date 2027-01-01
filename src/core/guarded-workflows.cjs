@@ -14,7 +14,7 @@ function workflow(goal){
   if(commit&&commit[1].trim()&&!/\b(?:then|and push|and sync)\b/i.test(commit[1]))return {kind:'commit',message:commit[1].trim()};
   const table=/^(?:please )?book a table for ([1-8]|one|two|three|four|five|six|seven|eight) tonight at ([1-9]|1[01])(?::([0-5]\d))?(?: ?pm)?[.!]?$/i.exec(goal);
   if(table)return {kind:'table',party:Number(table[1])||numbers.indexOf(table[1].toLowerCase()),time:table[2]+':'+(table[3]||'00')+' PM'};
-  const play=/^play (?:some )?([\w -]{2,45}) on youtube[.!]?$/i.exec(goal);
+  const play=/^(?:play|αναπαραγωγή) (?:some )?([\w -]{2,45}) on youtube[.!]?$/i.exec(goal);
   if(play&&!/\b(?:and|then|or)\b/i.test(goal))return {kind:'play',query:play[1]};
 }
 const eq=(a,b)=>a?.trim().toLowerCase()===b.toLowerCase();
@@ -23,10 +23,22 @@ const eq=(a,b)=>a?.trim().toLowerCase()===b.toLowerCase();
 const includesLabel=(text,label)=>(' '+String(text||'').replace(/\s+/g,' ').toLowerCase()+' ').includes(' '+label.toLowerCase()+' ');
 const unique=(items,p)=>{const matches=items.filter(p);return matches.length===1?matches[0]:null;};
 function playerClock(items){
-  for(const item of items){
-    const m=/^(?:(\d+) hours? )?(?:(\d+) minutes? )?(\d+) seconds? of (.+)$/i.exec(item.name);
-    if(m)return {elapsed:3600*Number(m[1]||0)+60*Number(m[2]||0)+Number(m[3]),duration:m[4]};
+  // The accessibility tree can omit zero units, or present a compact slider.
+  const samples=new Map();
+  for(const {name} of items){
+    // Localized player controls are input only. Talby's replies remain English.
+    const normalized=String(name).toLowerCase().replace(/ώρ(?:α|ες)/gu,'hours')
+      .replace(/λεπτ(?:ά|ό)(?= |$)/gu,'minutes')
+      .replace(/δευτερόλεπτ[οα]/gu,'seconds').replace(/ από /gu,' of ');
+    const words=/^(?:(\d+) hours? )?(?:(\d+) minutes? )?(?:(\d+) seconds? )?of (\d+ .+)$/i.exec(normalized);
+    const compact=/^(?:(\d+):)?(\d{1,2}):([0-5]\d)\s*(?:\/|of)\s*((?:\d+:)?\d{1,2}:[0-5]\d)$/i.exec(name);
+    const m=words||compact;
+    if(!m||!m.slice(1,4).some(Boolean))continue;
+    const elapsed=3600*Number(m[1]||0)+60*Number(m[2]||0)+Number(m[3]||0);
+    samples.set(elapsed+'|'+m[4],{elapsed,duration:m[4]});
   }
+  if(samples.size===1)return samples.values().next().value;
+  if(samples.size>1)return {ambiguous:true};
 }
 function nextAction(task,frame,text,moves){
   if(text==null)return null;
@@ -105,15 +117,25 @@ function nextAction(task,frame,text,moves){
   }
   if(task.kind==='commit'&&app==='code'&&/visual studio code/i.test(title)){
     const field=unique(items,i=>i.kind==='Edit'&&/^(?:commit message|message(?: \(.*\)(?:, Use Alt\+F1.*)?)?)$/i.test(i.name));
-    const source=unique(items,i=>i.kind==='TabItem'&&/^Source Control \(/i.test(i.name));
+    const source=unique(items,i=>i.kind==='TabItem'&&/^Source Control(?: \([^)]*\))?(?: - \d+ pending changes?)?(?: Source Control\b.*)?$/i.test(i.name));
     if(!n&&!field&&source&&source.state!=='selected')return click(source);
     const offset=Number(moves[0]?.kind==='TabItem');
     const staged=items.findIndex(i=>i.kind==='TreeItem'&&eq(i.name,'Staged Changes'));
     const indexed=staged>=0&&items[staged+1]?.kind==='TreeItem'&&/, Index (Added|Modified|Deleted|Renamed|Copied)$/i.test(items[staged+1].name);
     if(!field||(!indexed&&!items.some(i=>/^staged changes\s*[\[(]?[1-9]\d*[\])]?\s*$/i.test(i.name))))return null;
     const labels=String(text).split(/\r?\n/);
+    const row=labels.indexOf('Source Control Input');
+    if(row>=0){
+      const label=labels[row+1],value=labels[row+2];
+      if(labels.lastIndexOf('Source Control Input')!==row||!label?.startsWith(field.name))return null;
+      // UIA lists the value between the editor and its next sibling. A
+      // different value is user work, even if it contains the requested text.
+      if(value!==task.message&&!/^(?:Generate Commit Message|\$\(check\) Commit|Commit)$/.test(value||''))return null;
+    }
     if(n===offset)return click(field);
-    if(n===offset+1&&field.state==='focused'&&field.ref===moves[offset].ref&&!has(task.message))return {do:'type',text:task.message};
+    // Do not append a message to existing work or type it twice after a retry.
+    if(field.value!=null&&String(field.value).length&&field.value!==task.message)return null;
+    if(n===offset+1&&field.state==='focused'&&field.ref===moves[offset].ref&&!field.value&&!has(task.message))return {do:'type',text:task.message};
     if((n===offset+1||n===offset+2)&&labels.some((name,i)=>(name===field.name||
       field.name.length===80&&name.startsWith(field.name))&&labels[i+1]===task.message)&&field.ref===moves[offset].ref)
       return click(find('Commit'));
@@ -138,16 +160,21 @@ function nextAction(task,frame,text,moves){
     const terms=task.query.toLowerCase().split(/\s+/).filter((t,i,a)=>t!=='music'||a[i-1]==='no');
     if(!terms.length)terms.push('music');
     const match=s=>terms.every(t=>s.toLowerCase().split(/\W+/).includes(t));
-    const ad=items.some(i=>/^(?:skip ad|my ad center|visit advertiser)/i.test(i.name));
-    const atStart=items.some(i=>/^(?:0 hours? )?0 minutes? 0 seconds? of /i.test(i.name));
-    const playButton=i=>i.kind==='Button'&&/^play (?:\(k\)|keyboard shortcut k)$/i.test(i.name);
-    if(match(title)&&items.some(i=>i.kind==='Button'&&/^pause(?: \(k\)| keyboard shortcut k)?$/i.test(i.name))&&!ad&&!atStart)return {proof:title};
+    const ad=items.some(i=>/^(?:skip ad|visit advertiser|παράλειψη διαφήμισης|επίσκεψη διαφημιζομένου)/iu.test(i.name)||
+      i.kind==='Slider'&&i.disabled===true)||
+      items.some((i,index)=>/^(?:my ad center|κέντρο διαφημίσεών μου)/iu.test(i.name)&&
+        items.slice(index+1,index+12).some(x=>/^(?:pause|play|παύση|αναπαραγωγή) (?:\(k\)|keyboard shortcut k|συντόμευση πληκτρολογίου k)$/iu.test(x.name)));
+    const clock=playerClock(items);
+    if(ad||clock?.ambiguous)return null;
+    const atStart=clock?.elapsed===0;
+    const playButton=i=>i.kind==='Button'&&/^(?:play|αναπαραγωγή) (?:\(k\)|keyboard shortcut k|συντόμευση πληκτρολογίου k)$/i.test(i.name);
+    if(match(title)&&items.some(i=>i.kind==='Button'&&/^(?:pause|παύση)(?: \(k\)| keyboard shortcut k| συντόμευση πληκτρολογίου k)?$/i.test(i.name))&&!ad&&!atStart)return {proof:title};
     if(match(title)&&!items.some(i=>/^skip ad/i.test(i.name))&&!moves.some(playButton)){
       const play=unique(items,playButton);
       if(play)return click(play);
     }
     if(moves.some(playButton))return null;
-    const field=unique(items,i=>/^(Edit|ComboBox)$/.test(i.kind)&&/^search(?: youtube)?$/i.test(i.name));
+    const field=unique(items,i=>/^(Edit|ComboBox)$/.test(i.kind)&&/^(?:search(?: youtube)?|αναζήτηση)$/iu.test(i.name));
     const result=i=>/^(Hyperlink|Link|Button)$/.test(i.kind)&&match(i.name)&&
       !/\b(ad|sponsored|promoted|playlist|subscribe|remove|delete|share|download|queue|save)\b/i.test(i.name)&&
       (i.kind!=='Button'||/\b\d+\s*(?:hours?|minutes?|mins?)\b|\d+:\d\d/i.test(i.name));
@@ -162,7 +189,7 @@ function nextAction(task,frame,text,moves){
     if(n===1&&moves[0].kind==='Button'&&!field)return click(unique(items,result));
     if(n>=2&&moves[0].kind==='Button'&&moves[1].kind==='Button')return null;
     const index=n-Number(moves[0]?.kind==='Button');
-    if(!index)return click(field||(!n&&unique(items,i=>i.kind==='Button'&&eq(i.name,'Search'))));
+    if(!index)return click(field||(!n&&unique(items,i=>i.kind==='Button'&&/^(?:Search|Αναζήτηση)$/iu.test(i.name))));
     if(index>=1&&index<=3){
       if(field?.state!=='focused'||field.ref!==moves[n-index].ref)return null;
       return index===1?{do:'key',combo:'ctrl+a'}:index===2?{do:'type',text:task.query}:{do:'key',combo:'enter'};

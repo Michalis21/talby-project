@@ -117,6 +117,8 @@ function recall(list,goal,app){const found=find(cleanMoves(list),goal,app);if(!f
 // Returns the new list, or the old one when this run must not be kept.
 function learn(list,{goal,result,now=Date.now()}){
   const old=cleanMoves(list),run=result?.run;
+  // The replay format has only one app identity. Never flatten a cross-window workflow into it.
+  if(run?.multipleWindows)return old;
   // Done again from memory: “that task” now means this one.
   if(result?.state==='done'&&result.learned&&run){const found=find(old,goal,run.app),entry=found?.entry||found;if(!entry)return old;
     // A repaired replay keeps the new names; what was typed stays as first learned (CAT-A515).

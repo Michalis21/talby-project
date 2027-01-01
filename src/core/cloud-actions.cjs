@@ -24,10 +24,10 @@ const MESSAGE_APPS=/whats ?app|messenger|telegram|signal|discord|slack|teams|out
 // Shortcuts that send, delete, close or commit something. They wait for "Go ahead", like a Send button.
 const RISKY_KEYS=new Set(['ctrl+enter','alt+s','delete','shift+delete','ctrl+d','alt+f4','ctrl+w','ctrl+shift+w','ctrl+shift+enter','ctrl+shift+delete']);
 // With a capable model a long journey gets more room, and it may ask the person one thing instead of guessing (CAT-A536).
-const ROOMY=Object.freeze({requests:12,steps:48,totalMs:240000});
+const ROOMY=Object.freeze({...LIMITS,requests:12,steps:48,totalMs:240000});
 const ASKING=' Never give up because this window is the wrong one: open or search for something that does the job. Act rather than ask. Something not visible yet is never a reason to ask: open the menu, settings, page or search that holds it. Only if the request itself leaves open a detail that changes the result (which of several, what size, what name) and nothing can settle it, reply with no steps, "finished" false, and put one short question ending in "?" in "say". Do not give up because the wrong window is in front: open the app or website that can do it (a search site helps with almost anything). If the app isn’t on this PC, use a website that does the same job, and if it wants a sign-in, stop and ask them to sign in. Give up only if no app or website could, and then say what the person can do instead. If the person wants to know something that the screen shows, reply with no steps, "finished" true, and put the answer in "say" beginning with "Answer:".';
 // A game has no single end to prove, so it may go on longer and stops with “continue”. Some requests are always left for other questions.
-const GAME=Object.freeze({requests:10,steps:60,totalMs:240000,keep:10});
+const GAME=Object.freeze({...LIMITS,requests:10,steps:60,totalMs:240000,keep:10});
 const GAME_RULES='\nThis is a game the person asked you to play. Words are listed with their place as (left%, top%): use them to see the board. Plan your next moves, as many as stay right whatever happens in between. Set "finished" to true only when the game is over, with the words that show it in "expect".';
 const clip=(v,n)=>typeof v==='string'?v.replace(/[\x00-\x1f\x7f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
 
@@ -272,7 +272,24 @@ const PLAYS=(word,site)=>[new RegExp(`\\b(?:play|start|solve)\\b.*\\b${word}\\b|
 const PLACES=[PLAYS('chess','lichess.org'),PLAYS('2048','play2048.co'),PLAYS('wordle','nytimes.com/games/wordle'),PLAYS('minesweeper','minesweeper.online'),PLAYS('sudoku','sudoku.com'),PLAYS('solitaire','solitr.com'),
   [/^(?:please )?draw\b/i,'Paint',/paint|photoshop|gimp|figma|canva|whiteboard/i],
   ...['youtube','spotify','netflix','gmail','whatsapp','discord','notepad','paint','calculator','excel','powerpoint'].map(name=>[new RegExp(`\\b(?:on|in) (?:the )?${name}\\b`,'i'),name,new RegExp(name,'i')])];
-const placeFor=(goal,window)=>{const at=`${window?.title||''} ${window?.app||''}`,found=PLACES.find(([says])=>says.test(goal));if(found)return found[2].test(at)?null:found[1];
+// With Talby foregrounded there may be no external screen yet. Resolve only
+// an explicit launch clause against the same catalog as a local open command.
+function launchContext(goal){
+  if(typeof goal!=='string'||goal.length>400||/[\r\n]/.test(goal))return null;
+  const command=require('./command-request.cjs').normalizeRequest(goal).replace(/^(?:basically|just|now|please) /i,'');
+  const match=/^(?:launch|open|start) ([a-z0-9 .-]{2,40}?),? (?:and then|then|and|to) (?:please )?[a-z]+\b/i.exec(command);
+  if(!match)return null;
+  const target=require('./intent.cjs').parseOpenTarget(match[1]);
+  return ['website','app'].includes(target?.type)?match[1].trim().toLowerCase():null;
+}
+const placeFor=(goal,window)=>{
+  const launch=launchContext(goal);
+  if(launch){
+    if(!window)return launch;
+    const expected=require('./window-control.cjs').processesFor(launch);
+    if(!expected.guess)return expected.processes.includes(String(window.app||'').toLowerCase().replace(/\.exe$/,''))?null:launch;
+  }
+  const at=`${window?.title||''} ${window?.app||''}`,found=PLACES.find(([says])=>says.test(goal));if(found)return found[2].test(at)?null:found[1];
   const name=gameNamed(goal);return name&&!fold(at).includes(name)?`search:play ${name} game online`:null;};
 const circling=(run,name,where='')=>{if(!OPENER.test(String(name).trim()))return false;const key=`${fold(name)}|${where}`,seen=run.opened||(run.opened={});seen[key]=(seen[key]||0)+1;return seen[key]>2;};
 const GUARDED=/firewall|antivirus|defender|security|protection|password|two.?factor|2fa|encrypt|location|camera|microphone/i;
@@ -293,11 +310,16 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const most=game?GAME:capable?ROOMY:LIMITS,from=resume&&game?{requests:resume.requests,steps:resume.done.length}:{requests:0,steps:0};
   let waited=0;const started=now(),run=resume||{goal,done:[],moves:[],requests:0,typed:false,tabbed:false,risky:false,app:null,before:null,waiting:null,sight:false,queue:null,expect:'',finished:false,last:''};
   let allowed=resume&&approved?run.waiting:null,screen=await look();run.waiting=null;if(resume&&!approved){run.queue=null;run.finished=false;}
-  const identity=w=>w&&JSON.stringify([w.app,w.handle,w.pid,w.started]);
+  const {identity,observeLaunch,stopLabel,hasStatus}=require('./window-transition.cjs');
+  const milestone=!game&&!show&&stopLabel(goal);
+  const receipts=require('./workflow-receipt.cjs'),sequence=receipts.parse(goal);
   // OCR is asynchronous. Discard its coordinates if the window or layout changed.
+  // A local replay can consume an authorized local reader without granting
+  // the model access to OCR. Stop before any online repair if it fails.
+  const localWords=!resume&&known?.moves.some(m=>m.kind==='Words')&&!maySee;
   const lookWithWords=async()=>{
     let s=await look();
-    if(!see||!maySee)return s;
+    if(!see||(!maySee&&!localWords))return s;
     for(let attempt=0;attempt<2;attempt++){
       if(!s.window||refusal(s.window)||paused())return s;
       signal?.throwIfAborted?.();
@@ -318,8 +340,19 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const print=s=>JSON.stringify([identity(s.window),s.window?.title,s.items.map(i=>[i.name,i.kind,i.state,i.ref])]);
   const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
   const place=!resume&&!show&&!local&&!known&&!maybe&&placeFor(goal,screen.window);
-  if(place){say(`Going to ${place}…`);if(await open(place)!==false){await settled(print(screen),settle*8);screen=await look();}}
   const end=(state,message,more={})=>({state,message:state==='done'&&AGAINST_PEOPLE.test(goal)?'The online match is open. Your moves are yours: playing a real person for you would be cheating them.':run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
+  if(place){
+    say(`Going to ${place}…`);
+    const opened=await open(place);
+    if(opened===false&&!require('./window-control.cjs').processesFor(place).guess)
+      return end('stuck','I couldn’t open the requested app. Nothing was entered.');
+    if(opened!==false){
+      const observed=await observeLaunch({name:place,source:screen.window,look,refusal,paused,signal,delay:()=>wait(settle,signal)});
+      if(observed.state==='unknown'){await settled(print(screen),settle*8);screen=await look();}
+      else if(observed.state==='verified')screen=observed.frame;
+      else return end('paused','I couldn’t confirm the requested app. Bring it to the front to continue.');
+    }
+  }
   // A switch named in the request and standing in front needs no AI (CAT-A660): flipped, then read back.
   const flip=!resume&&!show&&!game&&!known&&!local&&screen.window&&!refusal(screen.window)&&switchAsked(goal,screen.items);
   if(flip&&flip.item.state!==flip.want){
@@ -340,17 +373,22 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     waited+=now()-since;run.helped=!taught;run.last='';run.planned=null;run.done.push('(The person did the next step themselves and the screen changed. Carry on from here. If the request is done now, say finished with no steps.)');return true;
   };
   const played=()=>end('paused',`I made ${count(run)==='1 step'?'1 move':`${count(run,true)} moves`} so far. Say “continue” and I’ll keep playing.`);
-  const learnOpened=items=>{const p=run.pending;if(!p)return;const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!p.had.has(fold(i.name)));
-    if(fresh.length){(run.inside||(run.inside=[])).push({from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
+  const learnOpened=(items,window)=>{const p=run.pending;if(!p)return;
+    if(p.window!==identity(window)){run.pending=null;return;}const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!p.had.has(fold(i.name)));
+    if(fresh.length){(run.inside||(run.inside=[])).push({app:p.app,from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
   const guardedStep=async task=>{
     const n=run.moves.length;
-    const read=['browser','wifi','header'].includes(task.kind)||task.kind==='filter'&&(n===0||n>=4)||task.kind==='commit'&&n>0||task.kind==='table'&&n===2;
+    const read=['browser','wifi','header'].includes(task.kind)||task.kind==='filter'&&(n===0||n>=4)||task.kind==='commit'||task.kind==='table'&&n===2;
     const labels=read?await windowLabels(screen.window,words):'';
     const next=nextAction(task,screen,labels,run.moves);
     if(task.kind==='play'){
       const clock=playerClock(screen.items);
       if(clock)run.guard.hasClock=true;
-      if(!next?.proof)delete run.guard.sample;
+      // Capture the last paused clock at dispatch. YouTube can freeze the
+      // accessible timeline shortly after the controls fade, even while playing.
+      if(next?.want?.kind==='Button'&&/^(?:play|αναπαραγωγή) /iu.test(next.want.name)&&clock&&!clock.ambiguous)
+        run.guard.sample={...clock,title:screen.window.title};
+      else if(!next?.proof)delete run.guard.sample;
       else if(run.guard.hasClock){
         if(!clock)return null;
         const previous=run.guard.sample;
@@ -390,21 +428,43 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     }
     if(!screen.window&&step.do!=='open'&&step.do!=='search')return {stop:end('stuck','Click into the app you want first, then say it again by voice.')};
     // What the menu just opened is remembered for next time (CAT-A672).
-    learnOpened(screen.items);
+    learnOpened(screen.items,screen.window);
+    // Delayed controls may move while rendering. Reobserve only the same
+    // window, never replay the previous action, and yield to a user takeover.
+    const origin=identity(screen.window);
+    const refreshControl=async delay=>{
+      await wait(delay,signal);
+      if(paused())return {stop:end('paused','You took over. I stopped before the next action.')};
+      screen=await (step.want.kind==='Words'?lookWithWords():look());
+      if(!screen.window||identity(screen.window)!==origin||refusal(screen.window)||paused())
+        return {stop:end('paused','The active window changed. I stopped before acting on the new window.')};
+      return null;
+    };
     let item=null;if(step.ahead){
       item=namedControl(screen.items,step.want.name);
-      // It waits for the screen the plan expected, and no longer than that takes.
-      for(let spent=0;!item&&spent<settle*14;spent+=settle/2){await wait(settle/2,signal);screen=await look();if(!screen.window||refusal(screen.window))return {lost:true};item=namedControl(screen.items,step.want.name);}
+      for(let spent=0;!item&&spent<settle*14;spent+=settle/2){
+        const stopped=await refreshControl(settle/2);if(stopped)return stopped;
+        item=namedControl(screen.items,step.want.name);
+      }
       if(!item){run.done.push(`(“${step.want.name}” did not appear.)`);return {lost:true};}
       // The next named press is judged against this screen.
       run.planned=namesOf(screen.items);
     }else if(onControl(step)){item=sameControl(screen.items,step.want);
-      // A window that is still drawing may not list it yet: one more look, then it counts as gone.
-      if(!item){await wait(settle*2,signal);screen=await (step.want.kind==='Words'?lookWithWords():look());if(!screen.window||refusal(screen.window))return {lost:true};item=sameControl(screen.items,step.want);
+      if(!item){
+        for(const delay of (settle&&step.want.kind!=='Words'?[0.5,1.5,3]:[2])){
+          const stopped=await refreshControl(settle*delay);if(stopped)return stopped;
+          item=sameControl(screen.items,step.want);
+          if(item)break;
+        }
         // Remembered steps may start inside a menu that is closed: the app map says what to open (CAT-A519).
         if(!item&&step.learned&&!show){const app=screen.window.app;for(const name of appMap.route(map,app,step.want.name)){
-            const opener=screen.items.find(i=>appMap.opens(i)&&fold(i.name)===fold(name));if(!opener)continue;
-            say(`Opening “${opener.name.slice(0,40)}”…`);await click(opener,screen.window.handle,'click');await wait(settle*2,signal);screen=await look();if(!screen.window||refusal(screen.window))return {lost:true};}
+            const matches=screen.items.filter(i=>appMap.opens(i)&&fold(i.name)===fold(name));
+            if(matches.length!==1)break;
+            const opener=matches[0];
+            if(paused()||needsYes({do:'click'},opener,{window:screen.window,items:screen.items}))return {lost:true};
+            say(`Opening “${opener.name.slice(0,40)}”…`);await click(opener,screen.window.handle,'click');
+            const stopped=await refreshControl(settle*2);if(stopped)return stopped;
+            if(sameControl(screen.items,step.want))break;}
           item=sameControl(screen.items,step.want);}
         if(!item&&step.learned){item=repairedControl(screen.items,step.want);if(item)run.repaired=true;}
         if(!item)return {lost:true};}
@@ -506,28 +566,82 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     try{
       if(onControl(step))await click(item,screen.window.handle,step.do,step.target);
       else if(step.do==='search'){if(await open('search:'+step.text)===false)return {lost:true};}
-      else if(step.do==='open'){if(await open(step.name)===false)return {lost:true};}
-      else await keys(step);
+      else if(step.do==='open'){
+        if(sequence){
+          const current=await look(),w=current.window;
+          if(require('./app-catalog.cjs').appKey(step.name)!==sequence.target||!w||refusal(w)||
+            identity(w)!==identity(screen.window)||!receipts.calculatorProof(sequence,w,await windowLabels(w,words)))
+            return {stop:end('unproven','I couldn’t verify the calculation before switching apps.')};
+          signal?.throwIfAborted?.();
+          if(paused()||identity((await look()).window)!==identity(w))return {stop:end('paused','The active window changed.')};
+        }
+        if(await open(step.name)===false)return {lost:true};
+      }
+      else await keys(step,screen.window);
     }catch(error){if(signal?.aborted)throw error;return {stop:end('stuck',`${error.message||'That step didn’t work.'}${count(run,true)?` I stopped after ${count(run)}.`:' Nothing was changed.'}`)};}
     // What was typed stays unsent until the person said yes to sending it.
     if(step.do==='type')run.typed=true;else if(why)run.typed=false;
     run.tabbed=step.do==='key'?/(?:^|\+)tab$/.test(step.combo)||(run.tabbed&&/^(?:up|down|left|right)$/.test(step.combo)):false;
     run.done.push(describe(step,item));run.moves.push(onControl(step)?{do:step.do,name:item.name,kind:item.kind}:{...step});
     if(run.guard&&item)run.moves.at(-1).ref=item.ref;
-    run.pending=step.do==='click'&&appMap.opens(item)?{from:{name:item.name,kind:item.kind},had:new Set(namesOf(screen.items))}:null;
-    run.acted=true;if(step.do==='open')await settled(print(screen),settle*8);else await wait(step.do==='type'?settle/3:settle,signal);
+    if(step.do==='click'){
+      (run.controlApps||={})[run.moves.length-1]={app:screen.window?.app,window:identity(screen.window)};
+    }
+    run.pending=step.do==='click'&&appMap.opens(item)?{window:identity(screen.window),app:screen.window?.app,from:{name:item.name,kind:item.kind},had:new Set(namesOf(screen.items))}:null;
+    run.acted=true;
+    if(step.do==='open'){
+      const observed=await observeLaunch({name:step.name,source:screen.window,look,refusal,paused,signal,delay:()=>wait(settle,signal)});
+      if(observed.state==='paused')return {stop:end('paused','You took over before I could confirm the app.')};
+      if(observed.state==='unknown'&&!sequence)await settled(print(screen),settle*8);
+      else if(observed.state!=='verified')return {stop:end('unproven','I couldn’t confirm the requested app opened.')};
+      else if(observed.changed){
+        run.multipleWindows=true;
+        if(sequence)return {stop:end('done','',{expect:String(sequence.value),switched:'Calculator showed '+sequence.value+'. I verified that '+step.name+' opened.'})};
+        // Never carry control indices or a queued paste into a new app.
+        run.destination=identity(observed.frame.window);
+        if(run.queue.length>1)return {lost:true};
+      }
+    }else if(milestone&&!run.guard&&!run.typed&&!run.before?.includes(' '+fold(milestone)+' ')&&step.do==='click'){
+      // Observe fast confirmations immediately. For slow redraws, wait once
+      // before continuing. Never replay a click to recover missing evidence.
+      try{
+        for(const delay of settle?[0,settle]:[0]){
+          if(delay)await wait(delay,signal);
+          signal?.throwIfAborted();
+          if(paused())return {stop:end('paused','You took over. I stopped checking the result.')};
+          const after=await look(),w=after.window;
+          if(!w?.handle||!w.pid||refusal(w)||w.handle!==screen.window?.handle||w.app!==screen.window.app)break;
+          if(!hasStatus(milestone,after,await windowLabels(w,words)))continue;
+          const confirmed=await look();
+          if(identity(confirmed.window)===identity(w)&&!refusal(confirmed.window)&&
+             hasStatus(milestone,confirmed,await windowLabels(confirmed.window,words)))
+            return {stop:end('done','',{expect:milestone})};
+          return {stop:end('unproven','The requested status appeared briefly. I stopped before the next action.')};
+        }
+      }catch(error){
+        if(signal?.aborted||!['window','focus_changed','unreadable','window_closed'].includes(error?.code))throw error;
+        return {stop:end('unproven','The window became unavailable before I could confirm the result. I did not repeat the click.')};
+      }
+    }else await wait(step.do==='type'?settle/3:settle,signal);
     // Read the new state independently of the model's completion claim.
     if(!known&&!game&&!show&&step.do==='click'&&screen.window?.handle){
       const {actionReceipt}=require('./action-receipt.cjs');
       const receipt=actionReceipt(goal,item.name,newDraft(goal)&&run.typed);
       if(receipt){
-        const after=await look();
-        if(after.window?.handle!==screen.window.handle||after.window?.pid!==screen.window.pid||refusal(after.window))
-          return {stop:end('unproven','The active window changed before I could check the result.')};
-        const evidence=await windowLabels(after.window,words);
-        if(evidence==null)return {stop:end('unproven','The active window changed during verification.')};
-        const proof=receipt(after.items,evidence,run.before);
-        if(proof)return {stop:end('done','',{expect:proof})};
+        // A save or view change can finish asynchronously. Poll only, never replay the click.
+        for(const delay of [0,1,2,4,8]){
+          if(delay&&!settle)break;
+          if(delay)await wait(settle*delay,signal);
+          if(paused())return {stop:end('paused','You took over. I stopped checking the result.')};
+          const after=await look();
+          const w=after.window,prior=screen.window;
+          if(!w||w.handle!==prior.handle||w.pid!==prior.pid||w.started!==prior.started||refusal(w))
+            return {stop:end('unproven','The active window changed before I could check the result.')};
+          const evidence=await windowLabels(w,words);
+          if(evidence==null)return {stop:end('unproven','The active window changed during verification.')};
+          const proof=receipt(after.items,evidence,run.before);
+          if(proof)return {stop:end('done','',{expect:proof})};
+        }
       }
     }
     return {};
@@ -546,6 +660,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.queue=null;return null;
   };
   const proven=async()=>{
+    if(sequence)return false; // Neither the final window nor an AI claim proves both steps.
     if(!run.expect||newDraft(goal)&&!run.typed)return false;
     const header=/\b(?:header|top|first) row\b/i.test(goal)&&/\bbold\b/i.test(goal)&&/\bfreeze\b/i.test(goal);
     // Words that were there before the work started prove nothing.
@@ -554,6 +669,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(/^(?:on|off|enabled|disabled|checked|unchecked|true|false)$/.test(want))return false;
     // A slow PC can take seconds to show the result, so the reads spread out to about five; a quick one returns at the first.
     for(const pause of [2,3,5,8,11,0]){screen=await (run.sight?lookWithWords():look());
+      if(!screen.window||refusal(screen.window)||run.destination&&run.destination!==identity(screen.window))return false;
       const read=await visible();
       if(header){
         const bold=screen.items.some(i=>/^bold\b/i.test(i.name)&&['on','selected'].includes(i.state))||
@@ -599,6 +715,34 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   };
   if(run.app===null){run.app=clip(screen.window?.app,60);const no=refusal(screen.window);if(no)return end('refused',no);
     if(known?.moves.some(m=>m.kind==='Words')){run.sight=true;screen=await lookWithWords();}run.before=await visible();}
+  if(sequence&&!resume&&!show&&!known&&!game&&screen.window&&!refusal(screen.window)){
+    const queue=receipts.keypad(sequence,screen,await windowLabels(screen.window,words));
+    if(queue){
+      run.planWindow=identity(screen.window);
+      let clear=receipts.clearKey(screen.items,false);
+      const entry=receipts.clearKey(screen.items,true);
+      if(!clear&&entry){
+        run.queue=[entry];
+        const stopped=await drain();
+        if(stopped)return stopped;
+        const refreshed=await look();
+        if(identity(refreshed.window)===run.planWindow)clear=receipts.clearKey(refreshed.items,false);
+      }
+      if(!clear)return end('unproven','I couldn’t confirm Calculator was ready for a new expression.');
+      queue.unshift(clear);
+      run.queue=queue;
+      const outcome=await drain();
+      if(outcome)return outcome;
+      return end('unproven','The Calculator controls changed before I could finish.');
+    }
+  }
+  const mode=require('./meaning.cjs').calculatorMode(goal);
+  if(mode&&/^(?:calculator(?:app)?|calc)(?:\.exe)?$/i.test(screen.window?.app||'')){
+    const header=mode==='scientific'?/^(scientific (?:calculator )?mode|επιστημονική λειτουργία αριθμομηχανής)$/iu:
+      /^(standard (?:calculator )?mode|τυπική λειτουργία αριθμομηχανής)$/iu;
+    const proof=String(await windowLabels(screen.window,words)||'').split(/\r?\n/).find(s=>header.test(s.trim()));
+    if(proof)return end('done','',{expect:proof.trim()});
+  }
   const task=workflow(goal);
   if(run.guard){
     if(!approved||!run.queue?.length)return end('stuck','I stopped before confirming. Please check the current screen.');
@@ -619,7 +763,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     for(let i=0;i<8;i++){
       let action;
       const delays=[0,1,2,4,8];
-      let lastClock='',progress=now();
+      let lastClock=null,progress=now();
       for(const delay of delays){
         if(delay&&!settle)break;
         if(delay)await wait(settle*delay,signal);
@@ -639,9 +783,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         action=await guardedStep(task);
         if(action)break;
         if(task.kind==='play'&&settle&&delay===delays.at(-1)&&now()-started<90000&&delays.length<50){
-          const clock=screen.items.find(i=>/\bseconds? of \d+/i.test(i.name))?.name;
-          if(clock&&clock!==lastClock){lastClock=clock;progress=now();}
-          if(clock&&now()-progress<6000&&screen.items.some(i=>/^pause\b/i.test(i.name)))
+          const clock=playerClock(screen.items)?.elapsed;
+          if(clock!=null&&clock!==lastClock){lastClock=clock;progress=now();}
+          if(clock!=null&&now()-progress<6000&&screen.items.some(i=>/^(?:pause\b|παύση(?: |$))/iu.test(i.name)))
             delays.push(Math.max(1,Math.ceil(2000/settle)));
         }
       }
@@ -654,6 +798,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     }
     if(task.kind==='play'&&/before you continue to youtube/i.test(String(await windowLabels(screen.window,words))))
       return end('stuck','YouTube needs your cookie choice before playback. Choose your preference and ask again.');
+    if(task.kind==='commit'&&screen.items.some(i=>i.kind==='TreeItem'&&i.name==='Source Control Input')&&
+       screen.items.some(i=>i.kind==='Edit'&&/^The editor is not accessible at this time/.test(i.name)))
+      return end('stuck','VS Code hides its commit message in this mode. Enable Editor Accessibility Support in VS Code and retry. I did not commit.');
     const reason={header:'I couldn’t confirm both bold formatting and a frozen top row.',
       browser:'Windows did not confirm the requested default browser.',
       wifi:'Windows did not confirm the requested network connection.',
@@ -696,12 +843,15 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         // The model supplies prose only. Keep control selection and saving local.
         if(paused())return end('paused','You took over, so I stopped before writing.');
         const messages=[
-          {role:'system',content:'Write only the requested email body as a short natural single line, no placeholders or signature. Return JSON {"steps":[{"do":"type","text":"your message"}],"finished":false,"expect":"","say":""}. No other steps.'},
+          {role:'system',content:'Write only the requested email body as a short natural single line, no placeholders or signature. Use a neutral greeting with no names. Never invent reasons, dates, people or commitments. Use only facts in the request. Return JSON {"steps":[{"do":"type","text":"your message"}],"finished":false,"expect":"","say":""}. No other steps.'},
           {role:'user',content:redact(goal)}
         ];
         const body=text=>{
           const plan=parseReply(text,editor.items.length);
-          return plan?.steps.length===1&&plan.steps[0].do==='type'?plan.steps[0]:null;
+          const step=plan?.steps.length===1&&plan.steps[0].do==='type'?plan.steps[0]:null;
+          if(!step||!step.text.trim()||/[\r\n]|\[[^\]]+\]|\{\{?.+?\}\}?|<[^>]+>/u.test(step.text))return null;
+          const days=goal.match(/\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b/gi)||[];
+          return days.every(day=>step.text.toLowerCase().includes(day.toLowerCase()))?step:null;
         };
         messages.usable=text=>Boolean(body(text));
         run.requests++;
@@ -740,6 +890,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     const all=run.queue.length,out=await drain();if(out)return out;
     if(run.done.length===all&&await proven())return end('done','',{learned:true,expect:run.expect,repaired:Boolean(run.repaired)});
     // The remembered steps no longer do it. The AI may repair them from here; if it can't, this counts against them.
+    if(localWords)return end('words','',{window:screen.window});
     run.broke=true;run.brokeAt=run.moves.length;run.expect='';
   }
   if(resume){const out=await drain();if(out)return out;if(run.finished&&await proven())return end('done','',{expect:run.expect});}
@@ -749,6 +900,10 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     signal?.throwIfAborted?.();screen=await (run.sight&&maySee?lookWithWords():look());
     const no=refusal(screen.window);if(no)return end('refused',no);
     const current=identity(screen.window);
+    if(run.destination){
+      if(current!==run.destination)return end('paused','The destination window changed. I stopped before continuing.');
+      run.destination=null;
+    }
     const switched=run.planWindow&&current!==run.planWindow;
     if(switched){
       run.dead=[];run.last='';run.seen=[];run.names=null;run.pending=null;
@@ -764,7 +919,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // The title bar's own buttons say nothing about what the app can do.
     if(!items.some(i=>!/^(?:minimi[sz]e|maximi[sz]e|restore|close|system|application)$/i.test(i.name.trim()))||game){const out=await blind();if(out)return out;if(out===false)continue;}
     // The model remembers nothing between asks, so it is told what its last steps did (CAT-A572).
-    learnOpened(items);
+    learnOpened(items,screen.window);
     const names=namesOf(items);let note=null;
     if(!game&&run.moves.length>(run.movesAt||0)&&run.names){const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!run.names.includes(fold(i.name))).slice(0,8).map(i=>i.name);
       note=fresh.length?`(Those steps brought up: ${fresh.map(n=>`“${n.slice(0,30)}”`).join(', ')}. If opening this was the whole request, say finished with no steps.)`:'(Those steps brought up nothing new. If the job is done, say finished; a reload or a save often shows nothing. If not, try a different control, not the same one.)';
@@ -956,6 +1111,7 @@ const atHand=(text,type)=>type==='ai'&&DRAFT_TO.test(text.trim())||!text.trim().
 function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={}){
   if(typeof text==='string'&&intent){
     const request=text.trim();
+    if(smart&&!writing&&intent.type==='ai'&&require('./meaning.cjs').directedWorkflow(request))return request;
     // Keep ordinary writing requests in chat. Explicit unsent mail can use Metis.
     if(smart&&intent.type==='ai'&&request.length<=200&&simpleMail(request))
       return request;
@@ -1000,5 +1156,5 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
   if(!NAMED.test(s))return null;
   return HERE.test(s)||/^(?:turn|switch|toggle|enable|disable|go|mark|zoom|scroll|sort|click|press|freeze|block|report|snooze|react|raise|lower|blur|skip|empty|collapse|unfold|expand|lock|unlock|group|ungroup|resolve|invite)\b/.test(s)?text.trim():/^(?:change|move|insert|hide|remove|delete|close|expand|collapse|select|add|align|open|share|crop|resize|rotate|increase|decrease|apply)\b.*\b(?:the|my)\b/.test(s)?text.trim():null;
 }
-const namesApp=text=>IN_APP.test(fold(text));
+const namesApp=text=>IN_APP.test(fold(text))||Boolean(launchContext(text))||Boolean(require('./meaning.cjs').directedWorkflow(text)&&placeFor(text,null));
 module.exports={switchAsked,circling,placeFor,banner,fit,looksLikeDoing,SHOW_ME,mayBeTask,runCloudAction,cloudGoal,namesApp,isGame,parseShow,GAME,report,parseReply,canDo,undo,buildMessages,describeScreen,needsYes,refusal,parseCloudActions,SCHEMA,LIMITS,CONSENT};

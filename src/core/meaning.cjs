@@ -21,6 +21,7 @@ const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
 // What to compare: null when the sentence is not the kind that can be a command.
 function candidate(text,{apps=[]}={}){
+  if(directedWorkflow(text))return null;
   let said=tidy(text);
   const words=said.split(' ').length;
   if(said.length<4||words<2||words>14||/[/\\@:]/.test(said)||GUARD.test(said))return null;
@@ -110,4 +111,15 @@ class MeaningMatcher{
     }catch{return null;}finally{clearTimeout(timer);}
   }
 }
-module.exports={MeaningMatcher,candidate,decide,examples,explains};
+// Speech often omits the comma after the app name. Preserve each requested step.
+function directedWorkflow(text){
+  if(typeof text!=='string'||text.length>400||/[?\r\n]/.test(text))return false;
+  if(calculatorMode(text))return true;
+  return /^(?:(?:please|can you|could you) )*in [\w.-]+(?: [\w.-]+){0,3},? (?:switch to|calculate|select|click|press|filter|sort|change|turn on|turn off|open|set|find|search for|enable|disable)\b.+?(?:, | (?:and |and then |then |after that ))(?:then )?(?:open|launch|calculate|switch to|select|click|press|filter|sort|change|copy|paste|find|search|set|enable|disable|turn on|turn off)\b/i.test(text.trim().replace(/\s+/g,' '));
+}
+function calculatorMode(text){
+  if(typeof text!=='string')return null;
+  const m=/^(?:please )?(in calculator,? )?(?:switch to|enable) (scientific|standard)(?: mode)?( in calculator)?[.!]?$/i.exec(text.trim());
+  return m&&Boolean(m[1])!==Boolean(m[3])?m[2].toLowerCase():null;
+}
+module.exports={MeaningMatcher,candidate,decide,examples,explains,directedWorkflow,calculatorMode};

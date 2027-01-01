@@ -2,6 +2,27 @@
 // CAT-A501 / CAT-A502: the cloud action loop against a small pretend app, the request filter, and the moves it remembers.
 const test=require('node:test'),assert=require('node:assert/strict');
 const ca=require('../src/core/cloud-actions.cjs'),moves=require('../src/core/learned-moves.cjs');
+test('preserve app-directed workflows with or without a spoken comma',()=>{
+  const {candidate,directedWorkflow}=require('../src/core/meaning.cjs');
+  for(const text of ['In Calculator switch to Scientific, calculate 47 times 23, then open Paint.',
+    'In Calculator, switch to Scientific, calculate 47 times 23, then open Paint.',
+    'In Excel sort column A then open Notepad']){
+    assert.equal(candidate(text,{apps:['Calculator','Excel']}),null);
+    assert.equal(ca.cloudGoal(text,{type:'ai'},{smart:true}),text);
+    assert.ok(ca.namesApp(text));
+    assert.equal(directedWorkflow(text+'?'),false);
+  }
+  assert.equal(directedWorkflow('Explain how to switch to scientific then open Paint'),false);
+});
+test('Greek Calculator mode is verified locally without mistaking a menu item for the current mode',async()=>{
+  const goal='Switch to Scientific in Calculator';
+  const intent=require('../src/core/request-routing.cjs').interpretRequest(goal,{messages:[]});
+  assert.equal(intent.type,'ai');
+  const result=await ca.runCloudAction({goal,look:async()=>({window:{app:'CalculatorApp',title:'Calculator'},items:[]}),
+    words:async()=>'Επιστημονική Λειτουργία αριθμομηχανής',ask:async()=>assert.fail('unnecessary cloud request')});
+  assert.equal(result.state,'done');
+  assert.equal(result.requests,0);
+});
 const {interpretRequest}=require('../src/core/request-routing.cjs');const {writingRequest}=require('../src/core/command-request.cjs');
 
 // A pretend app: pressing a control may change what is on the screen.
@@ -184,6 +205,12 @@ test('“show me how” points and waits: Talby presses nothing, and the next st
   // Nobody does the step: it says whose turn it is and can be continued.
   at=0;let clock=0;const idle=await run({show:async()=>{},now:()=>clock+=20000});
   assert.equal(idle.state,'waiting');assert.match(idle.message,/Your turn: click “View”.*continue/);
+  clock=0;
+  const capableIdle=await run({capable:true,show:async()=>{},now:()=>{
+    if(clock>300000)throw Error('Missing handoff deadline');
+    return clock+=20000;
+  }});
+  assert.equal(capableIdle.state,'waiting');
 });
 test('showing learned steps asks no AI',async()=>{
   let at=0;const r=await ca.runCloudAction({goal:'g',settle:0,known:{moves:[{do:'click',name:'Wrap',kind:'Button'}],expect:'Wrapped'},

@@ -54,3 +54,17 @@ test('a slow reply is raced against the next model, and the loser is not punishe
   for(let i=0;i<3;i++)await accounts.act([{role:'user',content:'x'}]);
   assert.ok(asked.includes(asked[0],2));
 });
+test('action usage records provider retries and tokens without request or response content',async()=>{
+  const rows=[],{beginUsage}=require('../src/core/ai-usage.cjs');
+  let calls=0;
+  const accounts=createAccounts({store:memory(),serial:true,usage:()=>beginUsage({record:e=>rows.push(e)},{}),
+    fetcher:async url=>url.endsWith('/models')?{ok:true}:++calls===1?{status:429}:
+      {ok:true,json:async()=>({choices:[{message:{content:'private-output'}}],usage:{prompt_tokens:12,completion_tokens:3}})}});
+  await accounts.connect('groq',groq);
+  assert.equal(await accounts.act([{role:'user',content:'private-input'}]),'private-output');
+  const attempts=rows.filter(r=>r.record_type==='attempt');
+  assert.deepEqual(attempts.map(r=>r.request_status),['failed','success']);
+  assert.equal(attempts[1].provider,'groq');
+  assert.equal(attempts[1].usage.input_tokens,12);
+  assert.doesNotMatch(JSON.stringify(rows),/private-|gsk_/);
+});

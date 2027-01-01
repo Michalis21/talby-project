@@ -1,0 +1,26 @@
+'use strict';
+// Run the existing trial unchanged. Record only its synthetic events, never the desktop.
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
+const root=path.resolve(__dirname,'..');
+const dir=path.resolve(process.argv[2]||path.join(root,'..','paired-results'));
+fs.mkdirSync(dir,{recursive:true});
+const prompt=fs.readFileSync(path.join(__dirname,'paired-desktop.cjs'),'utf8').match(/^const goal='([^']+)';$/m)?.[1];
+if(!prompt)throw Error('Missing trial instructions');
+const hash=file=>require('node:crypto').createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const source=hash(path.join(__dirname,'paired-desktop.cjs'));
+const mode=process.argv[3];
+if(!['metis','external','prepare'].includes(mode))throw Error('Choose a trial mode');
+fs.writeFileSync(path.join(dir,'Prompt.txt'),prompt+'\r\n');
+console.log(prompt);
+if(mode==='prepare')process.exit(0);
+const args=mode==='metis'?['scripts/metis-live.cjs','--synthetic-groq','--paired']:['scripts/paired-visible.cjs','--external'];
+const stamp=new Date().toISOString();
+const child=spawnSync(require('electron'),args,{cwd:root,timeout:160000,encoding:'utf8',windowsHide:false});
+const line=child.stdout?.split(/\r?\n/).find(s=>s.startsWith('{"driver":'));
+const evidence=line?JSON.parse(line):null;
+const result={stamp,mode,source,exit:child.status,evidence};
+const file=path.join(dir,mode+'-'+stamp.replace(/[:.]/g,'-')+'.json');
+fs.writeFileSync(file,JSON.stringify(result,null,2),{flag:'wx'});
+console.log(file);
+console.log(evidence?JSON.stringify(evidence):'No evidence. Incomplete trial.');
+process.exitCode=child.status===0&&evidence?.passed?0:1;

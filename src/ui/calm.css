@@ -66,6 +66,17 @@ html:root body.nocturne-app.calm .message.user.from-voice{animation:calm-glide 3
 @keyframes calm-glide{from{opacity:0;transform:translate(-12%,-48px) scale(.92)}25%{opacity:1}}
 
 /* ---- Focus mode (Ctrl+.) ----------------------------------------------------------------- */
+body:not(.focus-mode) #exit-focus {display:none!important}
+body.focus-mode #exit-focus {
+  position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:50;
+  padding:0 16px;height:36px;border-radius:99px;white-space:nowrap;
+  font:inherit;font-size:13px;font-weight:600;cursor:pointer;-webkit-app-region:no-drag;
+  color:var(--shore-ink,CanvasText);background:color-mix(in srgb,currentColor 7%,transparent);
+  border:1px solid color-mix(in srgb,currentColor 22%,transparent);backdrop-filter:blur(16px);
+}
+body.focus-mode #exit-focus:hover {background:color-mix(in srgb,currentColor 14%,transparent)}
+body.focus-mode #exit-focus:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+body.focus-mode #thread {margin-top:48px}
 html:root body.nocturne-app.calm.focus-mode .rail,html:root body.nocturne-app.calm.focus-mode .composer-footnote{display:none}
 html:root body.nocturne-app.calm.focus-mode .app-frame{grid-template-columns:minmax(0,1fr);max-width:900px}
 

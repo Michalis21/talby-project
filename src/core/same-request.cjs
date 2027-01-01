@@ -8,9 +8,9 @@ const LEAD=/^(?:(?:hey|ok|okay|so|um+|uh+) )*(?:talby |tolby )?(?:(?:please|kind
 const TAIL=/(?: (?:please|for me|thanks|thank you|now|right now|again))+$/;
 const LITTLE=new Set(['the','a','an','my','please']);
 // Verbs are only read as verbs where a request starts, so “open the Start menu” keeps its “Start”.
-const VERBS=[[['make','create','add'],'make'],[['open','launch','start','bring up','pull up','go to','goto'],'open'],[['turn on','switch on','enable','activate'],'on'],
-  [['turn off','switch off','disable','deactivate'],'off'],[['find','search for','look for','look up','search'],'find'],[['change','set','switch'],'set'],
-  [['close','exit','quit'],'close'],[['increase','raise'],'raise'],[['decrease','lower','reduce'],'lower']];
+const VERBS=[[['make','create','add'],'make'],[['open','launch','start','bring up','open up','pull up','go to','goto'],'open'],[['turn on','switch on','enable','activate'],'on'],
+  [['turn off','switch off','disable','deactivate'],'off'],[['find','locate','search for','look for','look up','search'],'find'],[['change','set','switch'],'set'],
+  [['close','exit','quit'],'close'],[['increase','raise','turn up'],'raise'],[['decrease','lower','reduce','turn down'],'lower']];
 const NOUNS={picture:'photo',pictures:'photos',image:'photo',images:'photos',directory:'folder',preferences:'settings',options:'settings',called:'named',doc:'document',film:'movie',films:'movies'};
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 // The meaning-carrying words, each remembering which of the person's own words it came from.
@@ -25,6 +25,11 @@ function words(goal,app=''){
   // “turn dark mode on” is “turn on dark mode”.
   const split=/^(turn|switch) .+ (on|off)$/.exec(text());
   if(split&&!/^(?:turn|switch) (?:on|off) /.test(text())){const end=said.pop();said.splice(1,0,end);}
+  // Keep the original token positions so named values still bind to the right words.
+  if(/^turn (?:the )?(?:volume|brightness|sound) (?:up|down)$/.test(text())){
+    const direction=said.pop();
+    said.splice(1,0,direction);
+  }
   const out=[];
   const line=text();
   for(const [ways,plain] of VERBS){const way=ways.find(w=>line===w||line.startsWith(w+' '));

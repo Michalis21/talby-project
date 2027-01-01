@@ -126,15 +126,14 @@ async function runSpeech(action,{engine,settings={},save,lastAnswer,readSelectio
     return local(a.enabled?'Talby will read its answers aloud after you speak to it. Say “Stop reading answers aloud” to turn this off.':'Talby won’t read answers aloud any more. Say “Read that aloud” whenever you want to hear one.');
   }
   if(a.op==='stop'){const was=await engine.stop();return local(was?'Stopped reading.':'Talby wasn’t reading anything.');}
-  const voices=(await engine.voices()).filter(v=>v&&typeof v.name==='string').slice(0,200);
-  if(!voices.length)throw Object.assign(new Error('No speech voices are installed in Windows. Add one in Settings > Time & language > Speech.'),{notStarted:true});
+  const voices=(await engine.voices()).filter(v=>v&&typeof v.name==='string'&&/^en(?:-|$)/i.test(v.lang)).slice(0,200);
+  if(!voices.length)throw Object.assign(new Error('No English speech voices are installed in Windows. Add one in Settings > Time & language > Speech.'),{notStarted:true});
   if(a.op==='voices'){
     const byLang=l=>voices.filter(v=>String(v.lang).toLowerCase().startsWith(l)).map(v=>v.name.replace(/^Microsoft /,'').replace(/ - .*$/,'')+(v.name===settings.speechVoice?' (in use)':''));
-    const en=byLang('en'),el=byLang('el');
-    return local(`English voices: ${en.join(', ')||'none'}.\nGreek voices: ${el.join(', ')||'none installed (add one in Settings > Time & language > Speech)'}.`);
+    return local('English voices: '+(byLang('en').join(', ')||'none installed')+'.');
   }
   if(a.op==='voice'){
-    const lang=languageOf(lastAnswer||'')==='el'&&voices.some(v=>/^el/i.test(v.lang))?'el':'en';
+    const lang='en';
     const pool=voices.filter(v=>String(v.lang).toLowerCase().startsWith(lang));
     let chosen=null;
     if(a.natural){
@@ -161,7 +160,7 @@ async function runSpeech(action,{engine,settings={},save,lastAnswer,readSelectio
   const text=a.pace?briefSpeech(lastAnswer).text:speakableText(selection?await readSelection():lastAnswer);
   const base=settings.speechRate||RATE.normal,rate=a.pace?require('./say-again.cjs').pacedRate(base,a.pace):base;
   if(!text)throw Object.assign(new Error(selection?'Nothing is selected. Highlight the text in the app you’re using (Ctrl+A selects a whole page), then ask again.':'There’s no answer to read yet.'),{notStarted:true});
-  const lang=languageOf(text),voice=pickVoice(voices,{lang,preferred:settings.speechVoice});
+  const lang='en',voice=pickVoice(voices,{lang,preferred:settings.speechVoice});
   if(!voice)throw Object.assign(new Error(`No ${LANG_NAME[lang]} voice is installed in Windows, so Talby can’t read this aloud. Add one in Settings > Time & language > Speech.`),{notStarted:true});
   const r=await engine.speak({text,voice:voice.name,rate,lang:voice.lang});
   if(!r?.started)throw Object.assign(new Error('Windows didn’t start speaking. Check that your speakers are on and try again.'),{notStarted:true});
