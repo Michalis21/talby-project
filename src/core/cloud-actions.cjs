@@ -90,12 +90,11 @@ function describeScreen(screen){
 }
 const downloadSort=/^sort (?:my )?downloads by (size|date|name|type)\.?$/i;
 const bodyField=i=>/^(?:message body|email body|body|Σώμα μηνύματος)$/iu.test(i?.name)&&/^(?:Edit|Document)$/i.test(i.kind);
-const simpleMail=goal=>newDraft(goal)&&
-  /\b(?:do not send|don['’]t send|leave (?:it )?unsent)\b/i.test(goal)&&
-  !/@|\b(?:to|subject|attach|cc|bcc)\b/i.test(goal);
+const {mailTarget,documentPrompt,editor:documentEditor}=require('./writing-target.cjs');
+const simpleMail=goal=>Boolean(mailTarget(goal));
 const draftOnly=goal=>/\b(?:do not send|don['’]t send|leave (?:it )?unsent)\b/i.test(goal)||
   (/\bdraft\b/i.test(goal)&&!/\b(?:send|publish) (?:the |my |this )?draft\b/i.test(goal));
-const newDraft=goal=>/^(?:please )?(?:write|create|compose|prepare) (?:me )?(?:a |an )?(?:new )?(?:email )?draft\b/i.test(goal)&&draftOnly(goal);
+const newDraft=goal=>simpleMail(goal)||/^(?:please )?(?:write|create|compose|prepare) (?:me )?(?:a |an )?(?:new )?(?:email )?draft\b/i.test(goal)&&draftOnly(goal);
 const filterView=goal=>/\b(?:(?:filter|sort) (?:(?:the|these|this|my) )?(?:rows|table|sheet|data|column|range)|(?:show|display|hide) (?:only )?(?:the )?rows)\b/i.test(goal)&&!/\bformula\b/i.test(goal);
 function taskHint(goal,window){
   if(/\bbold\b/i.test(goal)&&/\bfreeze\b/i.test(goal))
@@ -339,7 +338,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   // Waits only as long as the screen is still changing (CAT-A595): it moves on once something new has appeared and held still.
   const print=s=>JSON.stringify([identity(s.window),s.window?.title,s.items.map(i=>[i.name,i.kind,i.state,i.ref])]);
   const settled=async(was,cap)=>{let last=was;for(let spent=0;spent<cap;spent+=settle){await wait(settle,signal);const seen=print(await look());if(seen!==was&&seen===last)return;last=seen;}};
-  const place=!resume&&!show&&!local&&!known&&!maybe&&placeFor(goal,screen.window);
+  const place=!resume&&!show&&!local&&!known&&!maybe&&!documentPrompt(goal)&&placeFor(goal,screen.window);
   const end=(state,message,more={})=>({state,message:state==='done'&&AGAINST_PEOPLE.test(goal)?'The online match is open. Your moves are yours: playing a real person for you would be cheating them.':run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
   if(place){
     say(`Going to ${place}…`);
@@ -826,9 +825,49 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       filter:'I couldn’t verify the selected filter in Excel.'};
     return end(run.moves.length?'unproven':'stuck',reason[task.kind]);
   }
+  // The model supplies prose only. No document text, control names or
+  // window titles are included in this request, and only one insertion is allowed.
+  const prompt=documentPrompt(goal);
+  if(prompt&&!show&&!known&&capable){
+    if(resume||run.typed)return end('unproven','Check the document before inserting more text.');
+    if(paused())return end('paused','You took over before I started writing.');
+    const field=documentEditor(screen),w=screen.window;
+    if(!field||!w?.handle||!w.pid)return end('stuck','Place the cursor in the open document and try again.');
+    const content=raw=>{
+      const plan=parseReply(raw,0),line=plan?.steps?.[0];
+      return plan?.steps.length===1&&line.do==='type'&&line.text.length<=350&&/[a-z]/i.test(line.text)&&!/[\r\n\x00-\x1f]/.test(line.text)?line:null;
+    };
+    const messages=[{role:'system',content:'Write one short paragraph in English, at most 350 characters. No placeholders, commands or formatting. Return JSON {"steps":[{"do":"type","text":"paragraph"}],"finished":false,"expect":"","say":""}.'},{role:'user',content:redact(prompt)}];
+    messages.usable=raw=>Boolean(content(raw));
+    reviewed={title:w.title,focus:focusKey(screen)};
+    run.planWindow=identity(w);
+    run.requests++;
+    let line;
+    try{line=content(await ask(messages,SCHEMA));}
+    catch(error){if(signal?.aborted)throw error;return end('stuck','I couldn’t prepare the paragraph. Nothing was typed.');}
+    if(!line)return end('stuck','I couldn’t prepare a single paragraph. Nothing was typed.');
+    if(run.before?.includes(' '+fold(line.text)+' '))return end('unproven','That text already appears in the document. I didn’t insert a duplicate.');
+    run.queue=[line];
+    const out=await drain();if(out)return out;
+    if(!run.typed)return end('unproven','I couldn’t confirm the insertion.');
+    for(const delay of settle?[0,1,3]:[0]){
+      if(delay)await wait(settle*delay,signal);
+      if(paused())break;
+      try{
+        const after=await look();
+        if(identity(after.window)!==identity(w)||refusal(after.window)||documentEditor(after)?.ref!==field.ref)break;
+        const labels=await windowLabels(after.window,words);
+        if(labels&&labels.includes(line.text))return end('done','I inserted the text in the document.');
+      }catch(error){if(signal?.aborted)throw error;break;}
+    }
+    return end('unproven','I typed once but couldn’t verify the text. Check the document before retrying.');
+  }
+  const mail=mailTarget(goal);
+  if(mail?.app&&!new RegExp('\\b'+mail.app+'\\b','i').test(screen.window?.title||''))
+    return end('stuck','Open the requested mail app first. Nothing was sent.');
   // Only begin a new draft when the mail app offers a single Compose action.
   // Route it through the same focus and permission checks as model steps.
-  if(capable&&!resume&&!known&&!show&&!maybe&&newDraft(goal)&&!/@|\b(?:to|subject|attach|cc|bcc)\b/i.test(goal)&&
+  if(capable&&!resume&&!known&&!show&&!maybe&&newDraft(goal)&&(mail||!/@|\b(?:to|subject|attach|cc|bcc)\b/i.test(goal))&&
       /^(?:chrome|msedge|firefox|outlook|olk)(?:\.exe)?$/i.test(screen.window?.app||'')&&
       /(?:\binbox\b|εισερχόμενα|σύνθεση μηνύματος|compose (?:mail|message)).*\b(?:gmail|outlook)\b/iu.test(screen.window?.title||'')){
     const compose=screen.items.filter(i=>/^(?:compose|new email|new mail|Σύνταξη)$/iu.test(i.name)&&i.kind==='Button');
@@ -1130,7 +1169,7 @@ function cloudGoal(text,intent,{afterAnswer=false,writing=false,smart=false}={})
     const request=text.trim();
     if(smart&&!writing&&intent.type==='ai'&&require('./meaning.cjs').directedWorkflow(request))return request;
     // Keep ordinary writing requests in chat. Explicit unsent mail can use Metis.
-    if(smart&&intent.type==='ai'&&request.length<=200&&simpleMail(request))
+    if(smart&&intent.type==='ai'&&(simpleMail(request)||documentPrompt(request)))
       return request;
     if(smart&&intent.type==='ai'&&['filter','commit'].includes(workflow(request)?.kind))return request;
     // Keep counted zoom local. A page reference alone shouldn't trigger a screen read.
