@@ -12,7 +12,7 @@ const {quoteUntrusted}=require('./untrusted.cjs');
 const {withProof}=require('./answer-proof.cjs');
 const {blocked,redact,fold}=require('./screen-memory.cjs');
 const {workflow,nextAction,playerClock}=require('./guarded-workflows.cjs');
-const {windowLabels}=require('./window-labels.cjs');
+const {windowLabels,nativeWindow}=require('./window-labels.cjs');
 const {validateKeyStep}=require('./key-press.cjs');
 const {withWords}=require('./screen-words.cjs');
 const appMap=require('./app-map.cjs');
@@ -624,6 +624,26 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
           if(delay)await wait(delay,signal);
           signal?.throwIfAborted();
           if(paused())return {stop:end('paused','You took over. I stopped checking the result.')};
+          // Capture short-lived native status text before enumerating controls.
+          // Require a second exact read after verifying the same foreground process.
+          if(!delay&&nativeWindow(screen.window)&&screen.window.pid){
+            const source=screen.window;
+            let labels;
+            try{labels=await windowLabels(source,words);}
+            catch(error){
+              // A legitimate window transition needs the normal discovery path.
+              if(error?.code!=='focus_changed')throw error;
+            }
+            if(hasStatus(milestone,screen,labels)){
+              const current=await look(),active=current.window;
+              const stable=identity(active)===identity(source)&&!refusal(active)&&
+                hasStatus(milestone,current,await windowLabels(active,words));
+              signal?.throwIfAborted?.();
+              if(paused())return {stop:end('paused','You took over. I stopped checking the result.')};
+              if(stable)return {stop:end('done','',{expect:milestone})};
+              return {stop:end('unproven','The requested status appeared briefly. I stopped before the next action.')};
+            }
+          }
           const after=await look(),w=after.window;
           if(!w?.handle||!w.pid||refusal(w)||w.handle!==screen.window?.handle||w.app!==screen.window.app)break;
           if(!hasStatus(milestone,after,await windowLabels(w,words)))continue;
@@ -639,7 +659,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       }
     }else await wait(step.do==='type'?settle/3:settle,signal);
     // Read the new state independently of the model's completion claim.
-    if(!known&&!game&&!show&&step.do==='click'&&screen.window?.handle){
+    if(!milestone&&!known&&!game&&!show&&step.do==='click'&&screen.window?.handle){
       const {actionReceipt}=require('./action-receipt.cjs');
       const receipt=actionReceipt(goal,item.name,newDraft(goal)&&run.typed);
       if(receipt){
