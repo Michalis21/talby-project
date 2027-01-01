@@ -26,7 +26,7 @@ jobs:
           BENCH_KEY: ${{ secrets.BENCH_KEY }}
           MODELS: ${{ inputs.models }}
           GAP: ${{ inputs.gap }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: free-ai-bench, path: bench.json }
   # The model Talby ships, on a plain Windows runner: can it plan screen tasks with nothing leaving the PC?
   on-device:
@@ -56,5 +56,5 @@ jobs:
           } finally { Stop-Process -Id $p.Id -Force }
         env:
           BENCH_URL: http://127.0.0.1:8080/v1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: on-device-bench, path: bench.json }
