@@ -331,6 +331,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     return s;
   };
   const visible=async()=>screen.window?` ${fold([screen.window.title,...screen.items.map(x=>x.name),await words(screen.window),screen.text||''].join(' '))} `:' ';
+  const takeover=()=>{
+    signal?.throwIfAborted?.();
+    return paused()?{state:'paused',message:'You took over. I stopped before the next action.',run,requests:run.requests,steps:count(run,true)}:null;
+  };
+  const initialPause=takeover();if(initialPause)return initialPause;
   const notePrompt=notepadPrompt(goal);
   if(!notePrompt&&!resume&&!show&&!game&&!/cookie/i.test(goal)&&screen.window&&!refusal(screen.window)){
     const no=banner(screen.items);
@@ -345,6 +350,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const end=(state,message,more={})=>({state,message:state==='done'&&AGAINST_PEOPLE.test(goal)?'The online match is open. Your moves are yours: playing a real person for you would be cheating them.':run.cleared&&state==='done'?`${message}\n\nA cookie banner was in the way, so I turned it down.`:message,run,requests:run.requests,steps:count(run,true),...more});
   if(place){
     say(`Going to ${place}…`);
+    const stop=takeover();if(stop)return stop;
     const opened=await open(place);
     if(opened===false&&!require('./window-control.cjs').processesFor(place).guess)
       return end('stuck','I couldn’t open the requested app. Nothing was entered.');
@@ -357,11 +363,27 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   }
   // A switch named in the request and standing in front needs no AI (CAT-A660): flipped, then read back.
   const flip=!resume&&!show&&!game&&!known&&!local&&screen.window&&!refusal(screen.window)&&switchAsked(goal,screen.items);
-  if(flip&&flip.item.state!==flip.want){
-    const {item,want}=flip,said=`“${item.name}”`;run.acted=true;
-    await click(item,screen.window.handle,'click');await wait(settle*2,signal);screen=await look();
-    const now_=screen.items.find(i=>i.name===item.name&&i.kind===item.kind);(run.flipped||(run.flipped=[])).push(item.name);run.done.push(`Clicked ${said}`);
-    if(now_?.state===want)return end('done','',{switched:`${said} is now ${want}. I read the switch back.`});
+  if(flip&&(capable||flip.item.state!==flip.want)){
+    const {item,want}=flip,said='“'+item.name+'”',origin=identity(screen.window);
+    const stop=takeover();if(stop)return stop;
+    if(item.state===want)return end('done','',{switched:said+' is already '+want+'.'});
+    run.acted=true;
+    await click(item,screen.window.handle,'click');
+    (run.flipped||(run.flipped=[])).push(item.name);
+    run.done.push('Clicked '+said);
+    // A second press reverses a successful toggle. Poll only, even after a slow redraw.
+    for(const delay of settle?[0,1,2,4]:[0]){
+      if(delay)await wait(settle*delay,signal);
+      const before=takeover();if(before)return before;
+      screen=await look();
+      const after=takeover();if(after)return after;
+      if(identity(screen.window)!==origin||refusal(screen.window))break;
+      const current=switchAsked(goal,screen.items)?.item;
+      if(!current)continue;
+      if(current.kind!==item.kind||current.ref!==item.ref)break;
+      if(current.state===want)return end('done','',{switched:said+' is now '+want+'. I read the switch back.'});
+    }
+    return end('unproven','I pressed '+said+' once but could not confirm the change. I did not press it again.');
   }
   // Your turn, then mine (CAT-A586): stuck partway, it waits for the person's one step, sees the screen change and finishes.
   const takeTurns=async()=>{
@@ -419,6 +441,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const focusKey=frame=>JSON.stringify(frame.items.filter(i=>i.state==='focused')
     .map(i=>[i.ref,i.kind,i.name]));
   const perform=async step=>{
+    // The basic planner can still describe current settings, but cannot undo them.
+    if(flip&&flip.item.state===flip.want)
+      return {stop:end('done','',{switched:'“'+flip.item.name+'” is already '+flip.want+'.'})};
     if(step.do==='type'&&filterView(goal)&&/^\s*[=+@]/.test(step.text))
       return {stop:end('stuck','I stopped before entering a formula. Use the column filter to change which rows are visible.')};
     if(step.do==='key'&&step.combo==='ctrl+shift+n'&&ALREADY_SEEN.test(run.goal)&&!run.kept){run.kept=true;run.done.push('(A new private window hides nothing already done. Remove it from the history instead.)');return {lost:true};}
@@ -592,8 +617,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
             identity(w)!==identity(screen.window)||!receipts.calculatorProof(sequence,w,await windowLabels(w,words)))
             return {stop:end('unproven','I couldn’t verify the calculation before switching apps.')};
           signal?.throwIfAborted?.();
-          if(paused()||identity((await look()).window)!==identity(w))return {stop:end('paused','The active window changed.')};
+          if(identity((await look()).window)!==identity(w)||paused())return {stop:end('paused','The active window changed.')};
         }
+        signal?.throwIfAborted?.();
         if(await open(step.name)===false)return {lost:true};
       }
       else await keys(step,screen.window);
