@@ -716,7 +716,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.queue=null;return null;
   };
   const proven=async()=>{
-    if(milestone&&!run.guard)return false;
+    if(milestone&&!run.guard||require('./action-receipt.cjs').exportFormat(goal))return false;
     if(sequence)return false; // Neither the final window nor an AI claim proves both steps.
     if(!run.expect||newDraft(goal)&&!run.typed)return false;
     const header=/\b(?:header|top|first) row\b/i.test(goal)&&/\bbold\b/i.test(goal)&&/\bfreeze\b/i.test(goal);
