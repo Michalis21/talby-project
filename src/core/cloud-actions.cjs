@@ -662,10 +662,28 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     return {};
   };
   // Runs the queued steps. Returns a final result, or null to look again.
+  // The user's stop condition outranks queued actions and model predictions.
+  const checkStop=async()=>{
+    if(!milestone||run.guard||run.typed)return null;
+    const frame=await look(),w=frame.window;
+    if(!w?.handle||!w.pid||refusal(w))return end('unproven','I couldn’t verify the active window.');
+    if(!hasStatus(milestone,frame,await windowLabels(w,words)))return null;
+    if(!run.moves.length||run.before?.includes(' '+fold(milestone)+' '))
+      return end('unproven','The requested status was already visible. I stopped without repeating the action.');
+    const again=await look();
+    signal?.throwIfAborted?.();
+    if(paused())return end('paused','You took over. I stopped checking the result.');
+    if(identity(again.window)!==identity(w)||refusal(again.window)||identity(screen.window)!==identity(w)||
+       run.controlApps?.[run.moves.length-1]?.window!==identity(w)||
+       !hasStatus(milestone,again,await windowLabels(again.window,words)))
+      return end('unproven','The requested status changed. I stopped before the next action.');
+    return end('done','',{expect:milestone});
+  };
   const drain=async()=>{
     while(run.queue?.length){
       if(paused())return end('paused',`You took over, so I stopped after ${count(run)}. Say “continue” and I’ll look again and carry on.`);
       if(run.done.length-from.steps>=most.steps)return game?played():end('stuck',`I stopped after ${count(run)}, because this is taking longer than it should.`);
+      const stop=await checkStop();if(stop)return stop;
       const r=await perform(run.queue[0]);
       if(r.stop)return r.stop;
       if(r.ask)return end('approval',`Next is “${r.ask}”, which can’t be taken back, so I’ve paused. Say “Go ahead” and I’ll do it, or just carry on to leave it.`,{window:r.window});
@@ -675,6 +693,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     run.queue=null;return null;
   };
   const proven=async()=>{
+    if(milestone&&!run.guard)return false;
     if(sequence)return false; // Neither the final window nor an AI claim proves both steps.
     if(!run.expect||newDraft(goal)&&!run.typed)return false;
     const header=/\b(?:header|top|first) row\b/i.test(goal)&&/\bbold\b/i.test(goal)&&/\bfreeze\b/i.test(goal);
@@ -1054,6 +1073,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       const after=await look(),want=fold(run.expect),shown=fold(pressed.name||'')===want||namesOf(after.items).some(n=>fold(n)===want&&!run.planned?.includes(n));
       if(shown&&run.planned&&unseen(after.items,run.planned)>=2){run.doubted=true;run.finished=false;run.expect='';run.last='';continue;}}
     if(run.finished){
+      if(milestone&&!run.guard)return (await checkStop())||end('unproven','I couldn’t confirm the requested status.');
       if(await proven())return end('done','',{expect:run.expect});
       const value=namedIn(goal);
       if(value&&!game&&!run.typed&&!run.named){
