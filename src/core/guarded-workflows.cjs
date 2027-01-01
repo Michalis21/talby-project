@@ -2,7 +2,8 @@
 // Narrow, single-intent requests. Controls are resolved again before every action.
 const numbers=['zero','one','two','three','four','five','six','seven','eight'];
 function workflow(goal){
-  if(/^(?:please )?(?:make (?:the )?(?:first|header|top) row bold and freeze it|bold and freeze (?:the )?(?:first|header|top) row)[.!]?$/i.test(goal))
+  const header=String(goal).replace(/^(?:(?:can|could|would) you |please )+/i,'').replace(/^(?:in (?:microsoft )?excel,? )/i,'').replace(/,? (?:and then|then) /i,' and ');
+  if(/^(?:make (?:the )?(?:first|header|top) row bold and freeze it|(?:bold and freeze|freeze and bold) (?:the )?(?:first|header|top) row|bold (?:the )?(?:first|header|top) row and freeze it|freeze (?:the )?(?:first|header|top) row and make it bold)[.!?]?$/i.test(header))
     return {kind:'header'};
   const browser=/^(?:please )?(?:make|set) (?:google )?(chrome|firefox|edge) (?:as )?(?:my |the )?default browser[.!]?$/i.exec(goal);
   if(browser)return {kind:'browser',name:({chrome:'Google Chrome',edge:'Microsoft Edge',firefox:'Firefox'})[browser[1].toLowerCase()]};
@@ -40,7 +41,7 @@ function playerClock(items){
   if(samples.size===1)return samples.values().next().value;
   if(samples.size>1)return {ambiguous:true};
 }
-function nextAction(task,frame,text,moves){
+function nextAction(task,frame,text,moves,observation=null){
   if(text==null)return null;
   const {items,window:w}=frame,app=w?.app?.replace(/\.exe$/i,'').toLowerCase(),title=w?.title||'';
   const find=name=>unique(items,i=>eq(i.name,name));
@@ -51,8 +52,23 @@ function nextAction(task,frame,text,moves){
   const selected=i=>i&&['on','selected'].includes(i.state);
   const visited=name=>moves.some(m=>eq(m.name,name));
   if(task.kind==='header'&&app==='excel'){
-    const bold=labels.some(l=>/^(?:header|first|top) row (?:is )?bold$/i.test(l));
-    const frozen=labels.some(l=>/^(?:header|first|top) row (?:is )?frozen$/i.test(l))||selected(find('Freeze Top Row'));
+    // Excel hides Home's Bold toggle when View opens. Carry its observed
+    // state only while the same selected row and worksheet stay visible.
+    const row=find('Row 1'),toggle=find('Bold');
+    const sheets=items.filter(i=>i.kind==='TabItem'&&selected(i)&&/^Sheet\d+$/i.test(i.name));
+    const key=selected(row)&&row.ref&&sheets.length===1&&sheets[0].ref?
+      JSON.stringify([w.pid,w.started,w.handle,w.title,sheets[0].ref,sheets[0].name,row.ref]):null;
+    if(observation?.key&&observation.key!==key){observation.changed=true;return null;}
+    if(observation?.changed)return null;
+    if(observation&&key)observation.key=key;
+    const both=labels.some(l=>/^(?:header|first|top) row (?:is )?(?:bold and frozen|frozen and bold)[.!]?$/i.test(l));
+    const negative=labels.some(l=>/^(?:header|first|top) row (?:is )?(?:not bold|not frozen|unfrozen)[.!]?$/i.test(l));
+    const explicit=both||labels.some(l=>/^(?:header|first|top) row (?:is )?bold[.!]?$/i.test(l));
+    const current=selected(row)&&selected(toggle);
+    if(observation&&key&&(toggle||explicit||negative))observation.bold=Boolean(!negative&&(current||explicit));
+    const bold=!negative&&(explicit||current||key&&observation?.bold);
+    const frozen=!negative&&(both||labels.some(l=>/^(?:header|first|top) row (?:is )?frozen[.!]?$/i.test(l))||selected(find('Freeze Top Row')));
+    if(n&&row?.state==='off')return null;
     if(bold&&frozen)return {proof:'Header row bold and frozen'};
     if(!n)return click(find('Row 1'));
     if(!visited('Bold')&&!selected(find('Bold'))&&!bold&&!visited('View'))return click(find('Bold'));

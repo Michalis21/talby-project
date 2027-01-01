@@ -378,11 +378,12 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   const learnOpened=(items,window)=>{const p=run.pending;if(!p)return;
     if(p.window!==identity(window)){run.pending=null;return;}const fresh=items.filter(i=>i.kind!=='Words'&&i.name&&!p.had.has(fold(i.name)));
     if(fresh.length){(run.inside||(run.inside=[])).push({app:p.app,from:p.from,to:fresh.map(i=>({name:i.name,kind:i.kind}))});run.pending=null;}};
+  const headerObservation={};
   const guardedStep=async task=>{
     const n=run.moves.length;
     const read=['browser','wifi','header'].includes(task.kind)||task.kind==='filter'&&(n===0||n>=4)||task.kind==='commit'||task.kind==='table'&&n===2;
     const labels=read?await windowLabels(screen.window,words):'';
-    const next=nextAction(task,screen,labels,run.moves);
+    const next=nextAction(task,screen,labels,run.moves,task.kind==='header'?headerObservation:null);
     if(task.kind==='play'){
       const clock=playerClock(screen.items);
       if(clock)run.guard.hasClock=true;
