@@ -29,7 +29,7 @@ function notepadPrompt(text){
   return documentPrompt(m[1]+' in this document');
 }
 function newNote(w){
-  return /^notepad(?:\.exe)?$/i.test(w?.app||'')&&/^Untitled - Notepad$/i.test(w.title||'');
+  return /^notepad(?:\.exe)?$/i.test(w?.app||'')&&/^(?:Untitled - Notepad|Χωρίς τίτλο - Σημειωματάριο)$/iu.test(w.title||'');
 }
 function editor(frame){
   const app=frame.window?.app?.replace(/\.exe$/i,'').toLowerCase();

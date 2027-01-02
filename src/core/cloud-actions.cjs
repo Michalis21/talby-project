@@ -12,7 +12,7 @@ const {quoteUntrusted}=require('./untrusted.cjs');
 const {withProof}=require('./answer-proof.cjs');
 const {blocked,redact,fold}=require('./screen-memory.cjs');
 const {workflow,nextAction,playerClock}=require('./guarded-workflows.cjs');
-const {windowLabels,nativeWindow}=require('./window-labels.cjs');
+const {windowLabels,nativeWindow,documentCheck}=require('./window-labels.cjs');
 const {validateKeyStep}=require('./key-press.cjs');
 const {withWords}=require('./screen-words.cjs');
 const appMap=require('./app-map.cjs');
@@ -361,6 +361,31 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       else return end('paused','I couldn’t confirm the requested app. Bring it to the front to continue.');
     }
   }
+  // Notepad restores unsaved tabs. Start a new one without altering the restored file.
+  if(notePrompt&&!newNote(screen.window)){
+    const prior=screen.window;
+    const addTab=f=>f.items.filter(i=>i.kind==='Button'&&/^(?:Add new tab|New tab|Προσθήκη νέας καρτέλας)$/iu.test(i.name));
+    const candidates=addTab(screen);
+    if(!/^notepad(?:\.exe)?$/i.test(prior?.app)||candidates.length!==1||!candidates[0].ref)
+      return end('stuck','Open a blank Notepad tab first. I left the current document untouched.');
+    const current=await look(),buttons=addTab(current);
+    if(identity(current.window)!==identity(prior)||current.window.title!==prior.title||refusal(current.window)||
+       buttons.length!==1||buttons[0].ref!==candidates[0].ref||paused())
+      return end('paused','The Notepad window changed. I stopped before opening a new tab.');
+    signal?.throwIfAborted?.();
+    await click(buttons[0],prior.handle,'click');
+    for(const delay of settle?[0,1,2,4]:[0]){
+      if(delay)await wait(settle*delay,signal);
+      const stop=takeover();if(stop)return stop;
+      screen=await look();
+      if(identity(screen.window)!==identity(prior)||refusal(screen.window))
+        return end('paused','The active window changed. Nothing was typed.');
+      if(newNote(screen.window)&&documentEditor(screen))break;
+      if(!newNote(screen.window)&&screen.window.title!==prior.title)break;
+    }
+    if(!newNote(screen.window)||!documentEditor(screen))
+      return end('unproven','I couldn’t verify a new Notepad tab. Nothing was typed.');
+  }
   // A switch named in the request and standing in front needs no AI (CAT-A660): flipped, then read back.
   const flip=!resume&&!show&&!game&&!known&&!local&&screen.window&&!refusal(screen.window)&&switchAsked(goal,screen.items);
   if(flip&&(capable||flip.item.state!==flip.want)){
@@ -437,7 +462,7 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
   };
   // The model can take seconds. A tab or focused field can change within
   // the same native window. Keep this snapshot local to one planning turn.
-  let reviewed=null;
+  let reviewed=null,documentRef=null;
   const focusKey=frame=>JSON.stringify(frame.items.filter(i=>i.state==='focused')
     .map(i=>[i.ref,i.kind,i.name]));
   const perform=async step=>{
@@ -611,6 +636,12 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
         original.length!==1||current.length!==1||!original[0].ref||
         ['ref','kind','name'].some(k=>original[0][k]!==current[0][k]))
         return {stop:end('stuck','The input changed. I stopped before sending keystrokes.')};
+      if(documentRef&&step.do==='type'){
+        const check=await documentCheck(w,documentRef,step.text).catch(()=>null);
+        signal?.throwIfAborted?.();
+        if(!check?.ready||check.match!==false||notePrompt&&!check.empty)
+          return {stop:end('stuck','I couldn’t confirm a writable cursor without selected or duplicate text. Nothing was typed.')};
+      }
     }
     signal?.throwIfAborted?.();
     if(paused())return {stop:end('paused','You took over. I stopped before the next action.')};
@@ -915,6 +946,12 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(paused())return end('paused','You took over before I started writing.');
     const field=documentEditor(screen),w=screen.window;
     if(!field||!w?.handle||!w.pid)return end('stuck','Place the cursor in the open document and try again.');
+    if(nativeWindow(w)&&field.kind==='Document'){
+      documentRef=field.ref;
+      const check=await documentCheck(w,documentRef,' ').catch(()=>null);
+      if(!check?.ready||notePrompt&&!check.empty)
+        return end('stuck','Place the cursor in a writable document without selecting text. Nothing was typed.');
+    }
     const content=raw=>{
       const plan=parseReply(raw,0),line=plan?.steps?.[0];
       return plan?.steps.length===1&&line.do==='type'&&line.text.length<=350&&/[a-z]/i.test(line.text)&&!/[\r\n\x00-\x1f]/.test(line.text)?line:null;
@@ -938,8 +975,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       try{
         const after=await look();
         if(identity(after.window)!==identity(w)||refusal(after.window)||documentEditor(after)?.ref!==field.ref)break;
-        const labels=await windowLabels(after.window,words);
-        if(labels&&labels.includes(line.text))return end('done','I inserted the text in the document.');
+        const confirmed=documentRef?(await documentCheck(after.window,documentRef,line.text))?.match===true:
+          (await windowLabels(after.window,words))?.includes(line.text);
+        if(confirmed)return end('done','I inserted the text in the document.');
       }catch(error){if(signal?.aborted)throw error;break;}
     }
     return end('unproven','I typed once but couldn’t verify the text. Check the document before retrying.');

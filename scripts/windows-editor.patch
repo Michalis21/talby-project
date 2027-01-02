@@ -1,0 +1,169 @@
+diff --git a/desktop/native-host/TalbyDesktopHost.cs b/desktop/native-host/TalbyDesktopHost.cs
+index f5c58ac2..b1ce8c5d 100644
+--- a/desktop/native-host/TalbyDesktopHost.cs
++++ b/desktop/native-host/TalbyDesktopHost.cs
+@@ -406,7 +406,31 @@ internal static class TalbyDesktopHost {
+         string kind=info.ControlType.ProgrammaticName.Replace("ControlType.","");object pattern;
+         // Read the name first: Windows looks it up on every use, and a button that closed its own dialog has none left.
+         string pressed=info.Name;
+-        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){Press((InvokePattern)pattern,window);return new {window=described,clicked=String.IsNullOrEmpty(pressed)?kind:pressed,kind=kind,verified=false};}
++        if(element.TryGetCurrentPattern(InvokePattern.Pattern,out pattern)){
++            // YouTube freezes its accessibility clock when controls fade. Reveal
++            // the verified Play button without clicking a second time.
++            Point back=new Point(),at=new Point(),current;bool restore=false;
++            if(kind=="Button"&&Convert.ToString(described["title"]).IndexOf("YouTube",StringComparison.OrdinalIgnoreCase)>=0&&
++               Regex.IsMatch(pressed??"", @"^(?:Play|Αναπαραγωγή) (?:\(k\)|keyboard shortcut k|συντόμευση πληκτρολογίου k)$",RegexOptions.IgnoreCase)){
++                var rect=info.BoundingRectangle;
++                if(!rect.IsEmpty&&rect.Width>=4&&rect.Height>=4&&GetCursorPos(out back)){
++                    at=new Point{X=(int)(rect.X+rect.Width/2),Y=(int)(rect.Y+rect.Height/2)};
++                    if(Front()==window&&GetAncestor(WindowFromPoint(at),2)==window)restore=SetCursorPos(at.X,at.Y);
++                }
++            }
++            try{
++                Press((InvokePattern)pattern,window);
++                if(restore){
++                    // Wait across a whole clock tick. Never move a pointer the user took over.
++                    Thread.Sleep(1250);
++                    if(Front()==window&&GetCursorPos(out current)&&current.X==at.X&&current.Y==at.Y&&GetAncestor(WindowFromPoint(at),2)==window){
++                        if(SetCursorPos(at.X+1,at.Y))at.X++;
++                        Thread.Sleep(150);
++                    }
++                }
++            }
++            finally{if(restore&&GetCursorPos(out current)&&current.X==at.X&&current.Y==at.Y)SetCursorPos(back.X,back.Y);}
++            return new {window=described,clicked=String.IsNullOrEmpty(pressed)?kind:pressed,kind=kind,verified=false};}
+         if(element.TryGetCurrentPattern(TogglePattern.Pattern,out pattern)){var t=(TogglePattern)pattern;var before=t.Current.ToggleState;SideEffectStarted=true;t.Toggle();var after=t.Current.ToggleState;return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=after!=before,state=after==ToggleState.On?"On":after==ToggleState.Off?"Off":"Mixed"};}
+         if(element.TryGetCurrentPattern(SelectionItemPattern.Pattern,out pattern)){var item=(SelectionItemPattern)pattern;SideEffectStarted=true;item.Select();return new {window=described,clicked=String.IsNullOrEmpty(info.Name)?kind:info.Name,kind=kind,verified=item.Current.IsSelected,state="Selected"};}
+         return Engage(element,described,pressed,kind,null);
+@@ -435,12 +459,44 @@ internal static class TalbyDesktopHost {
+         // One call brings back every property, instead of one trip to the app for each, and says what is on, chosen or being typed in (CAT-A546).
+         var cache=new CacheRequest();
+         foreach(var p in new AutomationProperty[]{AutomationElement.NameProperty,AutomationElement.ControlTypeProperty,AutomationElement.BoundingRectangleProperty,AutomationElement.IsPasswordProperty,AutomationElement.HasKeyboardFocusProperty,TogglePattern.ToggleStateProperty,SelectionItemPattern.IsSelectedProperty})cache.Add(p);
+-        AutomationElementCollection found;using(cache.Activate()){found=root.FindAll(TreeScope.Descendants,ClickableCondition());}
++        Condition visibleControls=ClickableCondition();
++        if(Regex.IsMatch((string)described["app"],@"^(notepad|winword|wordpad|soffice|soffice\.bin)(\.exe)?$",RegexOptions.IgnoreCase))
++            visibleControls=new OrCondition(visibleControls,new AndCondition(
++            new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Document),
++            new PropertyCondition(AutomationElement.HasKeyboardFocusProperty,true),
++            new PropertyCondition(AutomationElement.IsOffscreenProperty,false),
++            new PropertyCondition(AutomationElement.IsEnabledProperty,true)));
++        AutomationElementCollection found;using(cache.Activate()){found=root.FindAll(TreeScope.Descendants,visibleControls);}
++        // Keep the focused control even when a long list fills the snapshot.
++        // Read it from the same window and cache as the rest of the controls.
++        var prioritized=new List<AutomationElement>();
++        AutomationElement focused=null;
+         foreach(AutomationElement e in found){
++            try{if(e.Cached.HasKeyboardFocus&&!e.Cached.IsPassword){focused=e;break;}}catch{}
++        }
++        if(focused!=null)prioritized.Add(focused);
++        // Crowded browser windows may exhaust the 99-control budget before
++        // reaching the player. Preserve focus and the order within each group.
++        var rest=new List<AutomationElement>();
++        bool video=Convert.ToString(described["title"]).IndexOf("YouTube",StringComparison.OrdinalIgnoreCase)>=0;
++        foreach(AutomationElement e in found){
++            if(Object.ReferenceEquals(e,focused))continue;
++            if(video)try{
++                var c=e.Cached;
++                if(!c.IsPassword&&c.ControlType==ControlType.Button&&
++                    System.Text.RegularExpressions.Regex.IsMatch(c.Name??"", @"^(?:(?:Play|Pause|Αναπαραγωγή|Παύση) (?:\(k\)|keyboard shortcut k|συντόμευση πληκτρολογίου k)$|(?:Skip ad|Visit advertiser|My Ad Center|Κέντρο διαφημίσεών μου|Παράλειψη διαφήμισης|Επίσκεψη διαφημιζομένου)|\d+ .{0,55} (?:of|από) \d+ )",System.Text.RegularExpressions.RegexOptions.IgnoreCase)){
++                    prioritized.Add(e);continue;
++                }
++            }catch{}
++            rest.Add(e);
++        }
++        prioritized.AddRange(rest);
++        foreach(AutomationElement e in prioritized){
+             if(++scanned>2000||items.Count>=99)break;
+             try{var c=e.Cached;if(c.IsPassword)continue;var r=c.BoundingRectangle;if(r.IsEmpty||r.Width<4||r.Height<4)continue;
+                 object toggled=e.GetCachedPropertyValue(TogglePattern.ToggleStateProperty,true),chosen=e.GetCachedPropertyValue(SelectionItemPattern.IsSelectedProperty,true);
+-                string state=toggled is ToggleState?((ToggleState)toggled==ToggleState.On?"on":"off"):chosen is bool&&(bool)chosen?"selected":c.HasKeyboardFocus?"focused":"";
++                string state=c.HasKeyboardFocus&&(c.ControlType==ControlType.Edit||c.ControlType==ControlType.Document||c.ControlType==ControlType.ComboBox)?"focused":
++                    toggled is ToggleState?((ToggleState)toggled==ToggleState.On?"on":"off"):chosen is bool&&(bool)chosen?"selected":c.HasKeyboardFocus?"focused":"";
+                 items.Add(new {@ref=String.Join(".",Array.ConvertAll(e.GetRuntimeId(),i=>i.ToString(CultureInfo.InvariantCulture))),name=(c.Name??"").Length>80?c.Name.Substring(0,80):(c.Name??""),kind=c.ControlType.ProgrammaticName.Replace("ControlType.",""),state=state,bounds=new {x=(int)r.X,y=(int)r.Y,width=(int)r.Width,height=(int)r.Height}});}catch{}
+         }
+         return new {window=described,items=items};
+@@ -501,6 +557,27 @@ internal static class TalbyDesktopHost {
+         }
+         return new {steps=steps,ended=ended};
+     }
++    // Compare locally. Never include the editor contents in an automation response.
++    static object DocumentCheck(Dictionary<string,object> request){
++        var hwnd=Front();
++        if(hwnd.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=Str(request,"handle",16))throw new Failure("focus_changed","The active window changed.");
++        var window=Describe(hwnd,true);
++        var e=AutomationElement.FocusedElement;
++        if(e==null||e.Current.IsPassword||!e.Current.IsEnabled||!e.Current.HasKeyboardFocus||e.Current.IsOffscreen||
++           e.Current.ControlType!=ControlType.Document||e.Current.ProcessId!=(int)window["pid"]||
++           String.Join(".",Array.ConvertAll(e.GetRuntimeId(),i=>i.ToString(CultureInfo.InvariantCulture)))!=Str(request,"ref",200))
++            throw new Failure("focus_changed","The document changed.");
++        object pattern;
++        if(!e.TryGetCurrentPattern(TextPattern.Pattern,out pattern))throw new Failure("unreadable","Document state unavailable.");
++        var text=(TextPattern)pattern;
++        var selection=text.GetSelection();
++        var range=text.DocumentRange;
++        object ro=range.GetAttributeValue(TextPattern.IsReadOnlyAttribute);
++        bool ready=ro is bool&&!(bool)ro&&selection.Length==1&&selection[0].GetText(1).Length==0;
++        var match=range.FindText(Str(request,"needle",350),false,false)!=null;
++        if(Front()!=hwnd||!e.Current.HasKeyboardFocus)throw new Failure("focus_changed","The active editor changed.");
++        return new {window=window,ready=ready,match=match,empty=range.GetText(2).TrimEnd('\r','\n').Length==0};
++    }
+     static object ContextFront(Dictionary<string,object> request){
+         string handle=Str(request,"handle",16);if(!Regex.IsMatch(handle,"^[0-9A-Fa-f]{1,16}$"))throw new Failure("request","Invalid window.");
+         IntPtr window=Front();if(window.ToInt64().ToString("X",CultureInfo.InvariantCulture)!=handle.ToUpperInvariant())throw new Failure("focus_changed","A different window is in front now.");
+@@ -781,6 +858,7 @@ internal static class TalbyDesktopHost {
+         if(action=="click-front")return ClickFront(request);
+         if(action=="click-point")return ClickPoint(request);
+         if(action=="list-front")return ListFront(request);
++        if(action=="document-check")return DocumentCheck(request);
+         if(action=="context-front")return ContextFront(request);
+         if(action=="seek-text")return SeekText(request);
+         if(action=="select-text")return SelectText(request);
+diff --git a/desktop/native-host/TalbySystemHost.cs b/desktop/native-host/TalbySystemHost.cs
+index 4e5ebcd1..53d91fc7 100644
+--- a/desktop/native-host/TalbySystemHost.cs
++++ b/desktop/native-host/TalbySystemHost.cs
+@@ -426,6 +426,22 @@ internal static class TalbySystemHost {
+         return new {released=false,heldMs=(int)watch.ElapsedMilliseconds};
+     }
+ 
++    [StructLayout(LayoutKind.Sequential)] struct GuiFocus {
++        public int Size,Flags;
++        public IntPtr Active,Focus,Capture,MenuOwner,MoveSize,Caret;
++        public Rect CaretRect;
++    }
++    [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread,ref GuiFocus info);
++    [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent,IntPtr child);
++    // Modern Notepad can coalesce VK_PACKET events. Use one undoable insertion
++    // into the focused native editor, never a global paste or whole-file write.
++    static IntPtr NoteEditor(IntPtr hwnd,int pid){
++        var info=new GuiFocus{Size=Marshal.SizeOf(typeof(GuiFocus))};
++        if(!GetGUIThreadInfo(0,ref info)||info.Active!=hwnd||!IsChild(hwnd,info.Focus))return IntPtr.Zero;
++        uint owner;GetWindowThreadProcessId(info.Focus,out owner);
++        var cls=new StringBuilder(128);GetClassName(info.Focus,cls,128);
++        return (int)owner==pid&&cls.ToString()=="RichEditD2DPT"?info.Focus:IntPtr.Zero;
++    }
+     static object Type(Dictionary<string,object> request){
+         string text=Str(request,"text",MaxText);var target=Obj(request["target"]);string handle=Str(target,"handle",16);int pid=Int(target,"pid",1,int.MaxValue);
+         int talby=request.ContainsKey("talbyPid")?Int(request,"talbyPid",1,int.MaxValue):0;
+@@ -438,6 +454,21 @@ internal static class TalbySystemHost {
+         // A line break in a terminal presses Enter and runs the line, so a terminal gets one line at most.
+         if(text.IndexOf('\n')>=0&&Consoles.Contains((string)window["app"]))throw new Failure("terminal_multiline","Talby types only one line into a terminal, because a new line there would run it as a command. Nothing was typed.");
+         var watch=Stopwatch.StartNew();while(ModifiersHeld()){if(watch.ElapsedMilliseconds>2000)throw new Failure("modifiers","Let go of the shortcut keys, then try again. Nothing was typed.");Thread.Sleep(20);}
++        if(String.Equals((string)window["app"],"notepad",StringComparison.OrdinalIgnoreCase)){
++            var editor=NoteEditor(hwnd,pid);
++            if(editor!=IntPtr.Zero){
++                var title=new StringBuilder(512);GetWindowText(hwnd,title,512);
++                if(!same()||!target.ContainsKey("title")||title.ToString()!=(string)target["title"]||NoteEditor(hwnd,pid)!=editor)
++                    throw new Failure("focus_changed","The active document changed. Nothing was typed.");
++                if(text.IndexOf('\0')>=0)throw new Failure("request","Invalid document text.");
++                var insert=text.Replace("\r","").Replace("\n","\r\n").Replace('\t',' ');
++                IntPtr ignored;
++                SideEffectStarted=true;
++                if(SendMessageTimeout(editor,0x00C2,new IntPtr(1),insert,0x22,3000,out ignored)==IntPtr.Zero)
++                    throw new Failure("not_verified","Notepad did not confirm insertion. Check the document before retrying.",true);
++                return new {typed=text.Replace("\r","").Length,window=window,verified=false};
++            }
++        }
+         int size=Marshal.SizeOf(typeof(INPUT)),typed=0;var batch=new List<INPUT>();
+         Action flush=()=>{if(batch.Count==0)return;if(!same())throw new Failure("focus_changed","You switched windows, so Talby stopped after "+typed+" characters.",typed>0);
+             SideEffectStarted=true;var arr=batch.ToArray();uint sent=SendInput((uint)arr.Length,arr,size);if(sent!=arr.Length)throw new Failure("blocked",typed==0?"Windows blocked typing into this app. Apps running as administrator can't receive Talby's typing.":"Windows stopped Talby's typing after "+typed+" characters.",typed>0);batch.Clear();Thread.Sleep(8);};

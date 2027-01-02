@@ -174,7 +174,11 @@ class DesktopBridge extends EventEmitter {
     const items=(Array.isArray(data?.items)?data.items:[]).slice(0,99).filter(i=>text(i?.ref,200)&&/^-?\d{1,10}(?:\.-?\d{1,10}){0,15}$/.test(i.ref)).map(i=>{try{return {ref:i.ref,name:typeof i.name==='string'?i.name.slice(0,80):'',kind:text(i.kind,40)?i.kind:'Control',bounds:bounds(i.bounds),...(i.popup===true?{popup:true}:{}),...(/^(?:on|off|selected|focused)$/.test(i.state)?{state:i.state}:{})};}catch{return null;}}).filter(Boolean);
     // The window's own Minimize, Maximize and Close come last: the low numbers are the ones easiest to say, and they belong to the contents.
     const frame=i=>/^(?:system|minimi[sz]e|maximi[sz]e|restore(?: down)?|close)$/i.test(i.name)&&/^(?:Button|MenuItem)$/.test(i.kind)&&i.bounds.y<window.bounds.y+60;
-    require('./window-labels.cjs').registerLabels(window,()=>this.contextFront(window.handle,{signal}));
+    require('./window-labels.cjs').registerLabels(window,()=>this.contextFront(window.handle,{signal}),
+      async(ref,needle)=>{
+        const data=await this.#call({action:'document-check',handle:window.handle,ref,needle},{signal});
+        return {window:cleanWindow(data?.window),ready:data.ready===true,match:data.match,empty:data.empty===true};
+      });
     return {window,items:[...items.filter(i=>!frame(i)),...items.filter(frame)]};
   }
   // "Watch me" (CAT-A518): the controls the person presses until they pause. Its own helper process, as it waits for them.
