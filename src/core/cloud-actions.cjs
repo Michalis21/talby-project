@@ -453,11 +453,18 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     // One go-ahead is for one step, whatever happens to it.
     const yes=allowed;allowed=null;
     // Every step looks again: the control must still be there, in a window Talby may work in.
-    if(step.do!=='open'&&step.do!=='search')screen=await (onControl(step)&&step.want.kind==='Words'?lookWithWords():look());
+    const launch=step.do==='open'||step.do==='search';
+    if(!launch||reviewed&&run.planWindow)screen=await (onControl(step)&&step.want.kind==='Words'?lookWithWords():look());
     const no=refusal(screen.window);if(no&&step.do!=='open'&&step.do!=='search')return {stop:end('refused',no)};
-    if(reviewed&&!run.acted&&run.planWindow&&step.do!=='open'&&step.do!=='search'&&
+    if(reviewed&&run.planWindow&&run.acted&&reviewed.title!==screen.window?.title&&
+        (launch||step.do==='type'||step.do==='key')){
+      // Navigation can reuse the same browser handle. Replan before input.
+      if(yes)return {stop:end('paused','The target changed after approval. I stopped before acting.')};
+      return {lost:true};
+    }
+    if(reviewed&&!run.acted&&run.planWindow&&
        (reviewed.title!==screen.window?.title||
-         (['type','key'].includes(step.do)&&reviewed.focus!==focusKey(screen))))
+         ((launch||['type','key'].includes(step.do))&&reviewed.focus!==focusKey(screen))))
       return {stop:end('paused','The active tab or input changed while I was planning. I stopped before acting.')};
     if(run.planWindow&&run.planWindow!==identity(screen.window)){
       if(!run.acted||yes)return {stop:end('paused','The active window changed. I stopped before acting on the new window.')};
@@ -634,6 +641,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     }
     run.pending=step.do==='click'&&appMap.opens(item)?{window:identity(screen.window),app:screen.window?.app,from:{name:item.name,kind:item.kind},had:new Set(namesOf(screen.items))}:null;
     run.acted=true;
+    if(step.do==='search'&&run.queue.length>1){
+      // A search may replace this tab, switch browsers, or open a new window.
+      await wait(settle,signal);
+      return {lost:true};
+    }
     if(step.do==='open'){
       const observed=await observeLaunch({name:step.name,source:screen.window,look,refusal,paused,signal,delay:()=>wait(settle,signal)});
       if(observed.state==='paused')return {stop:end('paused','You took over before I could confirm the app.')};
