@@ -34,3 +34,22 @@ for(const mode of ['mixed','native','moving','no consent']){
     assert.equal(asks,1);assert.equal(pressed,1);assert.equal(result.state,'done');
   });
 }
+for(const mode of ['new','preexisting','brief','wrong tab','ambiguous']){
+  test('named visual action '+mode,async()=>{
+    let clicks=0,reads=0,plans=0;
+    const window={title:'Art',app:'Paint',handle:'A',pid:42};
+    const result=await runCloudAction({goal:'Click Preview',maySee:true,capable:true,settle:0,
+      look:async()=>({window:clicks&&mode==='wrong tab'?{...window,title:'Elsewhere'}:window,items:[{name:'Tools',kind:'Button',ref:'1'}]}),
+      words:async()=>'',
+      see:async()=>{
+        const names=['Preview'];
+        if(mode==='ambiguous')names.push('Preview');
+        if(mode==='preexisting'||clicks&&(mode!=='brief'||!reads++))names.push('Preview ready');
+        return {items:names.map((name,i)=>({kind:'Words',ref:'words:'+i,name,point:{x:plans?200:25,y:i}})),text:names.join(' ')};
+      },
+      ask:async()=>JSON.stringify({steps:plans++?[]:[{do:'click',name:'Preview'}],finished:true,expect:'Preview',say:''}),
+      click:async i=>{assert.equal(i.point.x,200);clicks++}});
+    assert.equal(clicks,mode==='ambiguous'?0:1);
+    assert.equal(result.state==='done',mode==='new');
+  });
+}

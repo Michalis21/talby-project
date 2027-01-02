@@ -739,6 +739,23 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     }else await wait(step.do==='type'?settle/3:settle,signal);
     // Read the new state independently of the model's completion claim.
     if(!milestone&&!known&&!game&&!show&&step.do==='click'&&screen.window?.handle){
+      // A toolbar can remain visible after activation. Require a *new*, exact
+      // state for the requested control, independently seen in two captures.
+      if(item.kind==='Words'&&maySee&&run.sight&&run.queue.length===1&&
+         /^(?:please )?(?:click|press|select|choose|tap) /i.test(goal)&&
+         fold(goal).replace(/^(?:please )?(?:click|press|select|choose|tap) (?:the )?/,'').replace(/ button$/,'')===fold(item.name)){
+        const states=['ready','selected','active','enabled','opened'].map(s=>fold(item.name)+' '+s);
+        const status=async()=>{
+          const frame=await lookWithWords();
+          if(identity(frame.window)!==identity(screen.window)||frame.window?.title!==screen.window.title||
+             refusal(frame.window)||paused()||frame.items.some(i=>i.state==='focused'&&/Edit|Document|TextBox/i.test(i.kind)))return null;
+          const matches=frame.items.filter(i=>i.kind==='Words'&&states.includes(fold(i.name))&&
+            !run.before?.includes(' '+fold(i.name)+' '));
+          return matches.length===1?fold(matches[0].name):null;
+        };
+        const proof=await status();
+        if(proof&&await status()===proof)return {stop:end('done','',{expect:proof})};
+      }
       const {actionReceipt}=require('./action-receipt.cjs');
       const receipt=actionReceipt(goal,item.name,newDraft(goal)&&run.typed);
       if(receipt){
@@ -1183,6 +1200,13 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     reviewed={title:screen.window?.title,focus:focusKey(screen)};
     run.planWindow=capable&&!game?current:null;
     run.planned=game?null:namesOf(items);run.acted=false;run.seen=[...new Set([...(run.seen||[]),...namesOf(items)])];
+    // Resolve a named OCR control only if it was unique in the reviewed frame.
+    // The usual numbered-control route re-reads its position before acting.
+    const first=reply.steps[0];
+    if(run.sight&&maySee&&first?.do==='click'&&!first.n&&first.name){
+      const matches=items.filter(i=>fold(i.name)===fold(first.name));
+      if(matches.length===1&&matches[0].kind==='Words')first.n=items.indexOf(matches[0])+1;
+    }
     const wanted=n=>({ref:items[n-1].ref,name:items[n-1].name,kind:items[n-1].kind});run.queue=reply.steps.map(s=>s.do==='drag'?{do:'drag',want:wanted(s.n),wantTo:wanted(s.to)}:onControl(s)?(s.n?{do:s.do,want:wanted(s.n)}:{do:s.do,want:{ref:null,name:s.name,kind:null},ahead:true}):s);
     run.finished=reply.finished;run.expect=reply.finished?reply.expect:'';
     const out=await drain();if(out)return out;

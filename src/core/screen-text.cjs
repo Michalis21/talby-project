@@ -65,7 +65,16 @@ $null=[Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime
 $null=[Windows.Graphics.Imaging.BitmapDecoder,Windows.Graphics,ContentType=WindowsRuntime]
 $asTask=([System.WindowsRuntimeSystemExtensions].GetMethods()|Where-Object{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`+"`"+`1'})[0]
 function Await($op,[Type]$type){$t=$asTask.MakeGenericMethod($type).Invoke($null,@($op));$null=$t.Wait(-1);$t.Result}
-$engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+$engine=$null
+if('__CONTROLS__' -eq '1'){
+  foreach($lang in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages){
+    if($lang.LanguageTag -match '^en(-|$)'){
+      $engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang)
+      if($null -ne $engine){break}
+    }
+  }
+}
+if($null -eq $engine){$engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()}
 if($null -eq $engine){$langs=[Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages;if($langs.Count -gt 0){$engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($langs[0])}}
 `;
 const OCR_SCRIPT=OCR_READY+String.raw`if($null -eq $engine){[Console]::Out.Write((ConvertTo-Json @{ok=$false;code='no_language'} -Compress));exit 0}
@@ -89,12 +98,12 @@ const POWERSHELL=()=>path.join(process.env.SystemRoot||'C:\\Windows','System32',
 function ocrScript(paths,{words=false}={}){
   const b64=Buffer.from(JSON.stringify(paths),'utf8').toString('base64');
   if(!/^[A-Za-z0-9+/=]*$/.test(b64))throw new Error('Invalid image list.');
-  return OCR_SCRIPT.replace('__PATHS__',b64).replace('__WORDS__',words?'1':'0');
+  return OCR_SCRIPT.replace('__CONTROLS__',words?'1':'0').replace('__PATHS__',b64).replace('__WORDS__',words?'1':'0');
 }
 // One spare PowerShell waits after each read, so the next read skips the start-up second.
 let warmShell=null;
 // While it waits, the spare already loads Windows' text reader and reads an empty square, so the first real picture finds it awake.
-const OCR_WAKE=OCR_READY+String.raw`if($null -ne $engine){$null=Await ($engine.RecognizeAsync([Windows.Graphics.Imaging.SoftwareBitmap]::new([Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,64,64))) ([Windows.Media.Ocr.OcrResult])}`;
+const OCR_WAKE=OCR_READY.replace('__CONTROLS__','1')+String.raw`if($null -ne $engine){$null=Await ($engine.RecognizeAsync([Windows.Graphics.Imaging.SoftwareBitmap]::new([Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8,64,64))) ([Windows.Media.Ocr.OcrResult])}`;
 const shell=()=>warmShell||=new WarmPowerShell({binary:POWERSHELL(),fallback:promisify(execFile),prelude:OCR_WAKE});
 // Reads the text in each image. Returns {language, results:[{path, ok, text}]}.
 async function windowsOcr(paths,{signal,run,words=false,timeout=20000+paths.length*1500}={}){
