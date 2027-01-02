@@ -324,8 +324,9 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       signal?.throwIfAborted?.();
       const seen=await see(s.window),fresh=await look();
       if(identity(s.window)!==identity(fresh.window)||refusal(fresh.window))return fresh;
-      if(print(s)===print(fresh)&&JSON.stringify(s.window.bounds)===JSON.stringify(fresh.window.bounds))
-        return {window:fresh.window,items:withWords(fresh.items,seen.items),text:seen.text};
+      if(print(s)===print(fresh)&&JSON.stringify(s.window.bounds)===JSON.stringify(fresh.window.bounds)&&
+         s.items.every((item,i)=>JSON.stringify(item.bounds)===JSON.stringify(fresh.items[i].bounds)))
+        return {window:fresh.window,items:withWords(fresh.items,seen.items,goal),text:seen.text};
       s=fresh;
     }
     return s;
@@ -514,6 +515,11 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
       for(let spent=0;!item&&spent<settle*14;spent+=settle/2){
         const stopped=await refreshControl(settle/2);if(stopped)return stopped;
         item=namedControl(screen.items,step.want.name);
+      }
+      if(!item&&see&&maySee&&!run.sight&&!known&&!local&&!run.guard&&!show){
+        // A custom-drawn menu may expose only its surrounding toolbar.
+        // Replan with a fresh visual snapshot, never click a guessed coordinate.
+        run.sight=true;
       }
       if(!item){run.done.push(`(“${step.want.name}” did not appear.)`);return {lost:true};}
       // The next named press is judged against this screen.
@@ -1073,6 +1079,19 @@ async function runCloudAction({goal,look,words,click,keys,open,ask,say=()=>{},kn
     if(game&&run.requests>from.requests&&left()<=most.keep)return end('stuck',`I made ${count(run,true)} moves and stopped, to leave you ${left()} free AI requests for today.`);
     if(now()-started-waited>most.totalMs)return game?played():end('stuck','This is taking too long, so I stopped.');
     signal?.throwIfAborted?.();screen=await (run.sight&&maySee?lookWithWords():look());
+    // Mixed native/canvas windows can have many unrelated accessible controls.
+    // Read a missing explicitly requested label before spending a model turn.
+    if(!game&&!show&&!known&&!local&&maySee&&see&&!run.sight&&screen.window&&!refusal(screen.window)){
+      const target=/^(?:please )?(?:click|press|select|choose|tap) (?:the )?["“]?([\w -]{2,40}?)["”]?(?: button)?[.!]?$/i.exec(goal)?.[1];
+      if(target&&!screen.items.some(i=>plain(i.name,i.kind)===plain(target))){
+        const source=identity(screen.window);
+        run.sight=true;
+        screen=await lookWithWords();
+        if(source!==identity(screen.window)||refusal(screen.window)||paused())
+          return end('paused','The active window changed while I was reading it.');
+        run.before+=await visible();
+      }
+    }
     const no=refusal(screen.window);if(no)return end('refused',no);
     const current=identity(screen.window);
     if(run.destination){

@@ -33,9 +33,21 @@ function screenWords(read,window){
   return {items,text:labels.map(l=>l.text).join(' ')};
 }
 // Controls Windows knows come first; a word that only repeats one of their names adds nothing.
-function withWords(items,words){
+function withWords(items,words,goal=''){
   const known=new Set(items.map(i=>fold(i.name)));
-  return [...items.slice(0,99-Math.min(words.length,40)),...words.filter(w=>!known.has(fold(w.name)))].slice(0,99);
+  const extra=words.filter(w=>!known.has(fold(w.name)));
+  if(items.length+extra.length<=99)return [...items,...extra];
+  // Count only new labels against the screen budget. Preserve focused fields
+  // and explicit targets even at the bottom of long control lists.
+  const request=' '+fold(goal)+' ';
+  const relevant=i=>i.state==='focused'||request.includes(' '+fold(i.name)+' ');
+  const take=(list,n)=>{
+    const priority=new Set(list.filter(relevant).slice(0,n));
+    let rest=n-priority.size;
+    return list.filter(i=>priority.has(i)||rest-->0);
+  };
+  const n=Math.min(items.length,99,Math.max(items.filter(relevant).length,99-Math.min(extra.length,40)));
+  return [...take(items,n),...take(extra,99-n)];
 }
 const CONSENT='This app doesn’t name its buttons for Windows. I can read the short words in this window on your PC, delete the picture, and give your free AI only those words, no picture and no sentences. Say “Go ahead” to allow that from now on.';
 const GAME_CONSENT='To play, I read the short words and numbers in this window on your PC, delete the picture, and give your free AI only those words and where they stand, no picture. Say “Go ahead” to allow that from now on.';
